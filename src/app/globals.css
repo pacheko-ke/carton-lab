@@ -1207,6 +1207,108 @@ input {
   overflow: visible;
 }
 
+.access-control-create-role,
+.access-control-role-card {
+  padding: 0;
+}
+
+.access-control-collapsible-summary,
+.access-control-role-summary {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.access-control-collapsible-summary::-webkit-details-marker,
+.access-control-role-summary::-webkit-details-marker {
+  display: none;
+}
+
+.access-control-collapsible-summary::after,
+.access-control-role-summary::after {
+  flex: none;
+  color: #86d6e8;
+  content: "+";
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.access-control-create-role[open] > .access-control-collapsible-summary::after,
+.access-control-role-card[open] > .access-control-role-summary::after {
+  content: "−";
+}
+
+.access-control-collapsible-summary:focus-visible,
+.access-control-role-summary:focus-visible {
+  border-radius: 10px;
+  outline: 2px solid #68cbe1;
+  outline-offset: -3px;
+}
+
+.access-control-role-summary > div {
+  min-width: 0;
+}
+
+.access-control-role-summary h2,
+.access-control-collapsible-summary h2 {
+  margin: 3px 0 0;
+  color: #e7f0f8;
+  font-size: 14px;
+}
+
+.access-control-role-summary p {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 5px 0 0;
+  color: #91a6ba;
+  font-size: 11px;
+  line-height: 1.4;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.access-control-summary-action,
+.access-control-role-summary-meta span {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  border: 1px solid rgba(165, 190, 214, 0.16);
+  border-radius: 999px;
+  padding: 5px 9px;
+  background: rgba(8, 22, 37, 0.42);
+  color: #bcd0df;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.access-control-role-summary-meta {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 5px;
+}
+
+.access-control-create-role > .admin-production-form,
+.access-control-role-editor {
+  margin: 0;
+  padding: 0 16px 16px;
+}
+
+.access-control-role-editor {
+  border-top: 1px solid rgba(165, 190, 214, 0.1);
+}
+
+.access-control-role-editor > form:not(.admin-production-form) {
+  margin-top: 12px;
+}
+
 .access-control-panel .admin-production-form {
   margin-bottom: 0;
 }
@@ -1234,7 +1336,7 @@ input {
 
 .access-control-role-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 13px;
 }
 
@@ -1262,11 +1364,24 @@ input {
 
 @media (max-width: 1100px) {
   .access-control-role-grid {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 700px) {
+  .access-control-role-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .access-control-role-summary {
+    align-items: flex-start;
+  }
+
+  .access-control-role-summary-meta {
+    flex-direction: column;
+    align-items: flex-end;
+  }
+
   .access-control-panel .admin-access-permission-group {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -9337,6 +9452,27 @@ input {
 :root[data-theme="light"] .admin-content .access-control-dashboard-note,
 :root[data-theme="light"] .admin-content .admin-panel-note {
   color: #526579;
+}
+
+:root[data-theme="light"] .admin-content .access-control-role-summary h2,
+:root[data-theme="light"] .admin-content .access-control-collapsible-summary h2 {
+  color: #203449;
+}
+
+:root[data-theme="light"] .admin-content .access-control-role-summary p {
+  color: #526579;
+}
+
+:root[data-theme="light"] .admin-content .access-control-summary-action,
+:root[data-theme="light"] .admin-content .access-control-role-summary-meta span {
+  border-color: #b8cbd9;
+  background: #edf3f8;
+  color: #344b61;
+}
+
+:root[data-theme="light"] .admin-content .access-control-collapsible-summary::after,
+:root[data-theme="light"] .admin-content .access-control-role-summary::after {
+  color: #176f8d;
 }
 
 :root[data-theme="light"] .admin-content .access-control-panel .admin-access-permission-group {

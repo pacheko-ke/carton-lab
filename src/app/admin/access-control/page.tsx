@@ -116,13 +116,14 @@ async function AccessControlDashboard({ embedded }: { embedded?: boolean }) {
             </p>
           )}
 
-        <section id="create-role" className="production-panel access-control-panel" aria-labelledby="create-role-heading">
-          <div className="production-panel-heading">
+        <details id="create-role" className="production-panel access-control-panel access-control-create-role">
+          <summary className="access-control-collapsible-summary">
             <div>
               <span className="production-panel-kicker">ROLE CATALOG</span>
               <h2 id="create-role-heading">Create a role</h2>
             </div>
-          </div>
+            <span className="access-control-summary-action">Set up permissions</span>
+          </summary>
           <form action={createAccessRole} className="admin-production-form">
             <label className="admin-production-field">
               <span>Role name</span>
@@ -149,7 +150,7 @@ async function AccessControlDashboard({ embedded }: { embedded?: boolean }) {
             </label>
             <button className="production-primary-button" type="submit">Create role</button>
           </form>
-        </section>
+        </details>
 
         <div id="role-catalog" className="access-control-role-list">
           <div className="access-control-section-heading">
@@ -158,66 +159,72 @@ async function AccessControlDashboard({ embedded }: { embedded?: boolean }) {
           </div>
           <div className="access-control-role-grid">
           {roles.map((role) => (
-          <section className="production-panel access-control-panel" aria-labelledby={`role-${role.id}`} key={role.id}>
-            <div className="production-panel-heading">
+          <details className="production-panel access-control-panel access-control-role-card" key={role.id}>
+            <summary className="access-control-role-summary">
               <div>
                 <span className="production-panel-kicker">
                   {role.isSuperAdmin ? "UNRESTRICTED ACCESS" : "GLOBAL ROLE"}
                 </span>
                 <h2 id={`role-${role.id}`}>{role.name}</h2>
+                <p>{role.description || "No description provided."}</p>
               </div>
-              <span className="production-panel-total">{role._count.assignments} assigned</span>
+              <span className="access-control-role-summary-meta">
+                <span>{role.isSuperAdmin ? "All permissions" : `${role.permissions.length} permissions`}</span>
+                <span>{role._count.assignments} assigned</span>
+              </span>
+            </summary>
+            <div className="access-control-role-editor">
+              {role.isSuperAdmin ? (
+                <p className="admin-panel-note">
+                  This role cannot be edited or deleted. Assign it only to trusted administrators.
+                </p>
+              ) : (
+                <form action={updateAccessRole} className="admin-production-form">
+                  <input name="roleId" type="hidden" value={role.id} />
+                  <label className="admin-production-field">
+                    <span>Role name</span>
+                    <input name="name" defaultValue={role.name} maxLength={60} required />
+                  </label>
+                  <label className="admin-production-field">
+                    <span>Description</span>
+                    <input name="description" defaultValue={role.description} maxLength={180} />
+                  </label>
+                  {ACCESS_PERMISSION_GROUPS.map((group) => (
+                    <fieldset className="admin-access-permission-group" key={group.name}>
+                      <legend>{group.name}</legend>
+                      {group.permissions.map((permission) => (
+                        <label className="admin-access-permission" key={permission.key}>
+                          <input
+                            name="permission"
+                            type="checkbox"
+                            value={permission.key}
+                            defaultChecked={role.permissions.includes(permission.key)}
+                          />
+                          <span>{permission.label}</span>
+                        </label>
+                      ))}
+                    </fieldset>
+                  ))}
+                  <button className="production-primary-button" type="submit">Save role</button>
+                </form>
+              )}
+              {!role.isSystem && !role.isSuperAdmin && (
+                <form action={deleteAccessRole}>
+                  <input name="roleId" type="hidden" value={role.id} />
+                  <button
+                    className="admin-production-remove"
+                    disabled={role._count.assignments > 0}
+                    title={role._count.assignments > 0
+                      ? "Remove this role from users before deleting it."
+                      : undefined}
+                    type="submit"
+                  >
+                    Delete role
+                  </button>
+                </form>
+              )}
             </div>
-            {role.isSuperAdmin ? (
-              <p className="admin-panel-note">
-                This role cannot be edited or deleted. Assign it only to trusted administrators.
-              </p>
-            ) : (
-              <form action={updateAccessRole} className="admin-production-form">
-                <input name="roleId" type="hidden" value={role.id} />
-                <label className="admin-production-field">
-                  <span>Role name</span>
-                  <input name="name" defaultValue={role.name} maxLength={60} required />
-                </label>
-                <label className="admin-production-field">
-                  <span>Description</span>
-                  <input name="description" defaultValue={role.description} maxLength={180} />
-                </label>
-                {ACCESS_PERMISSION_GROUPS.map((group) => (
-                  <fieldset className="admin-access-permission-group" key={group.name}>
-                    <legend>{group.name}</legend>
-                    {group.permissions.map((permission) => (
-                      <label className="admin-access-permission" key={permission.key}>
-                        <input
-                          name="permission"
-                          type="checkbox"
-                          value={permission.key}
-                          defaultChecked={role.permissions.includes(permission.key)}
-                        />
-                        <span>{permission.label}</span>
-                      </label>
-                    ))}
-                  </fieldset>
-                ))}
-                <button className="production-primary-button" type="submit">Save role</button>
-              </form>
-            )}
-            {!role.isSystem && !role.isSuperAdmin && (
-              <form action={deleteAccessRole}>
-                <input name="roleId" type="hidden" value={role.id} />
-                <button
-                  className="admin-production-remove"
-                  disabled={role._count.assignments > 0}
-                  title={role._count.assignments > 0
-                    ? "Remove this role from users before deleting it."
-                    : undefined}
-                  type="submit"
-                >
-                  Delete role
-                </button>
-              </form>
-            )}
-          </section>
+          </details>
           ))}
           </div>
         </div>
