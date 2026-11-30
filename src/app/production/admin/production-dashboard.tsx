@@ -64,6 +64,7 @@ import {
   PRODUCTION_NONCONFORMANCE_SEVERITIES,
   PRODUCTION_NONCONFORMANCE_STATUSES,
   PRODUCTION_ORIGINATION_PRINT_FIELDS,
+  PRODUCTION_ITEM_CLOSURE_TYPES,
   PRODUCTION_WORKFLOW_STAGES,
   hasProductionRole,
   isProductionOriginationQueueStage,
@@ -152,6 +153,7 @@ export type ProductionDashboardJob = {
   workspaceName: string;
   itemId: string | null;
   productArtwork: boolean;
+  plainArtwork: boolean;
   latestArtworkVersion: number | null;
   jobNo: string;
   jobName: string;
@@ -395,6 +397,7 @@ type ProductionDashboardItem = {
   customerId: string | null;
   name: string;
   boxType: string;
+  closureType: string | null;
   topLiner: string;
   medium: string;
   bottomLiner: string;
@@ -921,6 +924,8 @@ function JobTable({
   showArtwork = false,
   showDelivery = true,
   showWorkspace = true,
+  showPrintingMachine = false,
+  printingMachineForJob,
   canOpenJobSheet = true,
   canOpenJobSheetForJob,
   jobNameOpensArtworkHistory = false,
@@ -943,6 +948,8 @@ function JobTable({
   showArtwork?: boolean;
   showDelivery?: boolean;
   showWorkspace?: boolean;
+  showPrintingMachine?: boolean;
+  printingMachineForJob?: (job: ProductionDashboardJob) => string;
   onArtworkUploaded?: () => void;
   onArtworkHistory?: (job: ProductionDashboardJob) => void;
   onRegisterArtworkUploadTrigger?: (
@@ -984,6 +991,7 @@ function JobTable({
             <th scope="col">Size</th>
             <th scope="col">Customer</th>
             <th scope="col">Stage</th>
+            {showPrintingMachine && <th scope="col">Printing machine</th>}
             <th scope="col">Flag / reason</th>
             {showArtwork && <th scope="col">Latest version</th>}
             {showDelivery && <th scope="col">Delivery</th>}
@@ -1031,6 +1039,9 @@ function JobTable({
               <td>{job.size || "—"}</td>
               <td>{job.customer || "—"}</td>
               <td><span className={stageClass(job.workflowStage)}>{job.workflowStage}</span></td>
+              {showPrintingMachine && (
+                <td>{printingMachineForJob?.(job) ?? "Not scheduled"}</td>
+              )}
               <td>
                 <JobFlagControl
                   canFlag={canFlagJobs && isProductionOriginationQueueStage(job.workflowStage)}
@@ -1040,7 +1051,7 @@ function JobTable({
                 />
               </td>
               {showArtwork && (
-                <td>{job.latestArtworkVersion ? `V${job.latestArtworkVersion}` : "—"}</td>
+                <td>{job.plainArtwork ? "Plain" : job.latestArtworkVersion ? `V${job.latestArtworkVersion}` : "—"}</td>
               )}
               {showDelivery && <td>{formatDate(job.deliveryDate)}</td>}
               <td className="production-number-cell">
@@ -1395,6 +1406,7 @@ function isProductionDashboardItem(value: unknown): value is ProductionDashboard
     (value.customerId === null || typeof value.customerId === "string") &&
     typeof value.name === "string" &&
     typeof value.boxType === "string" &&
+    (value.closureType === null || typeof value.closureType === "string") &&
     typeof value.topLiner === "string" &&
     typeof value.medium === "string" &&
     typeof value.bottomLiner === "string" &&
@@ -1532,6 +1544,7 @@ function ProductionProductCatalog({
               item.name,
               customerName,
               item.boxType,
+              item.closureType ?? "",
               boardSpec,
               size,
             ].some((value) => value.toLowerCase().includes(query));
@@ -1546,6 +1559,7 @@ function ProductionProductCatalog({
                 <th>Product</th>
                 <th>Customer</th>
                 <th>Carton</th>
+                <th>Closure</th>
                 <th>Board spec</th>
                 <th>Size</th>
                 <th>Artwork versions</th>
@@ -1559,6 +1573,7 @@ function ProductionProductCatalog({
                   <td>{item.name}</td>
                   <td>{customers.find((customer) => customer.id === item.customerId)?.name || "—"}</td>
                   <td>{item.boxType}</td>
+                  <td>{item.closureType || "—"}</td>
                   <td>{[item.topLiner, item.medium, item.bottomLiner].filter(Boolean).join("/") || "—"}</td>
                   <td>{item.length} × {item.width} × {item.height} {item.unit}</td>
                   <td>
@@ -2089,6 +2104,7 @@ const JOB_SHEET_FIELD_LABELS: Record<string, string> = {
   customerPO: "Customer PO",
   jobNo: "Job no.",
   itemCode: "Item code",
+  closureType: "Closure type",
   workflowStage: "Workflow stage",
   topLiner: "Top liner",
   medium: "Medium",
@@ -2149,6 +2165,7 @@ const JOB_SHEET_FIELD_SECTIONS: Record<
   registration: "printing",
   printInstructions: "printing",
   slotWidth: "converting",
+  closureType: "converting",
   jointType: "converting",
   stitches: "converting",
   stitchPosition: "converting",
@@ -2172,6 +2189,17 @@ const JOB_SHEET_FIELD_SECTIONS: Record<
 function formatJobSheetFieldLabel(key: string) {
   return JOB_SHEET_FIELD_LABELS[key] ??
     key.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/^./, (letter) => letter.toUpperCase());
+}
+
+function normalizeJobPrintStatus(value: unknown): string {
+  if (typeof value !== "string") return "";
+  const status = value.trim();
+  const normalized = status.toLowerCase();
+  if (normalized === "plain" || normalized === "no" || normalized === "none" || normalized === "unprinted") {
+    return "Plain";
+  }
+  if (normalized === "printed" || normalized === "yes") return "Printed";
+  return status;
 }
 
 function formatJobSheetValue(value: unknown): string {
@@ -6034,6 +6062,7 @@ function CreateProductionItemForm({
 }) {
   const [name, setName] = useState(item?.name ?? "");
   const [boxType, setBoxType] = useState(item?.boxType ?? "");
+  const [closureType, setClosureType] = useState(item?.closureType ?? "");
   const [customers, setCustomers] = useState<ProductionDashboardCustomer[]>([]);
   const [selectedCustomerId, setSelectedCustomerId] = useState(item?.customerId ?? "");
   const [topLiner, setTopLiner] = useState(item?.topLiner ?? "");
@@ -6105,6 +6134,7 @@ function CreateProductionItemForm({
             customerId: selectedCustomerId,
             name,
             boxType,
+            closureType,
             topLiner,
             medium,
             bottomLiner,
@@ -6205,6 +6235,19 @@ function CreateProductionItemForm({
           <option value="">Select a carton type</option>
           {cartonTypes.map((cartonType) => (
             <option key={cartonType} value={cartonType}>{cartonType}</option>
+          ))}
+        </select>
+      </label>
+      <label className="production-order-booking-field">
+        Closure type
+        <select
+          onChange={(event) => setClosureType(event.currentTarget.value)}
+          required
+          value={closureType}
+        >
+          <option value="">Select a closure type</option>
+          {PRODUCTION_ITEM_CLOSURE_TYPES.map((type) => (
+            <option key={type} value={type}>{type}</option>
           ))}
         </select>
       </label>
@@ -6946,6 +6989,7 @@ function OrderBookingDialog({
                     <div className="production-order-item-summary">
                       <strong>{item.itemCode} · {item.name}</strong>
                       <span>{item.boxType}</span>
+                      <span>{item.closureType || "Closure type not set"}</span>
                       <span>{item.topLiner}/{item.medium}/{item.bottomLiner}</span>
                       <span>{item.length} × {item.width} × {item.height} {item.unit}</span>
                     </div>
@@ -7339,8 +7383,10 @@ function ArtworkUploadButton({
 
 function PrintingArtworkViewer({
   attachment,
+  fitViewport = false,
 }: {
   attachment: ProductionDashboardAttachment;
+  fitViewport?: boolean;
 }) {
   const [zoom, setZoom] = useState(100);
   const fileUrl = `/api/production/artwork/${encodeURIComponent(attachment.id)}`;
@@ -7381,6 +7427,7 @@ function PrintingArtworkViewer({
           </div>
           <ProductionArtworkPdfPreview
             downloadUrl={fileUrl}
+            fitViewport={fitViewport}
             src={previewUrl}
             zoom={zoom}
           />
@@ -10422,6 +10469,24 @@ export default function ProductionDashboard({
   };
   const boardProductionJobs = jobsForWorkflowStage("Board Production");
   const printingJobs = jobsForWorkflowStage("Printing");
+  const printingSchedulesByJobId = new Map<string, ProductionDashboardSchedule[]>();
+  for (const schedule of schedules) {
+    if (schedule.operation !== "Printing") continue;
+    const jobSchedules = printingSchedulesByJobId.get(schedule.jobId) ?? [];
+    jobSchedules.push(schedule);
+    printingSchedulesByJobId.set(schedule.jobId, jobSchedules);
+  }
+  const printingMachineForJob = (job: ProductionDashboardJob) => {
+    const jobSchedules = printingSchedulesByJobId.get(job.id) ?? [];
+    const machineLabels = Array.from(new Set(
+      jobSchedules
+        .filter((schedule) => schedule.machineId)
+        .map((schedule) => schedule.machineLabel)
+        .filter(Boolean),
+    ));
+    if (machineLabels.length) return machineLabels.join(", ");
+    return jobSchedules.length ? "Machine not assigned" : "Not scheduled";
+  };
   const stageCounts = PRODUCTION_WORKFLOW_STAGES.map((stage) => ({
     stage,
     count: jobsForWorkflowStage(stage).length,
@@ -10475,6 +10540,17 @@ export default function ProductionDashboard({
     jobSheetSchedules.filter((schedule) => operations.includes(schedule.operation));
   const jobSheetBoardSchedules = schedulesForOperations(["Corrugating"]);
   const jobSheetPrintingSchedules = schedulesForOperations(["Printing"]);
+  const plannedPrintingMachines = Array.from(new Set(
+    jobSheetPrintingSchedules
+      .filter((schedule) => schedule.machineId)
+      .map((schedule) => schedule.machineLabel)
+      .filter(Boolean),
+  ));
+  const printingMachineStatus = plannedPrintingMachines.length
+    ? plannedPrintingMachines.join(", ")
+    : jobSheetPrintingSchedules.length
+      ? "Machine not assigned"
+      : "Not scheduled";
   const jobSheetConvertingSchedules = schedulesForOperations([
     "Die Cutting",
     "Folder Gluing",
@@ -10519,7 +10595,9 @@ export default function ProductionDashboard({
   };
   const jobSheetAdditionalDetails: Array<[string, string]> = [];
   for (const [key, value] of Object.entries(jobSheetData ?? {})) {
-    const formattedValue = formatJobSheetValue(value);
+    const formattedValue = key === "printing"
+      ? normalizeJobPrintStatus(value)
+      : formatJobSheetValue(value);
     if (
       JOB_SHEET_CORE_FIELDS.has(key) ||
       key === "instructions" ||
@@ -10531,7 +10609,9 @@ export default function ProductionDashboard({
     if (section) jobSheetSectionDetails[section].push(detail);
     else jobSheetAdditionalDetails.push(detail);
   }
-  const jobSheetValue = (key: string) => formatJobSheetValue(jobSheetData?.[key]);
+  const jobSheetValue = (key: string) => key === "printing"
+    ? normalizeJobPrintStatus(jobSheetData?.[key])
+    : formatJobSheetValue(jobSheetData?.[key]);
   const jobSheetJobDetails: Array<[string, string]> = [
     ["Customer", selectedJob?.customer ?? ""],
     ["Job name", selectedJob?.jobName ?? ""],
@@ -11656,42 +11736,53 @@ export default function ProductionDashboard({
                 {printingLoading ? (
                   <p className="production-quote-message" role="status">Loading printing details…</p>
                 ) : (
-                  <div className="production-printing-details">
-                    {[
-                      ["Job no.", selectedJob?.jobNo],
-                      ["Customer", selectedJob?.customer],
-                      ["Carton spec", selectedJob?.cartonSpec],
-                      ["Size", selectedJob?.size],
-                      ["Order qty", selectedJob?.orderQty?.toLocaleString("en-KE")],
-                      ["Printing", typeof printingData?.printing === "string" ? printingData.printing : "Yes"],
-                      ["Method", typeof printingData?.printMethod === "string" ? printingData.printMethod : ""],
-                      ["Colour", typeof printingData?.printColor === "string" ? printingData.printColor : ""],
-                      ["Ink type", typeof printingData?.inkType === "string" ? printingData.inkType : ""],
-                      ["Artwork ref", typeof printingData?.artworkRef === "string" ? printingData.artworkRef : ""],
-                      ["Plate / cylinder", typeof printingData?.plateRef === "string" ? printingData.plateRef : ""],
-                      ["Print area", typeof printingData?.printArea === "string" ? printingData.printArea : ""],
-                      ["Registration", typeof printingData?.registration === "string" ? printingData.registration : ""],
-                      ["Print position", typeof printingData?.printPosition === "string" ? printingData.printPosition : ""],
-                      ["Instructions", typeof printingData?.printInstructions === "string" ? printingData.printInstructions : ""],
-                    ].map(([label, value]) => (
-                      <div className="production-printing-detail" key={label}>
-                        <span>{label}</span>
-                        <strong>{value || "—"}</strong>
-                      </div>
-                    ))}
-                  </div>
-                )}
-                {!printingLoading && (
-                  <div className="production-printing-artwork">
-                    <h3>Artwork</h3>
-                    {printingAttachments.length ? (
-                      <div className="production-printing-artwork-files">
-                        {printingAttachments.map((attachment) => (
-                          <PrintingArtworkViewer attachment={attachment} key={attachment.id} />
+                  <div className="production-printing-job-layout">
+                    <div className="production-printing-details-panel">
+                      <h3>Job details</h3>
+                      <div className="production-printing-details">
+                        {[
+                          ["Job no.", selectedJob?.jobNo],
+                          ["Customer", selectedJob?.customer],
+                          ["Carton spec", selectedJob?.cartonSpec],
+                          ["Closure type", typeof printingData?.closureType === "string" ? printingData.closureType : ""],
+                          ["Size", selectedJob?.size],
+                          ["Order qty", selectedJob?.orderQty?.toLocaleString("en-KE")],
+                          ["Printing", normalizeJobPrintStatus(printingData?.printing)],
+                          ["Planned machine", printingMachineStatus],
+                          ["Method", typeof printingData?.printMethod === "string" ? printingData.printMethod : ""],
+                          ["Colour", typeof printingData?.printColor === "string" ? printingData.printColor : ""],
+                          ["Ink type", typeof printingData?.inkType === "string" ? printingData.inkType : ""],
+                          ["Artwork ref", typeof printingData?.artworkRef === "string" ? printingData.artworkRef : ""],
+                          ["Plate / cylinder", typeof printingData?.plateRef === "string" ? printingData.plateRef : ""],
+                          ["Print area", typeof printingData?.printArea === "string" ? printingData.printArea : ""],
+                          ["Registration", typeof printingData?.registration === "string" ? printingData.registration : ""],
+                          ["Print position", typeof printingData?.printPosition === "string" ? printingData.printPosition : ""],
+                          ["Instructions", typeof printingData?.printInstructions === "string" ? printingData.printInstructions : ""],
+                        ].map(([label, value]) => (
+                          <div className="production-printing-detail" key={label}>
+                            <span>{label}</span>
+                            <strong>{value || "—"}</strong>
+                          </div>
                         ))}
                       </div>
-                    ) : (
-                      <p>No artwork attached to this job.</p>
+                    </div>
+                    {!printingLoading && (
+                      <div className="production-printing-artwork">
+                        <h3>Artwork</h3>
+                        {printingAttachments.length ? (
+                          <div className="production-printing-artwork-files">
+                            {printingAttachments.map((attachment, index) => (
+                              <PrintingArtworkViewer
+                                attachment={attachment}
+                                fitViewport={index === 0}
+                                key={attachment.id}
+                              />
+                            ))}
+                          </div>
+                        ) : (
+                          <p>No artwork attached to this job.</p>
+                        )}
+                      </div>
                     )}
                   </div>
                 )}
@@ -11889,7 +11980,7 @@ export default function ProductionDashboard({
                   <div className="production-panel-heading">
                     <div>
                       <span className="production-panel-kicker">ARTWORK QUEUE</span>
-                      <h2>{hasDesignerRole ? "All jobs" : "Planned jobs"}</h2>
+                      <h2>All jobs</h2>
                     </div>
                     <span className="production-panel-total">{filteredOriginationJobs.length} jobs</span>
                   </div>
@@ -12320,6 +12411,8 @@ export default function ProductionDashboard({
                       view === "Order Booking" || productionWorkspaceIds.has(job.workspaceId)
                     }
                     showWorkspace={view !== "jobs"}
+                    showPrintingMachine={view === "Printing"}
+                    printingMachineForJob={printingMachineForJob}
                     canResolveJobFlag={(job) => productionWorkspaceIds.has(job.workspaceId)}
                     onFlagChanged={() => router.refresh()}
                   />

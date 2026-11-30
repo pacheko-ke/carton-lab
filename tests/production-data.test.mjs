@@ -13,6 +13,7 @@ import {
   MAX_ARTWORK_FILE_BYTES,
   MAX_PRODUCTION_JOB_FLAG_REASON_LENGTH,
   PRODUCTION_OPERATIONS,
+  PRODUCTION_ITEM_CLOSURE_TYPES,
   PRODUCTION_WORKFLOW_STAGES,
   productionJobItemId,
   sanitizeArtworkFileName,
@@ -291,6 +292,7 @@ test("validates organization catalog item fields and dimensions", () => {
     customerId: "customer-123",
     name: "Mailer carton",
     boxType: "RSC 0201",
+    closureType: "Glued",
     topLiner: "150k",
     medium: "150b",
     bottomLiner: "150c",
@@ -300,6 +302,14 @@ test("validates organization catalog item fields and dimensions", () => {
     unit: "mm",
   };
   assert.equal(validateProductionItem(item), true);
+  for (const closureType of PRODUCTION_ITEM_CLOSURE_TYPES) {
+    assert.equal(validateProductionItem({ ...item, closureType }), true);
+  }
+  const itemWithoutClosure = { ...item };
+  delete itemWithoutClosure.closureType;
+  assert.equal(validateProductionItem(itemWithoutClosure), false);
+  assert.equal(validateProductionItem({ ...item, closureType: "" }), false);
+  assert.equal(validateProductionItem({ ...item, closureType: "Taped" }), false);
   assert.equal(validateProductionItem({ ...item, customerId: "" }), false);
   assert.equal(validateProductionItem({ ...item, name: " " }), false);
   assert.equal(validateProductionItem({ ...item, width: "0" }), false);

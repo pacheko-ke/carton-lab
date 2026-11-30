@@ -1122,6 +1122,7 @@ model ProductionItem {
   itemCode        String
   name            String
   boxType         String
+  closureType     String?
   topLiner        String
   medium          String
   bottomLiner     String

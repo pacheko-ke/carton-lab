@@ -446,10 +446,17 @@ export function validateProductionCustomerCreation(
   );
 }
 
+export const PRODUCTION_ITEM_CLOSURE_TYPES = [
+  "Stitched",
+  "Glued",
+  "Self-Lock",
+] as const;
+
 export type ProductionItemInput = {
   customerId: string;
   name: string;
   boxType: string;
+  closureType: (typeof PRODUCTION_ITEM_CLOSURE_TYPES)[number];
   topLiner: string;
   medium: string;
   bottomLiner: string;
@@ -475,6 +482,7 @@ export function validateProductionItem(value: unknown): value is ProductionItemI
     isNonEmptyString(value.customerId, 100) &&
     isNonEmptyString(value.name, 100) &&
     isNonEmptyString(value.boxType, 80) &&
+    PRODUCTION_ITEM_CLOSURE_TYPES.some((closureType) => closureType === value.closureType) &&
     isNonEmptyString(value.topLiner, 60) &&
     isNonEmptyString(value.medium, 60) &&
     isNonEmptyString(value.bottomLiner, 60) &&

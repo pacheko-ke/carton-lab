@@ -14,15 +14,19 @@ export default function ProductionArtworkPdfPreview({
   src,
   downloadUrl,
   zoom = 100,
+  fitViewport = false,
 }: {
   src: string;
   downloadUrl: string;
   zoom?: number;
+  fitViewport?: boolean;
 }) {
   const viewerRef = useRef<HTMLDivElement>(null);
   const [pageWidth, setPageWidth] = useState(720);
   const [pageNumber, setPageNumber] = useState(1);
   const [pageCount, setPageCount] = useState(0);
+  const [pageAspectRatio, setPageAspectRatio] = useState(1);
+  const [viewerSize, setViewerSize] = useState({ width: 720, height: 360 });
 
   useEffect(() => {
     const viewer = viewerRef.current;
@@ -30,13 +34,20 @@ export default function ProductionArtworkPdfPreview({
 
     const observer = new ResizeObserver(([entry]) => {
       if (entry) {
-        setPageWidth(Math.min(900, Math.max(180, Math.floor(entry.contentRect.width - 12))));
+        const width = Math.min(900, Math.max(180, Math.floor(entry.contentRect.width - 12)));
+        setViewerSize({
+          width: entry.contentRect.width,
+          height: entry.contentRect.height,
+        });
+        setPageWidth(fitViewport
+          ? Math.max(180, Math.floor(Math.min(width, entry.contentRect.height * pageAspectRatio - 12)))
+          : width);
       }
     });
     observer.observe(viewer);
 
     return () => observer.disconnect();
-  }, []);
+  }, [fitViewport, pageAspectRatio]);
 
   return (
     <div
@@ -54,9 +65,25 @@ export default function ProductionArtworkPdfPreview({
           )}
           file={src}
           loading={<p className="production-chart-empty" role="status">Loading PDF artwork…</p>}
-          onLoadSuccess={({ numPages }) => {
-            setPageCount(numPages);
+          onLoadSuccess={(pdf) => {
+            setPageCount(pdf.numPages);
             setPageNumber(1);
+            void pdf.getPage(1).then((page) => {
+              const viewport = page.getViewport({ scale: 1 });
+              const aspectRatio = viewport.width / viewport.height;
+              setPageAspectRatio(aspectRatio);
+              if (fitViewport) {
+                setPageWidth(Math.max(
+                  180,
+                  Math.floor(Math.min(
+                    viewerSize.width - 12,
+                    viewerSize.height * aspectRatio - 12,
+                  )),
+                ));
+              }
+            }).catch((error: unknown) => {
+              console.error("Could not measure the artwork PDF page:", error);
+            });
           }}
           options={PDF_OPTIONS}
           suspense={false}

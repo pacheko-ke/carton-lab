@@ -127,3 +127,13 @@ test("prints only printing details and the artwork artboard", () => {
     else globalThis.toSVG = originalToSVG;
   }
 });
+
+test("prints Plain as the print status for plain artwork", () => {
+  const html = buildJobSheetPrintHtml({
+    jobNo: "JS-43",
+    jobName: "Plain carton",
+    printing: "No",
+  }, { items: [] });
+
+  assert.match(html, /<small>Printing<\/small><span>Plain<\/span>/);
+});

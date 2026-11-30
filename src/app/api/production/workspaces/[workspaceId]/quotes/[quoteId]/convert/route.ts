@@ -76,6 +76,9 @@ export async function POST(request: Request, { params }: RouteContext) {
           width: true,
           height: true,
           unit: true,
+          item: {
+            select: { closureType: true },
+          },
           quantity: true,
           unitPrice: true,
         },
@@ -131,6 +134,7 @@ export async function POST(request: Request, { params }: RouteContext) {
             orderDate: body.orderDate,
             deliveryDate: body.deliveryDate,
             boxType: line.boxType,
+            closureType: line.item?.closureType ?? "",
             topLiner: line.topLiner,
             medium: line.medium,
             bottomLiner: line.bottomLiner,

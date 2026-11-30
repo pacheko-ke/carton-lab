@@ -24,7 +24,6 @@ import {
   isProductionNonconformanceDisposition,
   isProductionNonconformanceSeverity,
   isProductionNonconformanceStatus,
-  isProductionOriginationQueueStage,
   isProductionWorkflowStage,
   hasProductionRole,
   productionJobItemId,
@@ -32,6 +31,7 @@ import {
   isRecord,
 } from "@/lib/production-data";
 import { prisma } from "@/lib/prisma";
+import { Prisma } from "@prisma/client";
 import ProductionDashboard, {
   type ProductionDashboardJob,
   type ProductionDashboardWorkspace,
@@ -184,12 +184,10 @@ async function AuthenticatedProductionAdminPage({
     hrJobTitles: company.hrJobTitles,
     hrWorkAreas: company.hrWorkAreas,
   }));
-  const hasDesignerRole = !isAdmin &&
-    productionRoles.includes("DESIGNER");
   const workspaceNames = new Map(
     workspaces.map((workspace) => [workspace.id, workspace.name]),
   );
-  const jobs = workspaces.length
+  let jobs = workspaces.length
     ? await prisma.productionJob.findMany({
         where: {
           workspaceId: { in: workspaces.map((workspace) => workspace.id) },
@@ -198,6 +196,58 @@ async function AuthenticatedProductionAdminPage({
         select: dashboardJobSelection,
       })
     : [];
+  if (jobs.length) {
+    const jobItemIds = [...new Set(
+      jobs
+        .map((job) => productionJobItemId(job.data))
+        .filter((itemId): itemId is string => itemId !== null),
+    )];
+    const artworkRows = await prisma.productionAttachment.findMany({
+      where: {
+        OR: [
+          { jobId: { in: jobs.map((job) => job.id) } },
+          { itemId: { in: jobItemIds } },
+        ],
+      },
+      select: { jobId: true, itemId: true },
+    });
+    const directArtworkJobIds = new Set(
+      artworkRows.map((attachment) => attachment.jobId),
+    );
+    const itemArtworkIds = new Set(
+      artworkRows
+        .map((attachment) => attachment.itemId)
+        .filter((itemId): itemId is string => Boolean(itemId)),
+    );
+    const backfillUpdates: Array<Promise<unknown>> = [];
+    jobs = jobs.map((job) => {
+      const itemId = productionJobItemId(job.data);
+      const hasArtwork = directArtworkJobIds.has(job.id) ||
+        (itemId !== null && itemArtworkIds.has(itemId));
+      if (!hasArtwork || !isRecord(job.data)) return job;
+
+      const printing = typeof job.data.printing === "string"
+        ? job.data.printing.trim().toLowerCase()
+        : "";
+      const isPlain = printing === "plain" ||
+        printing === "no" ||
+        printing === "none" ||
+        printing === "unprinted";
+      if (!isPlain) return job;
+
+      const updatedData = {
+        ...job.data,
+        printing: "Printed",
+      } as Prisma.JsonObject;
+      backfillUpdates.push(prisma.productionJob.update({
+        where: { id: job.id },
+        data: { data: updatedData },
+        select: { id: true },
+      }));
+      return { ...job, data: updatedData };
+    });
+    await Promise.all(backfillUpdates);
+  }
   const crossWorkspaceJobRows: typeof jobs = [];
   const artworkItemIds = [...new Set(
     [...jobs, ...crossWorkspaceJobRows]
@@ -229,12 +279,18 @@ async function AuthenticatedProductionAdminPage({
     const itemId = productionJobItemId(job.data);
     const productArtwork = itemId ? productArtworkByItemId.get(itemId) : undefined;
     const productArtworkCount = productArtwork?.count ?? 0;
+    const rawPrinting = textValue(job.data, "printing").trim().toLowerCase();
+    const plainArtwork = rawPrinting === "plain" ||
+      rawPrinting === "no" ||
+      rawPrinting === "none" ||
+      rawPrinting === "unprinted";
     return {
       id: job.id,
       workspaceId: job.workspaceId,
       workspaceName: workspaceNames.get(job.workspaceId) ?? "Production workspace",
       itemId,
       productArtwork: productArtworkCount > 0,
+      plainArtwork,
       latestArtworkVersion: productArtwork?.latestVersion ??
         (job._count.attachments > 0 ? 1 : null),
       jobNo: textValue(job.data, "jobNo"),
@@ -371,15 +427,11 @@ async function AuthenticatedProductionAdminPage({
     return workflowStage ? { ...job, workflowStage } : job;
   });
   const originationQueueJobs = [
-    ...dashboardJobsWithScheduledStages.filter((job) =>
-      hasDesignerRole || isProductionOriginationQueueStage(job.workflowStage),
-    ),
-    ...crossWorkspaceJobRows
-      .map(toDashboardJob)
-      .filter((job) =>
-        hasDesignerRole || isProductionOriginationQueueStage(job.workflowStage),
-      ),
-  ].sort((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt));
+    ...dashboardJobsWithScheduledStages,
+    ...crossWorkspaceJobRows.map(toDashboardJob),
+  ]
+    .filter((job, index, jobs) => jobs.findIndex((candidate) => candidate.id === job.id) === index)
+    .sort((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt));
   const dashboardOperationRuns: ProductionDashboardRun[] = operationRunRows.map((run) => {
     if (!isProductionOperation(run.schedule.operation)) {
       throw new Error(`Production operation run ${run.id} references an invalid operation.`);

@@ -1163,6 +1163,13 @@ function buildJobSheetPrintHtml(data, model) {
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;").replace(/'/g, "&#39;")
     .replace(/\r?\n/g, "<br>");
+  const printStatus = (() => {
+    const status = String(data.printing ?? "").trim();
+    const normalized = status.toLowerCase();
+    if (normalized === "plain" || normalized === "no" || normalized === "none" || normalized === "unprinted") return "Plain";
+    if (normalized === "printed" || normalized === "yes") return "Printed";
+    return status;
+  })();
   const printField = (label, value) => `<div class="field"><small>${esc(label)}</small><span>${esc(value || "")}</span></div>`;
   const group = (title, entries) => `<section><h2>${esc(title)}</h2><div class="grid">${entries.map(([label, value]) => printField(label, value)).join("")}</div></section>`;
   const keylineSvg = model && typeof toSVG === "function" ? toSVG(model, "export") : "";
@@ -1181,7 +1188,7 @@ function buildJobSheetPrintHtml(data, model) {
       @media screen{body{background:#e2e8f0}.page{width:210mm;min-height:297mm;margin:10mm auto;padding:12mm;background:#fff;box-shadow:0 2mm 8mm #0002}header{margin:-12mm -12mm 5mm}}
     </style></head><body>
     <article class="page"><header><div><h1>PRINTING INSTRUCTIONS</h1><p>Print setup and artwork reference</p></div><div><strong>No. ${esc(data.jobNo)}</strong><p>${esc(data.jobName)}</p></div></header>
-      ${group("Print setup", [["Printing", data.printing], ["Method", data.printMethod], ["Colour", data.printColor], ["Ink type", data.inkType], ["Artwork", data.artwork], ["Artwork ref / revision", data.artworkRef], ["Plate / cylinder ref", data.plateRef], ["Print area", data.printArea], ["Registration tolerance", data.registration], ["Print position", data.printPosition]])}
+      ${group("Print setup", [["Printing", printStatus], ["Method", data.printMethod], ["Colour", data.printColor], ["Ink type", data.inkType], ["Artwork", data.artwork], ["Artwork ref / revision", data.artworkRef], ["Plate / cylinder ref", data.plateRef], ["Print area", data.printArea], ["Registration tolerance", data.registration], ["Print position", data.printPosition]])}
       <section><h2>Print instructions</h2><div class="instructions">${esc(data.printInstructions)}</div></section>
       <section><h2>Artwork artboard</h2><div class="drawing">${keylineSvg}</div></section>
     </article></body></html>`;

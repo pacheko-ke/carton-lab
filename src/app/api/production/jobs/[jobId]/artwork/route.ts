@@ -280,12 +280,75 @@ export async function POST(request: Request, { params }: RouteContext) {
             select: { id: true },
           })
         : null;
+      if (item) {
+        const itemJobs = await transaction.productionJob.findMany({
+          where: { workspaceId: access.job.workspaceId },
+          select: { id: true, data: true },
+        });
+        for (const itemJob of itemJobs) {
+          const jobData = itemJob.data;
+          if (
+            typeof jobData !== "object" ||
+            jobData === null ||
+            Array.isArray(jobData) ||
+            !("itemId" in jobData) ||
+            jobData.itemId !== item.id
+          ) continue;
+
+          const jobRecord = jobData as Record<string, unknown>;
+          const printing = typeof jobRecord.printing === "string"
+            ? jobRecord.printing.trim().toLowerCase()
+            : "";
+          const isPlain = printing === "plain" ||
+            printing === "no" ||
+            printing === "none" ||
+            printing === "unprinted";
+          if (!isPlain) continue;
+
+          await transaction.productionJob.update({
+            where: { id: itemJob.id },
+            data: {
+              data: {
+                ...jobRecord,
+                printing: "Printed",
+              },
+            },
+          });
+        }
+      }
       if (!item) {
         const existingJobArtwork = await transaction.productionAttachment.findFirst({
           where: { jobId },
           select: { id: true },
         });
         if (existingJobArtwork) return { conflict: true as const };
+
+        const currentJob = await transaction.productionJob.findUnique({
+          where: { id: jobId },
+          select: { data: true },
+        });
+        if (
+          currentJob &&
+          typeof currentJob.data === "object" &&
+          currentJob.data !== null &&
+          !Array.isArray(currentJob.data)
+        ) {
+          const currentData = currentJob.data as Record<string, unknown>;
+          const printing = typeof currentData.printing === "string"
+            ? currentData.printing.trim().toLowerCase()
+            : "";
+          if (printing === "plain" || printing === "no" || printing === "none" || printing === "unprinted") {
+            await transaction.productionJob.update({
+              where: { id: jobId },
+              data: {
+                data: {
+                  ...currentData,
+                  printing: "Printed",
+                },
+              },
+            });
+          }
+        }
       }
       const latestProductVersion = item
         ? await transaction.productionAttachment.findFirst({

@@ -6970,6 +6970,29 @@ input {
   padding: 8px 0;
 }
 
+.production-printing-job-layout {
+  display: grid;
+  grid-template-areas: "details artwork";
+  grid-template-columns: minmax(320px, 0.8fr) minmax(0, 1.2fr);
+  align-items: start;
+  gap: 16px;
+}
+
+.production-printing-details-panel {
+  grid-area: details;
+  min-width: 0;
+}
+
+.production-printing-details-panel > h3 {
+  margin: 4px 0;
+  font-size: 12px;
+}
+
+.production-printing-artwork {
+  grid-area: artwork;
+  min-width: 0;
+}
+
 .production-printing-detail {
   display: grid;
   min-width: 0;
@@ -7449,6 +7472,32 @@ input {
 .production-printing-artwork {
   padding-top: 12px;
   border-top: 1px solid rgba(165, 190, 214, 0.1);
+}
+
+.production-printing-job-layout .production-printing-artwork {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.production-printing-job-layout .production-artwork-pdf-canvas {
+  height: calc(100dvh - 270px);
+  min-height: 320px;
+  max-height: 720px;
+  overflow: hidden;
+}
+
+@media (max-width: 900px) {
+  .production-printing-job-layout {
+    grid-template-areas:
+      "artwork"
+      "details";
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .production-printing-job-layout .production-artwork-pdf-canvas {
+    height: calc(100dvh - 290px);
+    min-height: 260px;
+  }
 }
 
 .production-printing-artwork h3 {

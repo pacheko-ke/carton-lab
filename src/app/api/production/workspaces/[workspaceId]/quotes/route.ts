@@ -100,6 +100,7 @@ export async function GET(request: Request, { params }: RouteContext) {
           customerId: true,
           name: true,
           boxType: true,
+          closureType: true,
           topLiner: true,
           medium: true,
           bottomLiner: true,
