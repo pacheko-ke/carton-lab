@@ -9716,6 +9716,15 @@ input {
   overflow-y: auto;
 }
 
+.production-station-error-card {
+  width: min(100%, 480px);
+}
+
+.production-station-error-card .auth-card-top > p strong {
+  overflow-wrap: anywhere;
+  color: #eff6fc;
+}
+
 .production-station-pin-lock {
   display: grid;
   width: 42px;
@@ -9944,6 +9953,10 @@ input {
   border-color: rgba(8, 118, 169, 0.18);
   background: rgba(8, 118, 169, 0.08);
   color: #0876a9;
+}
+
+:root[data-theme="light"] .production-station-error-card .auth-card-top > p strong {
+  color: #19334b;
 }
 
 :root[data-theme="light"] .production-station-pin-footer {
@@ -11343,5 +11356,556 @@ input {
 
   .production-dashboard-shell.is-station-screen .production-station-action-dialog-buttons .production-station-action-button {
     flex: 1 1 140px;
+  }
+}
+
+.machine-performance-dashboard {
+  display: grid;
+  gap: 14px;
+}
+
+.machine-performance-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.machine-performance-toolbar h2 {
+  margin: 0;
+  color: #e6f0f8;
+  font-size: 19px;
+}
+
+.machine-performance-toolbar p {
+  margin: 6px 0 0;
+  color: #96aabe;
+  font-size: 12px;
+}
+
+.machine-performance-toolbar .production-workspace-filter {
+  flex: 0 0 auto;
+}
+
+.machine-performance-kpis {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.machine-performance-kpis .production-kpi-card {
+  min-width: 0;
+}
+
+.machine-performance-kpis .production-kpi-card strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.machine-performance-panel {
+  min-width: 0;
+}
+
+.machine-performance-table-scroll {
+  margin-top: 12px;
+  border: 1px solid rgba(165, 190, 214, 0.12);
+  border-radius: 9px;
+}
+
+.machine-performance-table {
+  width: 100%;
+  min-width: 980px;
+  border-collapse: collapse;
+}
+
+.machine-performance-table th,
+.machine-performance-table td {
+  padding: 11px 12px;
+  border-bottom: 1px solid rgba(165, 190, 214, 0.09);
+  color: #c3d2e0;
+  font-size: 11px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.machine-performance-table th {
+  color: #91a6ba;
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.machine-performance-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.machine-performance-table td strong,
+.machine-performance-table td small {
+  display: block;
+}
+
+.machine-performance-table td strong {
+  color: #e6f0f8;
+  font-size: 12px;
+}
+
+.machine-performance-table td small {
+  margin-top: 4px;
+  color: #8299ae;
+  font-size: 10px;
+}
+
+.machine-performance-status {
+  display: inline-flex;
+  padding: 4px 8px;
+  border: 1px solid rgba(102, 211, 232, 0.18);
+  border-radius: 999px;
+  background: rgba(102, 211, 232, 0.07);
+  color: #a9e3ed;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.machine-performance-status.is-maintenance {
+  border-color: rgba(255, 190, 92, 0.22);
+  background: rgba(255, 190, 92, 0.08);
+  color: #f0c77e;
+}
+
+.machine-performance-status.is-retired {
+  border-color: rgba(165, 190, 214, 0.16);
+  background: rgba(165, 190, 214, 0.06);
+  color: #a6b5c3;
+}
+
+.machine-performance-analysis-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 14px;
+}
+
+.machine-performance-bars {
+  display: grid;
+  gap: 16px;
+}
+
+.machine-performance-bar-row {
+  display: grid;
+  grid-template-columns: minmax(100px, 0.8fr) minmax(60px, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  color: #b6c6d4;
+  font-size: 11px;
+}
+
+.machine-performance-bar-row > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.machine-performance-bar-row > strong {
+  color: #e6f0f8;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.machine-performance-bar-track {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: rgba(165, 190, 214, 0.12);
+}
+
+.machine-performance-bar-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #ed9c52, #d65f50);
+}
+
+.machine-performance-ticket-list {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.machine-performance-ticket-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 0;
+  border-bottom: 1px solid rgba(165, 190, 214, 0.09);
+}
+
+.machine-performance-ticket-list li:first-child {
+  padding-top: 0;
+}
+
+.machine-performance-ticket-list li:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.machine-performance-ticket-list li > div {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.machine-performance-ticket-list li strong {
+  overflow: hidden;
+  color: #e6f0f8;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.machine-performance-ticket-list li span,
+.machine-performance-ticket-list li small {
+  color: #91a6ba;
+  font-size: 10px;
+}
+
+.machine-performance-ticket-list li small {
+  flex: 0 0 auto;
+}
+
+.machine-performance-note {
+  margin: 0;
+  color: #8299ae;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+:root[data-theme="light"] .machine-performance-toolbar h2,
+:root[data-theme="light"] .machine-performance-table td strong,
+:root[data-theme="light"] .machine-performance-bar-row > strong,
+:root[data-theme="light"] .machine-performance-ticket-list li strong {
+  color: #203449;
+}
+
+:root[data-theme="light"] .machine-performance-toolbar p,
+:root[data-theme="light"] .machine-performance-table td,
+:root[data-theme="light"] .machine-performance-table td small,
+:root[data-theme="light"] .machine-performance-bar-row,
+:root[data-theme="light"] .machine-performance-ticket-list li span,
+:root[data-theme="light"] .machine-performance-ticket-list li small,
+:root[data-theme="light"] .machine-performance-note {
+  color: #60758a;
+}
+
+:root[data-theme="light"] .machine-performance-table-scroll {
+  border-color: #d8e2ec;
+}
+
+:root[data-theme="light"] .machine-performance-table th {
+  color: #536a80;
+}
+
+:root[data-theme="light"] .machine-performance-table th,
+:root[data-theme="light"] .machine-performance-table td,
+:root[data-theme="light"] .machine-performance-ticket-list li {
+  border-bottom-color: #e3eaf0;
+}
+
+:root[data-theme="light"] .machine-performance-status {
+  border-color: #c8e5e9;
+  background: #edf8f8;
+  color: #276c70;
+}
+
+:root[data-theme="light"] .machine-performance-status.is-maintenance {
+  border-color: #f0dbad;
+  background: #fff8e9;
+  color: #81570c;
+}
+
+:root[data-theme="light"] .machine-performance-status.is-retired {
+  border-color: #d8e2ec;
+  background: #f3f6f8;
+  color: #60758a;
+}
+
+:root[data-theme="light"] .machine-performance-bar-track {
+  background: #e7edf2;
+}
+
+@media (max-width: 900px) {
+  .machine-performance-analysis-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 720px) {
+  .machine-performance-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .machine-performance-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .machine-performance-toolbar .production-workspace-filter {
+    justify-content: space-between;
+  }
+}
+
+@media (max-width: 460px) {
+  .machine-performance-kpis {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .machine-performance-bar-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 7px 10px;
+  }
+
+  .machine-performance-bar-track {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+.machine-analysis-daily-chart {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+  height: 190px;
+  padding: 15px 4px 0;
+  border-bottom: 1px solid rgba(165, 190, 214, 0.16);
+}
+
+.machine-analysis-day {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  min-width: 0;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  justify-items: center;
+  gap: 7px;
+  color: #91a6ba;
+  font-size: 10px;
+  text-align: center;
+}
+
+.machine-analysis-day strong {
+  color: #d6e2ec;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.machine-analysis-day-track {
+  display: flex;
+  width: 100%;
+  min-height: 75px;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(165, 190, 214, 0.035);
+}
+
+.machine-analysis-day-track span {
+  width: min(60%, 30px);
+  border-radius: 5px 5px 0 0;
+  background: linear-gradient(180deg, #ed9c52, #d65f50);
+}
+
+.machine-analysis-chart-legend {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 10px 0 0;
+  color: #91a6ba;
+  font-size: 10px;
+}
+
+.machine-analysis-chart-legend span {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  background: #e27e51;
+}
+
+.machine-analysis-causes {
+  display: grid;
+  gap: 18px;
+}
+
+.machine-analysis-cause > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+  color: #b6c6d4;
+  font-size: 11px;
+}
+
+.machine-analysis-cause strong {
+  color: #e6f0f8;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.machine-analysis-cause-track {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: rgba(165, 190, 214, 0.12);
+}
+
+.machine-analysis-cause-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #ed9c52, #d65f50);
+}
+
+.machine-analysis-heatmap-scroll {
+  overflow-x: auto;
+  border: 1px solid rgba(165, 190, 214, 0.12);
+  border-radius: 9px;
+}
+
+.machine-analysis-heatmap,
+.machine-analysis-stoppages {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.machine-analysis-heatmap {
+  min-width: 760px;
+}
+
+.machine-analysis-heatmap th,
+.machine-analysis-heatmap td {
+  padding: 10px 12px;
+  border-bottom: 1px solid rgba(165, 190, 214, 0.09);
+  color: #c3d2e0;
+  font-size: 10px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.machine-analysis-heatmap thead th {
+  color: #91a6ba;
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.machine-analysis-heatmap tbody th {
+  min-width: 150px;
+  text-align: left;
+}
+
+.machine-analysis-heatmap tbody th strong,
+.machine-analysis-heatmap tbody th small {
+  display: block;
+}
+
+.machine-analysis-heatmap tbody th strong {
+  color: #e6f0f8;
+  font-size: 11px;
+}
+
+.machine-analysis-heatmap tbody th small {
+  margin-top: 3px;
+  color: #91a6ba;
+  font-size: 9px;
+  font-weight: 400;
+}
+
+.machine-analysis-heatmap tbody tr:last-child th,
+.machine-analysis-heatmap tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.machine-analysis-heatmap td {
+  min-width: 68px;
+  font-variant-numeric: tabular-nums;
+}
+
+.machine-analysis-stoppages-scroll {
+  overflow-x: auto;
+}
+
+.machine-analysis-stoppages {
+  min-width: 620px;
+}
+
+.machine-analysis-stoppages th,
+.machine-analysis-stoppages td {
+  padding: 10px 12px;
+  border-bottom: 1px solid rgba(165, 190, 214, 0.09);
+  color: #c3d2e0;
+  font-size: 11px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.machine-analysis-stoppages th {
+  color: #91a6ba;
+  font-size: 9px;
+  text-transform: uppercase;
+}
+
+.machine-analysis-stoppages td strong {
+  color: #e6f0f8;
+}
+
+:root[data-theme="light"] .machine-analysis-day,
+:root[data-theme="light"] .machine-analysis-chart-legend,
+:root[data-theme="light"] .machine-analysis-cause > div:first-child,
+:root[data-theme="light"] .machine-analysis-heatmap th,
+:root[data-theme="light"] .machine-analysis-heatmap td,
+:root[data-theme="light"] .machine-analysis-stoppages td {
+  color: #60758a;
+}
+
+:root[data-theme="light"] .machine-analysis-day strong,
+:root[data-theme="light"] .machine-analysis-cause strong,
+:root[data-theme="light"] .machine-analysis-heatmap tbody th strong,
+:root[data-theme="light"] .machine-analysis-stoppages td strong {
+  color: #203449;
+}
+
+:root[data-theme="light"] .machine-analysis-heatmap thead th,
+:root[data-theme="light"] .machine-analysis-stoppages th {
+  color: #536a80;
+}
+
+:root[data-theme="light"] .machine-analysis-heatmap-scroll {
+  border-color: #d8e2ec;
+}
+
+:root[data-theme="light"] .machine-analysis-heatmap th,
+:root[data-theme="light"] .machine-analysis-heatmap td,
+:root[data-theme="light"] .machine-analysis-stoppages th,
+:root[data-theme="light"] .machine-analysis-stoppages td {
+  border-bottom-color: #e3eaf0;
+}
+
+:root[data-theme="light"] .machine-analysis-heatmap tbody th small {
+  color: #60758a;
+}
+
+@media (max-width: 460px) {
+  .machine-analysis-daily-chart {
+    gap: 3px;
+    padding-right: 0;
+    padding-left: 0;
+  }
+
+  .machine-analysis-day {
+    font-size: 9px;
+  }
+
+  .machine-analysis-day strong {
+    font-size: 8px;
   }
 }

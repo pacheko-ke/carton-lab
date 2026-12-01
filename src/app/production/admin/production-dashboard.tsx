@@ -651,6 +651,21 @@ export type ProductionDashboardMaintenanceTicket = {
   }>;
 };
 
+export type ProductionDashboardStationStoppage = {
+  id: string;
+  machineId: string;
+  ticketNo: string;
+  ticketType: string;
+  downtimeMinutes: number;
+  openedAt: string;
+};
+
+export type ProductionDashboardStationRunTotal = {
+  scheduleId: string;
+  goodQty: number;
+  rejectedQty: number;
+};
+
 export type ProductionDashboardEmployee = {
   id: string;
   workspaceId: string;
@@ -793,6 +808,9 @@ type Props = {
   machines: ProductionDashboardMachine[];
   maintenancePlans: ProductionDashboardMaintenancePlan[];
   maintenanceTickets: ProductionDashboardMaintenanceTicket[];
+  stationAnalysisDays: string[];
+  stationStoppages: ProductionDashboardStationStoppage[];
+  stationRunTotals: ProductionDashboardStationRunTotal[];
   employees: ProductionDashboardEmployee[];
   rosterShifts: ProductionDashboardShift[];
   leaveRequests: ProductionDashboardLeaveRequest[];
@@ -851,7 +869,7 @@ const STAGE_DETAILS: Record<ProductionWorkflowStage | "planning" | "stations" | 
   Printing: "Print setup, artwork references and print instructions",
   Dispatch: "Packing, delivery details and final approvals",
   planning: "Schedule production operations by registered machine and planned quantity",
-  stations: "View registered machine stations, current status, and scheduled work",
+  stations: "Review machine output, plan attainment, and logged downtime",
   execution: "Record actual production output, rejects, and operation completion",
   quality: "Inspect carton quality, manage nonconformances, and verify corrective actions",
   procurement: "Manage suppliers, material purchasing, and goods receipts",
@@ -3188,6 +3206,333 @@ export function MachineViewerPinGate({
         Powered by <strong>PackStudio</strong>
       </footer>
     </main>
+  );
+}
+
+function MachinePerformanceDashboard({
+  machines,
+  schedules,
+  analysisDays,
+  stoppages,
+  runTotals,
+}: {
+  machines: ProductionDashboardMachine[];
+  schedules: ProductionDashboardSchedule[];
+  analysisDays: string[];
+  stoppages: ProductionDashboardStationStoppage[];
+  runTotals: ProductionDashboardStationRunTotal[];
+}) {
+  const formatCount = (value: number) => value.toLocaleString("en-KE");
+  const formatHours = (minutes: number) =>
+    `${(minutes / 60).toLocaleString("en-KE", { maximumFractionDigits: 1 })} h`;
+  const formatRate = (value: number | null) =>
+    value === null
+      ? "—"
+      : `${(value * 100).toLocaleString("en-KE", { maximumFractionDigits: 1 })}%`;
+  const formatDay = (day: string, weekday = false) =>
+    new Date(`${day}T00:00:00.000Z`).toLocaleDateString("en-KE", {
+      timeZone: "UTC",
+      ...(weekday
+        ? { weekday: "short" as const, day: "numeric" as const }
+        : { day: "numeric" as const, month: "short" as const }),
+    });
+  const operatingMachines = machines.filter((machine) => machine.status !== "RETIRED");
+  const operatingMachineIds = new Set(operatingMachines.map((machine) => machine.id));
+  const analysisDaySet = new Set(analysisDays);
+  const visibleStoppages = stoppages.filter((ticket) =>
+    operatingMachineIds.has(ticket.machineId) &&
+    analysisDaySet.has(ticket.openedAt.slice(0, 10)),
+  );
+  const downtimeByDay = new Map<string, number>();
+  const downtimeByMachineDay = new Map<string, number>();
+  const downtimeByCauseMinutes = new Map<string, number>();
+  let totalDowntimeMinutes = 0;
+  for (const ticket of visibleStoppages) {
+    const day = ticket.openedAt.slice(0, 10);
+    const machineDay = `${ticket.machineId}|${day}`;
+    totalDowntimeMinutes += ticket.downtimeMinutes;
+    downtimeByDay.set(
+      day,
+      (downtimeByDay.get(day) ?? 0) + ticket.downtimeMinutes,
+    );
+    downtimeByMachineDay.set(
+      machineDay,
+      (downtimeByMachineDay.get(machineDay) ?? 0) + ticket.downtimeMinutes,
+    );
+    downtimeByCauseMinutes.set(
+      ticket.ticketType,
+      (downtimeByCauseMinutes.get(ticket.ticketType) ?? 0) + ticket.downtimeMinutes,
+    );
+  }
+  const dailyDowntime = analysisDays.map((day) => ({
+    day,
+    minutes: downtimeByDay.get(day) ?? 0,
+  }));
+  const averageDailyDowntime = analysisDays.length
+    ? totalDowntimeMinutes / analysisDays.length
+    : 0;
+  const maxDailyDowntime = Math.max(1, ...dailyDowntime.map((day) => day.minutes));
+  const plannedTimeMinutes = operatingMachines.length * 22 * 60 * analysisDays.length;
+  const availability = plannedTimeMinutes
+    ? Math.max(0, (plannedTimeMinutes - totalDowntimeMinutes) / plannedTimeMinutes)
+    : null;
+  const analysisSchedules = schedules.filter((schedule) =>
+    schedule.machineId &&
+    operatingMachineIds.has(schedule.machineId) &&
+    analysisDaySet.has(schedule.scheduledStartAt.slice(0, 10)),
+  );
+  const runTotalsByScheduleId = new Map(
+    runTotals.map((total) => [total.scheduleId, total]),
+  );
+  const plannedQty = analysisSchedules.reduce((total, schedule) => total + schedule.plannedQty, 0);
+  const goodQty = analysisSchedules.reduce(
+    (total, schedule) => total + (runTotalsByScheduleId.get(schedule.id)?.goodQty ?? 0),
+    0,
+  );
+  const rejectedQty = analysisSchedules.reduce(
+    (total, schedule) => total + (runTotalsByScheduleId.get(schedule.id)?.rejectedQty ?? 0),
+    0,
+  );
+  const totalOutputQty = goodQty + rejectedQty;
+  const performance = plannedQty
+    ? Math.min(totalOutputQty / plannedQty, 1)
+    : null;
+  const quality = totalOutputQty ? goodQty / totalOutputQty : null;
+  const oee = availability !== null && performance !== null && quality !== null
+    ? availability * performance * quality
+    : null;
+  const downtimeByCause = Array.from(downtimeByCauseMinutes, ([cause, minutes]) => ({
+    cause,
+    minutes,
+  })).sort((left, right) => right.minutes - left.minutes);
+  const maxCauseDowntime = Math.max(1, ...downtimeByCause.map((cause) => cause.minutes));
+  const maxHeatmapDowntime = Math.max(1, ...downtimeByMachineDay.values());
+  const longestStoppages = [...visibleStoppages]
+    .filter((ticket) => ticket.downtimeMinutes > 0)
+    .sort((left, right) => right.downtimeMinutes - left.downtimeMinutes)
+    .slice(0, 10);
+  const causeLabel = (ticketType: string) => {
+    if (ticketType === "BREAKDOWN") return "Breakdown · mechanical/electrical";
+    if (ticketType === "PREVENTIVE") return "Planned maintenance";
+    return ticketType.replaceAll("_", " ").toLowerCase();
+  };
+
+  return (
+    <div className="machine-performance-dashboard">
+      <section className="production-panel machine-performance-toolbar">
+        <div>
+          <span className="production-panel-kicker">MACHINE ANALYSIS · LAST 7 DAYS</span>
+          <h2>Plant performance</h2>
+          <p>
+            Logged stoppages across {formatCount(operatingMachines.length)} operating machines.
+            Planned time assumes 22 hours per machine per day.
+          </p>
+        </div>
+      </section>
+
+      <section
+        aria-label="Overall equipment effectiveness"
+        className="production-kpi-grid machine-performance-kpis"
+      >
+        <article className="production-kpi-card">
+          <span className="production-kpi-icon kpi-blue" aria-hidden="true"><FiMonitor /></span>
+          <p>Availability</p>
+          <strong>{formatRate(availability)}</strong>
+          <small>{formatHours(totalDowntimeMinutes)} logged downtime</small>
+        </article>
+        <article className="production-kpi-card">
+          <span className="production-kpi-icon kpi-amber" aria-hidden="true"><FiActivity /></span>
+          <p>Performance vs plan</p>
+          <strong>{formatRate(performance)}</strong>
+          <small>{formatCount(totalOutputQty)} units · {formatCount(plannedQty)} planned</small>
+        </article>
+        <article className="production-kpi-card">
+          <span className="production-kpi-icon kpi-green" aria-hidden="true"><FiPackage /></span>
+          <p>Quality</p>
+          <strong>{formatRate(quality)}</strong>
+          <small>{formatCount(goodQty)} good · {formatCount(rejectedQty)} rejected</small>
+        </article>
+        <article className="production-kpi-card">
+          <span className="production-kpi-icon kpi-red" aria-hidden="true"><FiTool /></span>
+          <p>Estimated OEE</p>
+          <strong>{formatRate(oee)}</strong>
+          <small>Availability × performance × quality</small>
+        </article>
+      </section>
+
+      <div className="machine-performance-analysis-grid">
+        <section className="production-panel machine-performance-panel">
+          <div className="production-panel-heading">
+            <div>
+              <span className="production-panel-kicker">DOWNTIME TREND</span>
+              <h2>Downtime per day</h2>
+            </div>
+            <span className="production-panel-total">
+              7-day avg · {formatHours(averageDailyDowntime)}/day
+            </span>
+          </div>
+          <div
+            aria-label={`Daily logged downtime in hours for each of the last seven days. The daily average is ${formatHours(averageDailyDowntime)}.`}
+            className="machine-analysis-daily-chart"
+            role="img"
+          >
+            {dailyDowntime.map((day) => (
+              <div className="machine-analysis-day" key={day.day}>
+                <strong>{formatHours(day.minutes)}</strong>
+                <div className="machine-analysis-day-track">
+                  <span
+                    style={{
+                      height: `${day.minutes ? Math.max(2, (day.minutes / maxDailyDowntime) * 100) : 0}%`,
+                    }}
+                  />
+                </div>
+                <span>{formatDay(day.day, true)}</span>
+              </div>
+            ))}
+          </div>
+          <p className="machine-analysis-chart-legend">
+            <span aria-hidden="true" /> Daily downtime · 7-day average shown above
+          </p>
+        </section>
+
+        <section className="production-panel machine-performance-panel">
+          <div className="production-panel-heading">
+            <div>
+              <span className="production-panel-kicker">STOPPAGE CAUSE</span>
+              <h2>Downtime by cause</h2>
+            </div>
+            <span className="production-panel-total">
+              {formatHours(totalDowntimeMinutes)} total
+            </span>
+          </div>
+          {downtimeByCause.length ? (
+            <div className="machine-analysis-causes">
+              {downtimeByCause.map(({ cause, minutes }) => (
+                <div className="machine-analysis-cause" key={cause}>
+                  <div>
+                    <span>{causeLabel(cause)}</span>
+                    <strong>{formatHours(minutes)}</strong>
+                  </div>
+                  <div className="machine-analysis-cause-track">
+                    <span style={{ width: `${(minutes / maxCauseDowntime) * 100}%` }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="production-chart-empty">
+              No stoppage tickets were opened in this period.
+            </p>
+          )}
+        </section>
+      </div>
+
+      <section className="production-panel machine-performance-panel">
+        <div className="production-panel-heading">
+          <div>
+            <span className="production-panel-kicker">MACHINE × DAY</span>
+            <h2>Downtime heatmap</h2>
+          </div>
+          <span className="production-panel-total">Darker cells indicate more minutes lost</span>
+        </div>
+        {operatingMachines.length ? (
+          <div className="machine-analysis-heatmap-scroll">
+            <table className="machine-analysis-heatmap">
+              <thead>
+                <tr>
+                  <th>Machine</th>
+                  {analysisDays.map((day) => <th key={day}>{formatDay(day)}</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {operatingMachines.map((machine) => (
+                  <tr key={machine.id}>
+                    <th scope="row">
+                      <strong>{machine.machineNo}</strong>
+                      <small>{machine.name}</small>
+                    </th>
+                    {analysisDays.map((day) => {
+                      const minutes = downtimeByMachineDay.get(`${machine.id}|${day}`) ?? 0;
+                      const intensity = minutes ? 0.12 + (minutes / maxHeatmapDowntime) * 0.78 : 0;
+                      return (
+                        <td
+                          aria-label={`${machine.machineNo}, ${formatDay(day)}: ${formatCount(minutes)} minutes downtime`}
+                          key={day}
+                          style={{
+                            backgroundColor: minutes
+                              ? `rgba(214, 95, 80, ${intensity})`
+                              : undefined,
+                            color: intensity > 0.55 ? "#fff" : undefined,
+                          }}
+                          title={`${machine.machineNo} · ${formatDay(day)} · ${formatCount(minutes)} min`}
+                        >
+                          {minutes ? formatCount(minutes) : "—"}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="production-chart-empty">
+            No operating machines are registered in this workspace.
+          </p>
+        )}
+      </section>
+
+      <section className="production-panel machine-performance-panel">
+        <div className="production-panel-heading">
+          <div>
+            <span className="production-panel-kicker">TOP STOPPAGES</span>
+            <h2>Longest stoppages in this view</h2>
+          </div>
+          <span className="production-panel-total">Top {formatCount(longestStoppages.length)}</span>
+        </div>
+        {longestStoppages.length ? (
+          <div className="production-table-scroll machine-analysis-stoppages-scroll">
+            <table className="production-data-table machine-analysis-stoppages">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Machine</th>
+                  <th>Cause</th>
+                  <th>Shift</th>
+                  <th>Minutes</th>
+                </tr>
+              </thead>
+              <tbody>
+                {longestStoppages.map((ticket) => {
+                  const machine = machines.find((entry) => entry.id === ticket.machineId);
+                  return (
+                    <tr key={ticket.id}>
+                      <td>{formatDay(ticket.openedAt.slice(0, 10))}</td>
+                      <td><strong>{machine?.machineNo ?? "Machine"}</strong></td>
+                      <td>{causeLabel(ticket.ticketType)}</td>
+                      <td>Not recorded</td>
+                      <td>{formatCount(ticket.downtimeMinutes)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="production-chart-empty">
+            No stoppages with recorded downtime in this period.
+          </p>
+        )}
+      </section>
+
+      <p className="machine-performance-note">
+        All maintenance ticket types, including planned maintenance, count as downtime. Breakdown
+        tickets are treated as mechanical/electrical faults. OEE is estimated from recorded ERP
+        schedules; performance uses output versus planned quantity because ideal cycle-rate and
+        machine-sensor data are not currently recorded. Shift is not available on maintenance
+        tickets.
+      </p>
+    </div>
   );
 }
 
@@ -11713,6 +12058,9 @@ export default function ProductionDashboard({
   machines,
   maintenancePlans,
   maintenanceTickets,
+  stationAnalysisDays,
+  stationStoppages,
+  stationRunTotals,
   employees,
   rosterShifts,
   leaveRequests,
@@ -11831,6 +12179,28 @@ export default function ProductionDashboard({
       : workspaces.filter((workspace) => canViewProductionPlanning(workspace.role))
         .map((workspace) => workspace.id)),
     [isAdmin, workspaces],
+  );
+  const stationWorkspaceIds = useMemo(
+    () => new Set(Array.from(planningWorkspaceIds).filter((workspaceId) =>
+      workspaceFilter === "all" || workspaceId === workspaceFilter,
+    )),
+    [planningWorkspaceIds, workspaceFilter],
+  );
+  const stationMachines = useMemo(
+    () => machines.filter((machine) => stationWorkspaceIds.has(machine.workspaceId)),
+    [machines, stationWorkspaceIds],
+  );
+  const stationMachineIds = useMemo(
+    () => new Set(stationMachines.map((machine) => machine.id)),
+    [stationMachines],
+  );
+  const stationSchedules = useMemo(
+    () => schedules.filter((schedule) => stationWorkspaceIds.has(schedule.workspaceId)),
+    [schedules, stationWorkspaceIds],
+  );
+  const stationStoppageRecords = useMemo(
+    () => stationStoppages.filter((ticket) => stationMachineIds.has(ticket.machineId)),
+    [stationMachineIds, stationStoppages],
   );
   const dispatchWorkspaceIds = useMemo(
     () => new Set(isAdmin
@@ -12237,7 +12607,7 @@ export default function ProductionDashboard({
               : view === "maintenance" ? "Maintenance (CMMS)"
                 : view === "hr" ? "HR & safety"
           : view === "planning" ? "Production planning & scheduling"
-            : view === "stations" ? "Machine stations"
+            : view === "stations" ? stationMachineName ? "Machine station viewer" : "Machine performance"
             : view === "execution" ? "Shop floor execution"
             : view === "quality" ? "Quality management"
             : view === "procurement" ? "Procurement"
@@ -12271,7 +12641,9 @@ export default function ProductionDashboard({
               : view === "planning"
                 ? STAGE_DETAILS.planning
                 : view === "stations"
-                  ? STAGE_DETAILS.stations
+                  ? stationMachineName
+                    ? "Use the station queue to open scheduled jobs."
+                    : STAGE_DETAILS.stations
                 : view === "execution"
                   ? STAGE_DETAILS.execution
                   : view === "quality"
@@ -12510,7 +12882,7 @@ export default function ProductionDashboard({
   };
 
   return (
-    <div className={`production-dashboard-shell${view === "stations" ? " is-station-screen" : ""}`}>
+    <div className={`production-dashboard-shell${view === "stations" && stationMachineName ? " is-station-screen" : ""}`}>
       {isMobileMenuOpen && (
         <button
           aria-label="Close production menu"
@@ -13733,20 +14105,30 @@ export default function ProductionDashboard({
                 )
               ) : view === "stations" ? (
                 planningWorkspaceIds.size ? (
-                  <MachineStationsViewer
-                    isAdmin={isAdmin}
-                    machines={machines}
-                    jobs={jobs}
-                    onSaved={() => router.refresh()}
-                    preferredWorkspaceId={planningWorkspaceId}
-                    qualityInspections={qualityInspections}
-                    schedules={schedules}
-                    initialMachineName={stationMachineName}
-                    initialPinVerified={machineViewerPinVerified}
-                    workspaces={workspaces.filter((workspace) =>
-                      planningWorkspaceIds.has(workspace.id),
-                    )}
-                  />
+                  stationMachineName ? (
+                    <MachineStationsViewer
+                      isAdmin={isAdmin}
+                      machines={machines}
+                      jobs={jobs}
+                      onSaved={() => router.refresh()}
+                      preferredWorkspaceId={planningWorkspaceId}
+                      qualityInspections={qualityInspections}
+                      schedules={schedules}
+                      initialMachineName={stationMachineName}
+                      initialPinVerified={machineViewerPinVerified}
+                      workspaces={workspaces.filter((workspace) =>
+                        planningWorkspaceIds.has(workspace.id),
+                      )}
+                    />
+                  ) : (
+                    <MachinePerformanceDashboard
+                      machines={stationMachines}
+                      schedules={stationSchedules}
+                      analysisDays={stationAnalysisDays}
+                      stoppages={stationStoppageRecords}
+                      runTotals={stationRunTotals}
+                    />
+                  )
                 ) : null
               ) : view === "execution" ? (
                 productionWorkspaceIds.size ? (

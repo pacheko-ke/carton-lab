@@ -65,6 +65,8 @@ import ProductionDashboard, {
   type ProductionDashboardMachine,
   type ProductionDashboardMaintenancePlan,
   type ProductionDashboardMaintenanceTicket,
+  type ProductionDashboardStationRunTotal,
+  type ProductionDashboardStationStoppage,
   type ProductionDashboardEmployee,
   type ProductionDashboardShift,
   type ProductionDashboardLeaveRequest,
@@ -200,7 +202,28 @@ async function AuthenticatedProductionAdminPage({
       normalizeProductionMachineSlug(entry.name) === machineSlug ||
       normalizeProductionMachineSlug(entry.machineNo) === machineSlug,
     );
-    if (!machine) notFound();
+    if (!machine) {
+      return (
+        <main className="auth-page production-station-error-page">
+          <section className="auth-content">
+            <section
+              aria-labelledby="production-station-error-title"
+              className="auth-card production-station-error-card"
+            >
+              <div className="auth-card-top">
+                <div className="eyebrow"><span /> MACHINE STATION</div>
+                <h1 id="production-station-error-title">Machine station not found</h1>
+                <p>
+                  No machine station matches <strong>{stationMachineName}</strong> in your
+                  workspace. Check the URL or ask an administrator to confirm the station is
+                  registered.
+                </p>
+              </div>
+            </section>
+          </section>
+        </main>
+      );
+    }
     const pinSession = (await cookies()).get(machineViewerPinCookieName(machine.id))?.value;
     machineViewerPinVerified = isValidMachineViewerSessionToken(
       pinSession,
@@ -934,7 +957,23 @@ async function AuthenticatedProductionAdminPage({
     })),
   }));
   const dashboardCustomers: ProductionDashboardCustomer[] = customerRows;
-  const [machineRows, maintenancePlanRows, maintenanceTicketRows] =
+  const analysisDayMilliseconds = 24 * 60 * 60 * 1000;
+  const analysisEndAt = new Date();
+  analysisEndAt.setUTCHours(0, 0, 0, 0);
+  analysisEndAt.setUTCDate(analysisEndAt.getUTCDate() + 1);
+  const analysisStartAt = new Date(analysisEndAt.getTime() - 7 * analysisDayMilliseconds);
+  const dashboardStationAnalysisDays = Array.from({ length: 7 }, (_, index) =>
+    new Date(analysisStartAt.getTime() + index * analysisDayMilliseconds)
+      .toISOString()
+      .slice(0, 10),
+  );
+  const [
+    machineRows,
+    maintenancePlanRows,
+    maintenanceTicketRows,
+    stationStoppageRows,
+    stationRunRows,
+  ] =
     machineWorkspaceIds.length
       ? await Promise.all([
           prisma.productionMachine.findMany({
@@ -1007,8 +1046,31 @@ async function AuthenticatedProductionAdminPage({
               },
             },
           }),
+          prisma.productionMaintenanceTicket.findMany({
+            where: {
+              workspaceId: { in: machineWorkspaceIds },
+              openedAt: { gte: analysisStartAt, lt: analysisEndAt },
+            },
+            orderBy: { openedAt: "desc" },
+            select: {
+              id: true,
+              machineId: true,
+              ticketNo: true,
+              ticketType: true,
+              downtimeMinutes: true,
+              openedAt: true,
+            },
+          }),
+          prisma.productionOperationRun.groupBy({
+            by: ["scheduleId"],
+            where: {
+              workspaceId: { in: machineWorkspaceIds },
+              recordedAt: { gte: analysisStartAt, lt: analysisEndAt },
+            },
+            _sum: { goodQty: true, rejectedQty: true },
+          }),
         ])
-      : [[], [], []];
+      : [[], [], [], [], []];
   const dashboardMachines: ProductionDashboardMachine[] = machineRows;
   const dashboardMaintenancePlans: ProductionDashboardMaintenancePlan[] =
     maintenancePlanRows.map((plan) => ({
@@ -1049,6 +1111,21 @@ async function AuthenticatedProductionAdminPage({
         material: part.material,
         issuedByName: part.issuedBy?.name || "Production user",
       })),
+    }));
+  const dashboardStationStoppages: ProductionDashboardStationStoppage[] =
+    stationStoppageRows.map((ticket) => ({
+      id: ticket.id,
+      machineId: ticket.machineId,
+      ticketNo: ticket.ticketNo,
+      ticketType: ticket.ticketType,
+      downtimeMinutes: ticket.downtimeMinutes,
+      openedAt: ticket.openedAt.toISOString(),
+    }));
+  const dashboardStationRunTotals: ProductionDashboardStationRunTotal[] =
+    stationRunRows.map((runTotal) => ({
+      scheduleId: runTotal.scheduleId,
+      goodQty: runTotal._sum.goodQty ?? 0,
+      rejectedQty: runTotal._sum.rejectedQty ?? 0,
     }));
   const [employeeRows, rosterShiftRows, leaveRequestRows, safetyTrainingRows, safetyIncidentRows] =
     productionWorkspaceIds.length
@@ -1559,6 +1636,9 @@ async function AuthenticatedProductionAdminPage({
       machines={dashboardMachines}
       maintenancePlans={dashboardMaintenancePlans}
       maintenanceTickets={dashboardMaintenanceTickets}
+      stationAnalysisDays={dashboardStationAnalysisDays}
+      stationStoppages={dashboardStationStoppages}
+      stationRunTotals={dashboardStationRunTotals}
       employees={dashboardEmployees}
       rosterShifts={dashboardRosterShifts}
       leaveRequests={dashboardLeaveRequests}
