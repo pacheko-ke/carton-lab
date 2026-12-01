@@ -26,6 +26,8 @@ import {
   isProductionNonconformanceStatus,
   isProductionWorkflowStage,
   hasProductionRole,
+  canViewProductionDispatch,
+  canViewProductionPlanning,
   productionJobItemId,
   PRODUCTION_WORKFLOW_STAGES,
   isRecord,
@@ -111,6 +113,7 @@ function isProductionInvoiceStatus(
 type ProductionAdminPageProps = {
   searchParams: Promise<{
     view?: string | string[];
+    machine?: string | string[];
     billing?: string | string[];
     marketing?: string | string[];
     updated?: string | string[];
@@ -145,6 +148,8 @@ async function AuthenticatedProductionAdminPage({
   const openAccountOnLoad = params.view === "account";
   const openCompanyOnLoad = params.view === "company";
   const openAccessControlOnLoad = params.view === "access-control";
+  const stationMachineName = typeof params.machine === "string" ? params.machine : "";
+  const openStationsOnLoad = params.view === "stations" || Boolean(stationMachineName);
   const [isAdmin, productionRoles, canManagePayroll] = await Promise.all([
     isSuperAdminUser(user.id),
     getProductionRoleCapabilities(user.id),
@@ -313,6 +318,21 @@ async function AuthenticatedProductionAdminPage({
   const productionWorkspaceIds = workspaces
     .filter((workspace) => hasProductionRole(workspace.role, "PRODUCTION"))
     .map((workspace) => workspace.id);
+  const planningWorkspaceIds = workspaces
+    .filter((workspace) => canViewProductionPlanning(workspace.role))
+    .map((workspace) => workspace.id);
+  const dispatchWorkspaceIds = workspaces
+    .filter((workspace) => canViewProductionDispatch(workspace.role))
+    .map((workspace) => workspace.id);
+  const operationWorkspaceIds = [...new Set([
+    ...productionWorkspaceIds,
+    ...planningWorkspaceIds,
+    ...dispatchWorkspaceIds,
+  ])];
+  const machineWorkspaceIds = [...new Set([
+    ...productionWorkspaceIds,
+    ...planningWorkspaceIds,
+  ])];
   const customerWorkspaceIds = isAdmin
     ? workspaces.map((workspace) => workspace.id)
     : workspaces
@@ -321,9 +341,9 @@ async function AuthenticatedProductionAdminPage({
         hasProductionRole(workspace.role, "ORDER_BOOKER"),
       )
       .map((workspace) => workspace.id);
-  const operationSchedules = productionWorkspaceIds.length
+  const operationSchedules = operationWorkspaceIds.length
     ? await prisma.productionOperationSchedule.findMany({
-        where: { workspaceId: { in: productionWorkspaceIds } },
+        where: { workspaceId: { in: operationWorkspaceIds } },
         orderBy: { scheduledStartAt: "asc" },
         select: {
           id: true,
@@ -341,11 +361,11 @@ async function AuthenticatedProductionAdminPage({
         },
       })
     : [];
-  const [operationRunTotals, operationRunRows] = productionWorkspaceIds.length
+  const [operationRunTotals, operationRunRows] = operationWorkspaceIds.length
     ? await Promise.all([
         prisma.productionOperationRun.groupBy({
           by: ["scheduleId"],
-          where: { workspaceId: { in: productionWorkspaceIds } },
+          where: { workspaceId: { in: operationWorkspaceIds } },
           _sum: { goodQty: true, rejectedQty: true },
           _count: { _all: true },
         }),
@@ -863,10 +883,10 @@ async function AuthenticatedProductionAdminPage({
   }));
   const dashboardCustomers: ProductionDashboardCustomer[] = customerRows;
   const [machineRows, maintenancePlanRows, maintenanceTicketRows] =
-    productionWorkspaceIds.length
+    machineWorkspaceIds.length
       ? await Promise.all([
           prisma.productionMachine.findMany({
-            where: { workspaceId: { in: productionWorkspaceIds } },
+            where: { workspaceId: { in: machineWorkspaceIds } },
             orderBy: [{ status: "asc" }, { machineNo: "asc" }],
             take: 300,
             select: {
@@ -1135,10 +1155,10 @@ async function AuthenticatedProductionAdminPage({
     closedAt: incident.closedAt?.toISOString() ?? null,
     createdAt: incident.createdAt.toISOString(),
   }));
-  const [warehousePalletRows, dispatchRows] = productionWorkspaceIds.length
+  const [warehousePalletRows, dispatchRows] = dispatchWorkspaceIds.length
     ? await Promise.all([
         prisma.productionWarehousePallet.findMany({
-          where: { workspaceId: { in: productionWorkspaceIds } },
+          where: { workspaceId: { in: dispatchWorkspaceIds } },
           orderBy: { receivedAt: "desc" },
           take: 500,
           select: {
@@ -1155,7 +1175,7 @@ async function AuthenticatedProductionAdminPage({
           },
         }),
         prisma.productionDispatch.findMany({
-          where: { workspaceId: { in: productionWorkspaceIds } },
+          where: { workspaceId: { in: dispatchWorkspaceIds } },
           orderBy: { dispatchedAt: "desc" },
           take: 300,
           select: {
@@ -1448,6 +1468,8 @@ async function AuthenticatedProductionAdminPage({
       companyWorkspaceId={user.companyMembership?.company.id ?? ""}
       openAccountOnLoad={openAccountOnLoad}
       openCompanyOnLoad={openCompanyOnLoad}
+      openStationsOnLoad={openStationsOnLoad}
+      stationMachineName={stationMachineName}
       companyDetailsUpdated={params.updated === "1"}
       companyHrSettingsUpdated={params.hrSettingsUpdated === "1"}
       openAccessControlOnLoad={openAccessControlOnLoad}

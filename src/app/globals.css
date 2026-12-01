@@ -5718,6 +5718,313 @@ input {
   gap: 12px;
 }
 
+.production-station-viewer {
+  display: grid;
+  gap: 14px;
+}
+
+.production-station-header,
+.production-station-selectors,
+.production-station-job-heading,
+.production-station-job-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.production-station-header h2,
+.production-station-job-heading h2 {
+  margin: 0;
+  color: #e7f0f8;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.production-station-header small,
+.production-station-job-heading p {
+  display: block;
+  margin: 5px 0 0;
+  color: #91a6b8;
+  font-size: 11px;
+}
+
+.production-station-selectors {
+  flex-wrap: wrap;
+}
+
+.production-station-state {
+  flex: 0 0 auto;
+  padding: 6px 12px;
+  border: 1px solid rgba(133, 160, 184, 0.22);
+  border-radius: 999px;
+  background: rgba(133, 160, 184, 0.1);
+  color: #aab9c7;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.production-station-state.status-running,
+.production-station-state.status-ready {
+  border-color: rgba(76, 195, 153, 0.28);
+  background: rgba(76, 195, 153, 0.12);
+  color: #7bdcb7;
+}
+
+.production-station-state.status-paused,
+.production-station-state.status-maintenance {
+  border-color: rgba(245, 180, 77, 0.28);
+  background: rgba(245, 180, 77, 0.12);
+  color: #f5c46e;
+}
+
+.production-station-state.status-retired {
+  border-color: rgba(248, 113, 113, 0.28);
+  background: rgba(248, 113, 113, 0.12);
+  color: #ff9a9a;
+}
+
+.production-station-layout {
+  display: grid;
+  grid-template-columns: minmax(270px, 0.8fr) minmax(0, 1.8fr);
+  align-items: start;
+  gap: 14px;
+}
+
+.production-station-queue,
+.production-station-job {
+  min-height: 100%;
+}
+
+.production-station-search {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 12px;
+  color: #91a6b8;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.production-station-search input {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 11px;
+  border: 1px solid rgba(165, 190, 214, 0.18);
+  border-radius: 8px;
+  outline: none;
+  background: rgba(8, 20, 33, 0.62);
+  color: #e7f0f8;
+  font: inherit;
+}
+
+.production-station-search input:focus {
+  border-color: #39a9ed;
+}
+
+.production-station-queue-list {
+  display: grid;
+  gap: 8px;
+}
+
+.production-station-queue-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 11px;
+  border: 1px solid rgba(110, 150, 182, 0.18);
+  border-left: 4px solid #39a9ed;
+  border-radius: 10px;
+  background: rgba(8, 20, 33, 0.5);
+  color: #e7f0f8;
+  text-align: left;
+  cursor: pointer;
+}
+
+.production-station-queue-item:first-child {
+  border-left-color: #4cc399;
+}
+
+.production-station-queue-item:hover,
+.production-station-queue-item.is-active {
+  border-color: rgba(57, 169, 237, 0.56);
+  background: rgba(57, 169, 237, 0.1);
+}
+
+.production-station-ticket {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.production-station-queue-copy {
+  min-width: 0;
+}
+
+.production-station-queue-copy strong,
+.production-station-queue-copy small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.production-station-queue-copy strong {
+  font-size: 11px;
+}
+
+.production-station-queue-copy small {
+  margin-top: 3px;
+  color: #91a6b8;
+  font-size: 9px;
+}
+
+.production-station-queue-quantity {
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: rgba(133, 160, 184, 0.12);
+  color: #aab9c7;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.production-station-job-heading {
+  align-items: flex-start;
+  margin-bottom: 10px;
+}
+
+.production-station-job-heading h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+}
+
+.production-station-job-heading .production-station-ticket {
+  padding: 3px 8px;
+  border-radius: 7px;
+  background: rgba(133, 160, 184, 0.13);
+  font-size: 13px;
+}
+
+.production-station-job-meta {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+  color: #91a6b8;
+  font-size: 10px;
+}
+
+.production-station-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-bottom: 12px;
+  padding-bottom: 11px;
+  border-bottom: 1px solid rgba(165, 190, 214, 0.12);
+}
+
+.production-station-tabs button {
+  padding: 7px 12px;
+  border: 1px solid rgba(165, 190, 214, 0.16);
+  border-radius: 999px;
+  background: rgba(133, 160, 184, 0.08);
+  color: #aab9c7;
+  font-size: 10px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.production-station-tabs button[aria-pressed="true"] {
+  border-color: rgba(57, 169, 237, 0.5);
+  background: rgba(57, 169, 237, 0.18);
+  color: #8bd1ff;
+}
+
+.production-station-detail-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.production-station-job-details h3 {
+  margin: 0 0 10px;
+  color: #e7f0f8;
+  font-size: 12px;
+}
+
+.production-station-job-details dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+  margin: 0 0 12px;
+}
+
+.production-station-job-details dl > div {
+  min-width: 0;
+  padding: 9px;
+  border: 1px solid rgba(165, 190, 214, 0.1);
+  border-radius: 8px;
+  background: rgba(165, 190, 214, 0.04);
+}
+
+.production-station-job-details dt {
+  color: #91a6b8;
+  font-size: 9px;
+}
+
+.production-station-job-details dd {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+  color: #e4edf5;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.production-station-note {
+  margin: 0 0 12px;
+  padding: 10px;
+  border-left: 3px solid #f5b44d;
+  border-radius: 6px;
+  background: rgba(245, 180, 77, 0.08);
+  color: #aab9c7;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+@media (max-width: 900px) {
+  .production-station-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .production-station-header,
+  .production-station-selectors {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .production-station-selectors,
+  .production-station-selectors .production-workspace-filter {
+    width: 100%;
+  }
+
+  .production-station-queue-item {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .production-station-ticket {
+    grid-column: 1 / -1;
+  }
+
+  .production-station-job-details dl {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .production-machine-register-card {
   display: grid;
   align-content: start;
@@ -9862,4 +10169,829 @@ input {
 
 :root[data-theme="light"] .production-dashboard-shell .production-flag-dialog small[role="status"] {
   color: #12699e;
+}
+
+:root[data-theme="light"] .production-station-header h2,
+:root[data-theme="light"] .production-station-job-heading h2,
+:root[data-theme="light"] .production-station-job-details h3 {
+  color: #20384f;
+}
+
+:root[data-theme="light"] .production-station-header small,
+:root[data-theme="light"] .production-station-job-heading p,
+:root[data-theme="light"] .production-station-job-meta,
+:root[data-theme="light"] .production-station-search,
+:root[data-theme="light"] .production-station-job-details dt {
+  color: #60758a;
+}
+
+:root[data-theme="light"] .production-station-search input {
+  border-color: #cbd8e4;
+  background: #ffffff;
+  color: #203449;
+}
+
+:root[data-theme="light"] .production-dashboard-shell.is-station-screen .production-station-keypad {
+  border-color: #d8e2ec;
+  background: #f7fafc;
+}
+
+:root[data-theme="light"] .production-dashboard-shell.is-station-screen .production-station-keypad-display > div {
+  color: #60758a;
+}
+
+:root[data-theme="light"] .production-dashboard-shell.is-station-screen .production-station-keypad-display output {
+  border-color: #cbd8e4;
+  background: #ffffff;
+  color: #203449;
+}
+
+:root[data-theme="light"] .production-dashboard-shell.is-station-screen .production-station-keypad-display > button,
+:root[data-theme="light"] .production-dashboard-shell.is-station-screen .production-station-keypad-grid button {
+  border-color: #cbd8e4;
+  background: #edf2f7;
+  color: #203449;
+}
+
+:root[data-theme="light"] .production-dashboard-shell.is-station-screen .production-station-keypad-grid .is-open {
+  border-color: #0876b5;
+  background: #0876b5;
+  color: #ffffff;
+}
+
+:root[data-theme="light"] .production-dashboard-shell.is-station-screen .production-station-keypad-message {
+  color: #18764f;
+}
+
+:root[data-theme="light"] .production-dashboard-shell.is-station-screen .production-station-keypad-message.is-error {
+  color: #b42318;
+}
+
+:root[data-theme="light"] .production-station-queue-item {
+  border-color: #d8e2ec;
+  background: #f7fafc;
+  color: #203449;
+}
+
+:root[data-theme="light"] .production-station-queue-item:hover,
+:root[data-theme="light"] .production-station-queue-item.is-active {
+  border-color: #8dbfdd;
+  background: #edf7fc;
+}
+
+:root[data-theme="light"] .production-station-queue-copy small {
+  color: #60758a;
+}
+
+:root[data-theme="light"] .production-station-queue-quantity,
+:root[data-theme="light"] .production-station-job-heading .production-station-ticket {
+  background: #e8eef4;
+  color: #40566b;
+}
+
+:root[data-theme="light"] .production-dashboard-shell.is-station-screen .production-station-queue-item > .production-station-ticket {
+  background: transparent;
+}
+
+:root[data-theme="light"] .production-station-tabs {
+  border-bottom-color: #d8e2ec;
+}
+
+:root[data-theme="light"] .production-station-tabs button {
+  border-color: #cbd8e4;
+  background: #f1f5f9;
+  color: #40566b;
+}
+
+:root[data-theme="light"] .production-station-tabs button[aria-pressed="true"] {
+  border-color: #9dcce5;
+  background: #e5f3fb;
+  color: #155d89;
+}
+
+:root[data-theme="light"] .production-station-job-details dl > div {
+  border-color: #d8e2ec;
+  background: #f7fafc;
+}
+
+:root[data-theme="light"] .production-station-job-details dd {
+  color: #203449;
+}
+
+:root[data-theme="light"] .production-station-note {
+  background: #fff8e7;
+  color: #714f0b;
+}
+
+.production-dashboard-shell.is-station-screen {
+  display: block;
+  min-height: 100dvh;
+}
+
+.production-dashboard-shell.is-station-screen .production-sidebar,
+.production-dashboard-shell.is-station-screen .production-sidebar-backdrop,
+.production-dashboard-shell.is-station-screen .production-topbar {
+  display: none;
+}
+
+.production-dashboard-shell.is-station-screen .production-dashboard-main {
+  height: 100dvh;
+  min-height: 100dvh;
+}
+
+.production-dashboard-shell.is-station-screen .production-dashboard-content {
+  overflow: auto;
+  padding: clamp(12px, 2vw, 24px);
+}
+
+.production-dashboard-shell.is-station-screen .production-page-content {
+  width: 100%;
+  max-width: none;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+}
+
+.production-dashboard-shell.is-station-screen .production-page-intro {
+  display: none;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-viewer {
+  min-height: calc(100dvh - 48px);
+  gap: 16px;
+  font-size: 16px;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-header h2 {
+  font-size: 19px;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-viewer .production-panel-kicker {
+  font-size: 12px;
+  letter-spacing: 0.1em;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-header small,
+.production-dashboard-shell.is-station-screen .production-station-job-heading p,
+.production-dashboard-shell.is-station-screen .production-station-job-meta {
+  font-size: 16px;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-layout {
+  grid-template-columns: minmax(300px, 0.72fr) minmax(0, 1.9fr);
+  align-items: stretch;
+  gap: 16px;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-queue,
+.production-dashboard-shell.is-station-screen .production-station-job {
+  min-width: 0;
+  padding: 20px;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-queue {
+  align-self: start;
+  max-height: calc(100dvh - 160px);
+  overflow: auto;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-job {
+  display: flex;
+  flex-direction: column;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-job-heading h2 {
+  font-size: 22px;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-job-heading .production-station-ticket {
+  font-size: 26px;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-job-meta {
+  gap: 12px 20px;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-search {
+  gap: 8px;
+  margin-bottom: 16px;
+  font-size: 16px;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-search input,
+.production-dashboard-shell.is-station-screen .production-workspace-filter {
+  min-height: 56px;
+  font-size: 18px;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-search input {
+  padding: 10px 14px;
+}
+
+.production-dashboard-shell.is-station-screen .production-workspace-filter {
+  gap: 12px;
+  padding: 0 14px;
+  font-size: 16px;
+}
+
+.production-dashboard-shell.is-station-screen .production-workspace-filter select {
+  max-width: 320px;
+  font-size: 18px;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-state {
+  padding: 9px 16px;
+  font-size: 14px;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-queue-list {
+  gap: 10px;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-queue-item {
+  min-height: 88px;
+  gap: 12px;
+  padding: 14px;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-queue-item > .production-station-ticket {
+  min-width: 78px;
+  font-size: 24px;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-queue-copy strong {
+  font-size: 18px;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-queue-copy small {
+  margin-top: 5px;
+  font-size: 16px;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-queue-quantity {
+  font-size: 14px;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-queue .production-panel-heading h2 {
+  font-size: 15px;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-queue .production-panel-total {
+  font-size: 14px;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-keypad {
+  display: grid;
+  gap: 12px;
+  margin: 18px 0;
+  padding: 14px;
+  border: 1px solid rgba(110, 150, 182, 0.22);
+  border-radius: 12px;
+  background: rgba(8, 20, 33, 0.48);
+}
+
+.production-dashboard-shell.is-station-screen .production-station-keypad-display {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 10px;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-keypad-display > div {
+  display: grid;
+  gap: 6px;
+  color: #91a6b8;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-keypad-display output {
+  display: flex;
+  align-items: center;
+  min-height: 60px;
+  padding: 8px 14px;
+  overflow: hidden;
+  border: 1px solid rgba(165, 190, 214, 0.22);
+  border-radius: 8px;
+  background: rgba(8, 20, 33, 0.8);
+  color: #f1f7fc;
+  font-family: var(--font-mono, monospace);
+  font-size: 32px;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-keypad-display > button,
+.production-dashboard-shell.is-station-screen .production-station-keypad-grid button {
+  min-height: 64px;
+  border: 1px solid rgba(165, 190, 214, 0.22);
+  border-radius: 9px;
+  background: rgba(34, 55, 74, 0.78);
+  color: #f1f7fc;
+  font: inherit;
+  font-size: 22px;
+  font-weight: 750;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-keypad-display > button {
+  min-width: 76px;
+  padding: 0 14px;
+  font-size: 16px;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-keypad-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-keypad-grid .is-backspace {
+  font-size: 32px;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-keypad-grid button:hover:not(:disabled),
+.production-dashboard-shell.is-station-screen .production-station-keypad-display > button:hover:not(:disabled) {
+  border-color: #39a9ed;
+  background: rgba(57, 169, 237, 0.18);
+}
+
+.production-dashboard-shell.is-station-screen .production-station-keypad-grid button:focus-visible,
+.production-dashboard-shell.is-station-screen .production-station-keypad-display > button:focus-visible {
+  outline: 3px solid #39a9ed;
+  outline-offset: 2px;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-keypad-grid button:disabled,
+.production-dashboard-shell.is-station-screen .production-station-keypad-display > button:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-keypad-grid .is-open {
+  border-color: #1687c7;
+  background: #0876b5;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-keypad-grid .is-open:hover:not(:disabled) {
+  background: #0a8bd2;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-keypad-message {
+  margin: 0;
+  color: #70d7a7;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-keypad-message.is-error {
+  color: #ff9a9a;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-tabs {
+  gap: 10px;
+  margin-bottom: 16px;
+  padding-bottom: 14px;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-tabs button,
+.production-dashboard-shell.is-station-screen .production-station-job .production-primary-button {
+  min-height: 56px;
+  padding: 0 18px;
+  font-size: 18px;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-tabs button {
+  font-size: 15px;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-job-details h3 {
+  font-size: 15px;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-job-details dl {
+  gap: 12px;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-job-details dl > div {
+  padding: 14px;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-job-details dt {
+  font-size: 16px;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-job-details dd {
+  font-size: 16px;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-job .production-primary-button {
+  min-height: 64px;
+  font-size: 19px;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-artwork-previews {
+  gap: 14px;
+  padding: 0;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-artwork-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: #e7f0f8;
+  font-size: 18px;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-artwork-heading strong {
+  overflow-wrap: anywhere;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-artwork-previews .production-artwork-pdf-canvas {
+  height: clamp(420px, 68vh, 1000px);
+  max-height: none;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-artwork-image-canvas {
+  height: clamp(420px, 68vh, 1000px);
+  overflow: auto;
+  border: 1px solid #667789;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-artwork-image {
+  display: block;
+  max-width: none;
+  height: auto;
+  margin: 0 auto;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-artwork-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-artwork-controls button {
+  min-width: 56px;
+  min-height: 56px;
+  padding: 0 16px;
+  border: 1px solid rgba(165, 190, 214, 0.26);
+  border-radius: 10px;
+  background: #23303b;
+  color: #e8eef4;
+  cursor: pointer;
+  font: inherit;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-artwork-controls button:last-child {
+  font-size: 16px;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-artwork-controls button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-artwork-controls span {
+  min-width: 56px;
+  color: #e7f0f8;
+  font-size: 16px;
+  text-align: center;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-artwork-download {
+  margin: 0;
+  font-size: 16px;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-artwork-download a {
+  color: #8bd1ff;
+}
+
+.production-dashboard-shell.is-station-screen .production-artwork-pdf-controls {
+  gap: 10px;
+  font-size: 16px;
+}
+
+.production-dashboard-shell.is-station-screen .production-artwork-pdf-controls button {
+  min-height: 56px;
+  padding: 0 18px;
+  font-size: 18px;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-error {
+  padding: 14px;
+  border: 1px solid rgba(248, 113, 113, 0.4);
+  border-radius: 8px;
+  color: #ff9a9a;
+  font-size: 16px;
+}
+
+:root[data-theme="light"] .production-dashboard-shell.is-station-screen .production-station-artwork-heading {
+  color: #20384f;
+}
+
+@media (max-width: 900px) {
+  .production-dashboard-shell.is-station-screen .production-station-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .production-dashboard-shell.is-station-screen .production-station-queue {
+    max-height: min(45dvh, 440px);
+  }
+}
+
+@media (max-width: 560px) {
+  .production-dashboard-shell.is-station-screen .production-dashboard-content {
+    padding: 10px;
+  }
+
+  .production-dashboard-shell.is-station-screen .production-station-queue,
+  .production-dashboard-shell.is-station-screen .production-station-job {
+    padding: 14px;
+  }
+
+  .production-dashboard-shell.is-station-screen .production-station-job-details dl {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .production-dashboard-shell.is-station-screen .production-station-artwork-previews .production-artwork-pdf-canvas,
+  .production-dashboard-shell.is-station-screen .production-station-artwork-image-canvas {
+    height: clamp(360px, 62dvh, 760px);
+  }
+
+  .production-dashboard-shell.is-station-screen .production-station-artwork-controls {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+}
+
+.production-dashboard-shell.is-station-screen .production-station-actions {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(165, 190, 214, 0.16);
+}
+
+.production-dashboard-shell.is-station-screen .production-station-action-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-action-button {
+  display: inline-flex;
+  min-width: 150px;
+  min-height: 64px;
+  flex: 1 1 150px;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 20px;
+  border: 1px solid #536b82;
+  border-radius: 12px;
+  background: #23303b;
+  color: #e8eef4;
+  cursor: pointer;
+  font: inherit;
+  font-size: 19px;
+  font-weight: 650;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-action-button:hover:not(:disabled) {
+  filter: brightness(1.12);
+}
+
+.production-dashboard-shell.is-station-screen .production-station-action-button:focus-visible {
+  outline: 3px solid #4aa3ff;
+  outline-offset: 3px;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-action-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.52;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-action-button.is-start {
+  border-color: #1a7f4b;
+  background: #1a7f4b;
+  color: #fff;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-action-button.is-pause {
+  border-color: #b26a00;
+  background: #b26a00;
+  color: #fff;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-action-button.is-issue {
+  border-color: #c62828;
+  background: #c62828;
+  color: #fff;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-action-button.is-done {
+  border-color: #0b6bcb;
+  background: #0b6bcb;
+  color: #fff;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-action-hint,
+.production-dashboard-shell.is-station-screen .production-station-action-status {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-action-hint {
+  color: #aab9c7;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-action-status.is-error {
+  color: #ff9a9a;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-action-dialog {
+  width: min(820px, calc(100vw - 32px));
+  max-width: 100%;
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  overflow: auto;
+  border: 1px solid rgba(165, 190, 214, 0.24);
+  border-radius: 16px;
+  background: #102238;
+  color: #e8eef4;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.5);
+}
+
+.production-dashboard-shell.is-station-screen .production-station-action-dialog::backdrop {
+  background: rgba(3, 8, 14, 0.72);
+  backdrop-filter: blur(3px);
+}
+
+.production-dashboard-shell.is-station-screen .production-station-action-dialog form {
+  display: grid;
+  gap: 16px;
+  padding: 24px;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-action-dialog-heading {
+  display: grid;
+  gap: 6px;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-action-dialog-heading h2 {
+  margin: 0;
+  color: #f2f6fa;
+  font-size: 24px;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-action-dialog-heading p {
+  margin: 0;
+  color: #aab9c7;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-action-dialog form > label,
+.production-dashboard-shell.is-station-screen .production-station-first-off-check label,
+.production-dashboard-shell.is-station-screen .production-station-action-quantity-row label {
+  display: grid;
+  gap: 7px;
+  color: #dce8f2;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-action-dialog input,
+.production-dashboard-shell.is-station-screen .production-station-action-dialog select,
+.production-dashboard-shell.is-station-screen .production-station-action-dialog textarea {
+  width: 100%;
+  min-height: 56px;
+  padding: 12px 14px;
+  border: 1px solid #536b82;
+  border-radius: 9px;
+  background: #0b1620;
+  color: #e8eef4;
+  font: inherit;
+  font-size: 18px;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-action-dialog textarea {
+  min-height: 110px;
+  resize: vertical;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-first-off-checks {
+  display: grid;
+  gap: 12px;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-first-off-check {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(150px, 0.6fr);
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid rgba(165, 190, 214, 0.2);
+  border-radius: 10px;
+  background: rgba(165, 190, 214, 0.05);
+}
+
+.production-dashboard-shell.is-station-screen .production-station-first-off-check > strong {
+  grid-column: 1 / -1;
+  font-size: 18px;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-action-quantity-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-action-dialog-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-action-dialog-buttons .production-station-action-button {
+  flex: 0 1 auto;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-action-dialog form > p[role="alert"] {
+  margin: 0;
+  color: #ff9a9a;
+  font-size: 16px;
+}
+
+:root[data-theme="light"] .production-dashboard-shell.is-station-screen .production-station-action-dialog {
+  border-color: #d3dee8;
+  background: #fff;
+  color: #203449;
+}
+
+:root[data-theme="light"] .production-dashboard-shell.is-station-screen .production-station-action-dialog-heading h2 {
+  color: #203449;
+}
+
+:root[data-theme="light"] .production-dashboard-shell.is-station-screen .production-station-action-dialog-heading p,
+:root[data-theme="light"] .production-dashboard-shell.is-station-screen .production-station-action-hint {
+  color: #60758a;
+}
+
+:root[data-theme="light"] .production-dashboard-shell.is-station-screen .production-station-action-dialog form > label,
+:root[data-theme="light"] .production-dashboard-shell.is-station-screen .production-station-first-off-check label,
+:root[data-theme="light"] .production-dashboard-shell.is-station-screen .production-station-action-quantity-row label {
+  color: #40566b;
+}
+
+:root[data-theme="light"] .production-dashboard-shell.is-station-screen .production-station-action-dialog input,
+:root[data-theme="light"] .production-dashboard-shell.is-station-screen .production-station-action-dialog select,
+:root[data-theme="light"] .production-dashboard-shell.is-station-screen .production-station-action-dialog textarea {
+  border-color: #b8c8d6;
+  background: #fff;
+  color: #203449;
+}
+
+:root[data-theme="light"] .production-dashboard-shell.is-station-screen .production-station-first-off-check {
+  border-color: #d8e2ec;
+  background: #f7fafc;
+}
+
+:root[data-theme="light"] .production-dashboard-shell.is-station-screen .production-station-artwork-controls button {
+  border-color: #cbd8e4;
+  background: #f1f5f9;
+  color: #203449;
+}
+
+:root[data-theme="light"] .production-dashboard-shell.is-station-screen .production-station-artwork-controls span {
+  color: #203449;
+}
+
+:root[data-theme="light"] .production-dashboard-shell.is-station-screen .production-station-artwork-download a {
+  color: #12699e;
+}
+
+@media (max-width: 560px) {
+  .production-dashboard-shell.is-station-screen .production-station-first-off-check,
+  .production-dashboard-shell.is-station-screen .production-station-action-quantity-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .production-dashboard-shell.is-station-screen .production-station-action-dialog form {
+    padding: 16px;
+  }
+
+  .production-dashboard-shell.is-station-screen .production-station-action-dialog-buttons .production-station-action-button {
+    flex: 1 1 140px;
+  }
 }

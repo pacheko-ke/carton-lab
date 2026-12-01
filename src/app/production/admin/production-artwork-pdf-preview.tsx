@@ -34,7 +34,11 @@ export default function ProductionArtworkPdfPreview({
 
     const observer = new ResizeObserver(([entry]) => {
       if (entry) {
-        const width = Math.min(900, Math.max(180, Math.floor(entry.contentRect.width - 12)));
+        const maxWidth = fitViewport ? 1800 : 900;
+        const width = Math.max(
+          180,
+          Math.floor(Math.min(maxWidth, entry.contentRect.width - 12)),
+        );
         setViewerSize({
           width: entry.contentRect.width,
           height: entry.contentRect.height,

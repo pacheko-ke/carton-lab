@@ -36,6 +36,7 @@ import {
   FiLoader,
   FiLogOut,
   FiMenu,
+  FiMonitor,
   FiPackage,
   FiPaperclip,
   FiPenTool,
@@ -66,6 +67,10 @@ import {
   PRODUCTION_ORIGINATION_PRINT_FIELDS,
   PRODUCTION_ITEM_CLOSURE_TYPES,
   PRODUCTION_WORKFLOW_STAGES,
+  canEditProductionDispatch,
+  canEditProductionPlanning,
+  canViewProductionDispatch,
+  canViewProductionPlanning,
   hasProductionRole,
   isProductionOriginationQueueStage,
   isProductionOperation,
@@ -745,6 +750,8 @@ type Props = {
   companyWorkspaceId: string;
   openAccountOnLoad: boolean;
   openCompanyOnLoad: boolean;
+  openStationsOnLoad: boolean;
+  stationMachineName: string;
   companyDetailsUpdated: boolean;
   companyHrSettingsUpdated: boolean;
   openAccessControlOnLoad: boolean;
@@ -800,6 +807,7 @@ type DashboardView =
   | "origination"
   | "quotes"
   | "planning"
+  | "stations"
   | "execution"
   | "quality"
   | "Printing"
@@ -829,7 +837,7 @@ type WorkspaceNavGroup =
   | "assets"
   | "people";
 
-const STAGE_DETAILS: Record<ProductionWorkflowStage | "planning" | "execution" | "quality" | "procurement" | "inventory" | "reels" | "warehouse" | "invoicing" | "tooling" | "maintenance" | "hr", string> = {
+const STAGE_DETAILS: Record<ProductionWorkflowStage | "planning" | "stations" | "execution" | "quality" | "procurement" | "inventory" | "reels" | "warehouse" | "invoicing" | "tooling" | "maintenance" | "hr", string> = {
   "Order Booking": "Enter customer orders to start the production workflow",
   Origination: "Job details, customer requirements and carton specification",
   "Paper Booking": "Board specifications, material requirements and reel planning",
@@ -837,6 +845,7 @@ const STAGE_DETAILS: Record<ProductionWorkflowStage | "planning" | "execution" |
   Printing: "Print setup, artwork references and print instructions",
   Dispatch: "Packing, delivery details and final approvals",
   planning: "Schedule production operations by registered machine and planned quantity",
+  stations: "View registered machine stations, current status, and scheduled work",
   execution: "Record actual production output, rejects, and operation completion",
   quality: "Inspect carton quality, manage nonconformances, and verify corrective actions",
   procurement: "Manage suppliers, material purchasing, and goods receipts",
@@ -862,7 +871,7 @@ const WORKSPACE_GROUPS: Array<{ id: WorkspaceNavGroup; label: string }> = [
 ];
 
 const WORKSPACE_ITEMS: Array<{
-  id: "overview" | "jobs" | "Order Booking" | "origination" | "quotes" | "planning" | "execution" | "quality" | "Printing" | "customers" | "products" | "procurement" | "inventory" | "reels" | "warehouse" | "invoicing" | "tooling" | "maintenance" | "hr";
+  id: "overview" | "jobs" | "Order Booking" | "origination" | "quotes" | "planning" | "stations" | "execution" | "quality" | "Printing" | "customers" | "products" | "procurement" | "inventory" | "reels" | "warehouse" | "invoicing" | "tooling" | "maintenance" | "hr";
   label: string;
   icon: IconType;
   group: WorkspaceNavGroup;
@@ -875,6 +884,7 @@ const WORKSPACE_ITEMS: Array<{
   { id: "customers", label: "Customers", icon: FiUsers, group: "customers" },
   { id: "products", label: "Products", icon: FiPackage, group: "products" },
   { id: "planning", label: "Planning & scheduling", icon: FiCalendar, group: "production" },
+  { id: "stations", label: "Machine stations", icon: FiMonitor, group: "production" },
   { id: "execution", label: "Shop floor execution", icon: FiActivity, group: "production" },
   { id: "quality", label: "Quality management", icon: FiCheckSquare, group: "production" },
   { id: "Printing", label: "Printing", icon: FiPrinter, group: "production" },
@@ -1131,18 +1141,20 @@ function ProductionJobFilters({
   onSearchChange,
   workflowStage,
   onWorkflowStageChange,
+  searchLabel = "Search jobs",
 }: {
   search: string;
   onSearchChange: (value: string) => void;
   workflowStage: string;
   onWorkflowStageChange: (value: string) => void;
+  searchLabel?: string;
 }) {
   return (
     <div className="production-job-filters">
       <label className="production-catalog-search">
-        <span>Search jobs</span>
+        <span>{searchLabel}</span>
         <input
-          aria-label="Search jobs"
+          aria-label={searchLabel}
           onChange={(event) => onSearchChange(event.currentTarget.value)}
           placeholder="Job number, name, customer, specification…"
           type="search"
@@ -2505,6 +2517,7 @@ function PlanningBoard({
   maintenancePlans,
   maintenanceTickets,
   preferredWorkspaceId,
+  canEdit,
   onSaved,
 }: {
   workspaces: ProductionDashboardWorkspace[];
@@ -2514,10 +2527,11 @@ function PlanningBoard({
   maintenancePlans: ProductionDashboardMaintenancePlan[];
   maintenanceTickets: ProductionDashboardMaintenanceTicket[];
   preferredWorkspaceId: string;
+  canEdit: boolean;
   onSaved: () => void;
 }) {
   const productionWorkspaces = workspaces.filter(
-    (workspace) => hasProductionRole(workspace.role, "PRODUCTION"),
+    (workspace) => canViewProductionPlanning(workspace.role),
   );
   const [workspaceId, setWorkspaceId] = useState(preferredWorkspaceId);
   const [schedulingMode, setSchedulingMode] = useState<"single" | "bulk">("single");
@@ -2680,19 +2694,19 @@ function PlanningBoard({
         <div className="production-panel-heading">
           <div>
             <span className="production-panel-kicker">CAPACITY & SEQUENCING</span>
-            <h2>{editingScheduleId ? "Update operation schedule" : "Schedule a job operation"}</h2>
+            <h2>{!canEdit ? "Scheduled operations" : editingScheduleId ? "Update operation schedule" : "Schedule a job operation"}</h2>
           </div>
           <div className="production-planning-mode-actions">
             <span className="production-panel-total">{workspaceJobs.length} jobs in workspace</span>
-            <button
+            {canEdit && <button
               aria-pressed={schedulingMode === "single"}
               className="production-text-action"
               onClick={() => setSchedulingMode("single")}
               type="button"
             >
               Single
-            </button>
-            <button
+            </button>}
+            {canEdit && <button
               aria-pressed={schedulingMode === "bulk"}
               className="production-text-action"
               disabled={Boolean(editingScheduleId)}
@@ -2700,10 +2714,10 @@ function PlanningBoard({
               type="button"
             >
               Bulk
-            </button>
+            </button>}
           </div>
         </div>
-        {schedulingMode === "bulk" ? (
+        {canEdit ? schedulingMode === "bulk" ? (
           <BulkScheduleForm
             key={workspaceId}
             jobs={workspaceJobs}
@@ -2948,6 +2962,10 @@ function PlanningBoard({
             )}
           </div>
         </form>
+        ) : (
+          <p className="production-chart-empty">
+            Read-only planning access. You can review scheduled operations and machine capacity.
+          </p>
         )}
       </section>
 
@@ -2973,7 +2991,7 @@ function PlanningBoard({
                   <th scope="col">Planned qty</th>
                   <th scope="col">Status</th>
                   <th scope="col">Notes</th>
-                  <th scope="col"><span className="sr-only">Action</span></th>
+                  {canEdit && <th scope="col"><span className="sr-only">Action</span></th>}
                 </tr>
               </thead>
               <tbody>
@@ -2996,7 +3014,7 @@ function PlanningBoard({
                     <td>{schedule.plannedQty.toLocaleString("en-KE")}</td>
                     <td><span className={`production-schedule-status status-${schedule.status.toLowerCase()}`}>{schedule.status.replaceAll("_", " ")}</span></td>
                     <td className="production-schedule-notes">{schedule.notes || "—"}</td>
-                    <td>
+                    {canEdit && <td>
                       <button
                         className="production-table-action"
                         disabled={completedWithoutBalance}
@@ -3009,7 +3027,7 @@ function PlanningBoard({
                             : `Reschedule balance (${balance?.toLocaleString("en-KE")})`
                           : "Edit"}
                       </button>
-                    </td>
+                    </td>}
                   </tr>
                   );
                 })}
@@ -3025,6 +3043,1131 @@ function PlanningBoard({
         )}
       </section>
     </>
+  );
+}
+
+function MachineStationsViewer({
+  workspaces,
+  machines,
+  jobs,
+  schedules,
+  qualityInspections,
+  preferredWorkspaceId,
+  initialMachineName,
+  isAdmin,
+  onOpenJob,
+  onSaved,
+}: {
+  workspaces: ProductionDashboardWorkspace[];
+  machines: ProductionDashboardMachine[];
+  jobs: ProductionDashboardJob[];
+  schedules: ProductionDashboardSchedule[];
+  qualityInspections: ProductionDashboardQualityInspection[];
+  preferredWorkspaceId: string;
+  initialMachineName: string;
+  isAdmin: boolean;
+  onOpenJob: (job: ProductionDashboardJob) => void;
+  onSaved: () => void;
+}) {
+  const normalizeMachineSlug = (value: string) =>
+    value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const accessibleWorkspaceIds = new Set(workspaces.map((workspace) => workspace.id));
+  const routeMachineSlug = normalizeMachineSlug(initialMachineName);
+  const routeMachine = routeMachineSlug
+    ? machines.find((machine) =>
+      accessibleWorkspaceIds.has(machine.workspaceId) &&
+      [machine.name, machine.machineNo].some((value) =>
+        normalizeMachineSlug(value) === routeMachineSlug,
+      ),
+    )
+    : undefined;
+  const [workspaceId, setWorkspaceId] = useState(
+    routeMachine?.workspaceId ?? preferredWorkspaceId,
+  );
+  const [selectedMachineId, setSelectedMachineId] = useState(routeMachine?.id ?? "");
+  const [selectedJobId, setSelectedJobId] = useState("");
+  const [queueSearch, setQueueSearch] = useState("");
+  const [ticketEntry, setTicketEntry] = useState("");
+  const [ticketEntryMessage, setTicketEntryMessage] = useState("");
+  const [ticketEntryError, setTicketEntryError] = useState(false);
+  const [detailsTab, setDetailsTab] = useState<"artwork" | "details">("details");
+  const [artworkResult, setArtworkResult] = useState<{
+    jobId: string;
+    attachments?: ProductionDashboardAttachment[];
+    error?: string;
+  } | null>(null);
+  const workspaceMachines = machines
+    .filter((machine) => machine.workspaceId === workspaceId)
+    .sort((left, right) => left.machineNo.localeCompare(right.machineNo));
+  const selectedMachine = workspaceMachines.find((machine) => machine.id === selectedMachineId) ??
+    (initialMachineName ? null : workspaceMachines[0] ?? null);
+  const stationSchedules = selectedMachine
+    ? schedules
+      .filter((schedule) =>
+        schedule.machineId === selectedMachine.id &&
+        schedule.status !== "COMPLETED",
+      )
+      .sort((left, right) =>
+        left.scheduledStartAt.localeCompare(right.scheduledStartAt),
+      )
+    : [];
+  const stationQueue = stationSchedules
+    .map((schedule) => {
+      const job = jobs.find((entry) => entry.id === schedule.jobId);
+      return job ? { schedule, job } : null;
+    })
+    .filter((entry): entry is {
+      schedule: ProductionDashboardSchedule;
+      job: ProductionDashboardJob;
+    } => entry !== null);
+  const normalizedQueueSearch = queueSearch.trim().toLowerCase();
+  const filteredQueue = stationQueue.filter(({ job }) =>
+    !normalizedQueueSearch ||
+    [job.jobNo, job.customer, job.jobName, job.size]
+      .some((value) => value.toLowerCase().includes(normalizedQueueSearch)),
+  );
+  const selectedQueueEntry = filteredQueue.find(({ job }) => job.id === selectedJobId) ??
+    filteredQueue[0] ??
+    null;
+  const selectedJobIdForArtwork = selectedQueueEntry?.job.id ?? "";
+  const selectedArtworkResult = artworkResult?.jobId === selectedJobIdForArtwork
+    ? artworkResult
+    : null;
+  const artworkAttachments = selectedArtworkResult?.attachments ?? [];
+  const artworkLoading = Boolean(selectedJobIdForArtwork && !selectedArtworkResult);
+  const artworkError = selectedArtworkResult?.error ?? "";
+  const stationStatus = selectedMachine?.status === "MAINTENANCE"
+    ? "Maintenance"
+    : selectedMachine?.status === "RETIRED"
+      ? "Retired"
+      : stationSchedules.some((schedule) => schedule.status === "IN_PROGRESS")
+        ? "Running"
+        : stationSchedules.some((schedule) => schedule.status === "ON_HOLD")
+          ? "Paused"
+          : stationSchedules.length
+            ? "Ready"
+            : "Idle";
+  const formatStationDateTime = (value: string) =>
+    new Intl.DateTimeFormat("en-KE", {
+      dateStyle: "medium",
+      timeStyle: "short",
+    }).format(new Date(value));
+  const openTicketEntry = () => {
+    if (!ticketEntry) {
+      setTicketEntryMessage("Enter a ticket number using the keypad.");
+      setTicketEntryError(true);
+      return;
+    }
+    const match = stationQueue.find(({ job }) =>
+      job.jobNo.replace(/\D/g, "") === ticketEntry,
+    );
+    if (!match) {
+      setTicketEntryMessage(
+        `Ticket ${ticketEntry} is not scheduled for ${selectedMachine?.machineNo ?? "this station"}.`,
+      );
+      setTicketEntryError(true);
+      return;
+    }
+    setQueueSearch("");
+    setSelectedJobId(match.job.id);
+    setTicketEntryMessage(`Ticket ${match.job.jobNo} selected.`);
+    setTicketEntryError(false);
+  };
+
+  useEffect(() => {
+    let active = true;
+    if (!selectedJobIdForArtwork) return;
+    void requestProductionJson(
+      `/api/production/jobs/${encodeURIComponent(selectedJobIdForArtwork)}/artwork`,
+      { method: "GET" },
+    )
+      .then((result) => {
+        if (
+          !Array.isArray(result.attachments) ||
+          !result.attachments.every(isProductionDashboardAttachment)
+        ) {
+          throw new Error("The server returned invalid job artwork.");
+        }
+        if (active) {
+          setArtworkResult({
+            jobId: selectedJobIdForArtwork,
+            attachments: result.attachments,
+          });
+        }
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setArtworkResult({
+            jobId: selectedJobIdForArtwork,
+            error: error instanceof Error ? error.message : "Could not load job artwork.",
+          });
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [selectedJobIdForArtwork]);
+
+  return (
+    <div className="production-station-viewer">
+      <header className="production-panel production-station-header">
+        <div>
+          <span className="production-panel-kicker">MACHINE STATION</span>
+          <h2>{selectedMachine?.name ?? "Machine stations"}</h2>
+          {selectedMachine && <small>{selectedMachine.machineNo} · {selectedMachine.workCenter}</small>}
+        </div>
+        <div className="production-station-selectors">
+          {!initialMachineName && workspaces.length > 1 && (
+            <label className="production-workspace-filter">
+              <span>Workspace</span>
+              <select
+                onChange={(event) => {
+                  setWorkspaceId(event.target.value);
+                  setSelectedMachineId("");
+                  setSelectedJobId("");
+                  setTicketEntry("");
+                  setTicketEntryMessage("");
+                  setTicketEntryError(false);
+                }}
+                value={workspaceId}
+              >
+                {workspaces.map((workspace) => (
+                  <option key={workspace.id} value={workspace.id}>{workspace.name}</option>
+                ))}
+              </select>
+            </label>
+          )}
+          {!initialMachineName && workspaceMachines.length > 1 && (
+            <label className="production-workspace-filter">
+              <span>Station</span>
+              <select
+                onChange={(event) => {
+                  setSelectedMachineId(event.target.value);
+                  setSelectedJobId("");
+                  setTicketEntry("");
+                  setTicketEntryMessage("");
+                  setTicketEntryError(false);
+                }}
+                value={selectedMachine?.id ?? ""}
+              >
+                {workspaceMachines.map((machine) => (
+                  <option key={machine.id} value={machine.id}>
+                    {machine.machineNo} · {machine.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <span className={`production-station-state status-${stationStatus.toLowerCase()}`}>
+            {stationStatus}
+          </span>
+        </div>
+      </header>
+
+      <div className="production-station-layout">
+        <section className="production-panel production-station-queue">
+          <div className="production-panel-heading">
+            <div>
+              <span className="production-panel-kicker">SCHEDULED WORK</span>
+              <h2>Next in queue for this machine</h2>
+            </div>
+            <span className="production-panel-total">{filteredQueue.length} jobs</span>
+          </div>
+          <section aria-label="Ticket number keypad" className="production-station-keypad">
+            <div className="production-station-keypad-display">
+              <div>
+                <span>Ticket number</span>
+                <output aria-label="Entered ticket number" aria-live="polite">
+                  {ticketEntry || "—"}
+                </output>
+              </div>
+              <button
+                aria-label="Clear ticket number"
+                disabled={!ticketEntry}
+                onClick={() => {
+                  setTicketEntry("");
+                  setTicketEntryMessage("");
+                  setTicketEntryError(false);
+                }}
+                type="button"
+              >
+                Clear
+              </button>
+            </div>
+            <div aria-label="On-screen ticket keypad" className="production-station-keypad-grid" role="group">
+              {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((digit) => (
+                <button
+                  disabled={ticketEntry.length >= 12}
+                  key={digit}
+                  onClick={() => {
+                    if (ticketEntry.length < 12) {
+                      setTicketEntry((current) => `${current}${digit}`);
+                      setTicketEntryMessage("");
+                      setTicketEntryError(false);
+                    }
+                  }}
+                  type="button"
+                >
+                  {digit}
+                </button>
+              ))}
+              <button
+                aria-label="Backspace"
+                className="is-backspace"
+                onClick={() => {
+                  setTicketEntry((current) => current.slice(0, -1));
+                  setTicketEntryMessage("");
+                  setTicketEntryError(false);
+                }}
+                type="button"
+              >
+                ⌫
+              </button>
+              <button
+                disabled={ticketEntry.length >= 12}
+                onClick={() => {
+                  if (ticketEntry.length < 12) {
+                    setTicketEntry((current) => `${current}0`);
+                    setTicketEntryMessage("");
+                    setTicketEntryError(false);
+                  }
+                }}
+                type="button"
+              >
+                0
+              </button>
+              <button
+                className="is-open"
+                disabled={!ticketEntry}
+                onClick={openTicketEntry}
+                type="button"
+              >
+                Open
+              </button>
+            </div>
+            {ticketEntryMessage && (
+              <p
+                aria-live="polite"
+                className={ticketEntryError
+                  ? "production-station-keypad-message is-error"
+                  : "production-station-keypad-message"}
+                role={ticketEntryError ? "alert" : "status"}
+              >
+                {ticketEntryMessage}
+              </p>
+            )}
+          </section>
+          <label className="production-station-search">
+            <span>Find a ticket</span>
+            <input
+              onChange={(event) => setQueueSearch(event.currentTarget.value)}
+              placeholder="Ticket, customer, or job"
+              type="search"
+              value={queueSearch}
+            />
+          </label>
+          {filteredQueue.length ? (
+            <div className="production-station-queue-list">
+              {filteredQueue.map(({ schedule, job }) => (
+                <button
+                  aria-pressed={selectedQueueEntry?.job.id === job.id}
+                  className={`production-station-queue-item${selectedQueueEntry?.job.id === job.id ? " is-active" : ""}`}
+                  key={schedule.id}
+                  onClick={() => setSelectedJobId(job.id)}
+                  type="button"
+                >
+                  <strong className="production-station-ticket">{job.jobNo || "—"}</strong>
+                  <span className="production-station-queue-copy">
+                    <strong>{job.customer || "Customer not set"}</strong>
+                    <small>{job.jobName || "Untitled job"} · {job.size || "Size not set"}</small>
+                    <small>{schedule.operation} · {formatStationDateTime(schedule.scheduledStartAt)}</small>
+                  </span>
+                  <span className="production-station-queue-quantity">
+                    {job.orderQty?.toLocaleString("en-KE") ?? "—"}
+                  </span>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="production-empty-state">
+              <span className="production-empty-mark" aria-hidden="true"><FiBriefcase /></span>
+              <h3>
+                {!selectedMachine
+                  ? initialMachineName
+                    ? "Machine station not found"
+                    : "No machine stations registered"
+                  : normalizedQueueSearch
+                    ? "No matching jobs"
+                    : "No jobs in this station queue"}
+              </h3>
+              <p>
+                {!selectedMachine
+                  ? initialMachineName
+                    ? "This viewer link does not match a machine station in your accessible workspaces."
+                    : "Register a machine station to see its scheduled jobs."
+                  : normalizedQueueSearch
+                  ? "Try another ticket number, customer, or job name."
+                  : "Jobs scheduled for this machine will appear here."}
+              </p>
+            </div>
+          )}
+        </section>
+
+        <section className="production-panel production-station-job">
+          {selectedQueueEntry ? (
+            <>
+              <div className="production-station-job-heading">
+                <div>
+                  <span className="production-panel-kicker">SELECTED JOB</span>
+                  <h2><span className="production-station-ticket">{selectedQueueEntry.job.jobNo || "—"}</span> {selectedQueueEntry.job.customer}</h2>
+                  <p>{selectedQueueEntry.job.jobName}</p>
+                </div>
+                <span className={`production-schedule-status status-${selectedQueueEntry.schedule.status.toLowerCase()}`}>
+                  {selectedQueueEntry.schedule.status.replaceAll("_", " ")}
+                </span>
+              </div>
+              <div className="production-station-job-meta">
+                <span>{selectedQueueEntry.job.size || "Size not set"}</span>
+                <span>{selectedQueueEntry.job.orderQty?.toLocaleString("en-KE") ?? "—"} pcs</span>
+                <span>Due {selectedQueueEntry.job.deliveryDate ? formatDate(selectedQueueEntry.job.deliveryDate) : "date not set"}</span>
+              </div>
+              <div aria-label="Job details" className="production-station-tabs" role="group">
+                <button
+                  aria-pressed={detailsTab === "details"}
+                  onClick={() => setDetailsTab("details")}
+                  type="button"
+                >
+                  Job details
+                </button>
+                <button
+                  aria-pressed={detailsTab === "artwork"}
+                  onClick={() => setDetailsTab("artwork")}
+                  type="button"
+                >
+                  Artwork
+                </button>
+              </div>
+              <div className="production-station-detail-grid">
+                <div className="production-station-job-details">
+                  {detailsTab === "artwork" ? (
+                    <>
+                      {artworkLoading ? (
+                        <p className="production-chart-empty" role="status">Loading job artwork…</p>
+                      ) : artworkError ? (
+                        <p className="production-station-error" role="alert">{artworkError}</p>
+                      ) : artworkAttachments.length ? (
+                        <ProductionJobSheetArtworkPreviews
+                          attachments={artworkAttachments}
+                          stationView
+                        />
+                      ) : (
+                        <div className="production-empty-state">
+                          <span className="production-empty-mark" aria-hidden="true"><FiPaperclip /></span>
+                          <h3>No artwork attached</h3>
+                          <p>
+                            {selectedQueueEntry.job.plainArtwork
+                              ? "This job is marked as plain / unprinted."
+                              : "Artwork files for this job will appear here when available."}
+                          </p>
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      <h3>Job details</h3>
+                      <dl>
+                        <div><dt>Board specification</dt><dd>{selectedQueueEntry.job.cartonSpec || "Not specified"}</dd></div>
+                        <div><dt>Carton dimensions</dt><dd>{selectedQueueEntry.job.size || "Not specified"}</dd></div>
+                        <div><dt>Priority</dt><dd>{selectedQueueEntry.job.priority || "Normal"}</dd></div>
+                        <div><dt>Scheduled operation</dt><dd>{selectedQueueEntry.schedule.operation}</dd></div>
+                        <div><dt>Order quantity</dt><dd>{selectedQueueEntry.job.orderQty?.toLocaleString("en-KE") ?? "Not specified"} pcs</dd></div>
+                        <div><dt>Planned quantity</dt><dd>{selectedQueueEntry.schedule.plannedQty.toLocaleString("en-KE")} pcs</dd></div>
+                        <div><dt>Delivery date</dt><dd>{selectedQueueEntry.job.deliveryDate ? formatDate(selectedQueueEntry.job.deliveryDate) : "Not set"}</dd></div>
+                      </dl>
+                    </>
+                  )}
+                  <button
+                    className="production-primary-button"
+                    onClick={() => onOpenJob(selectedQueueEntry.job)}
+                    type="button"
+                  >
+                    Open full job sheet
+                  </button>
+                </div>
+              </div>
+              {selectedMachine && (
+                <MachineStationControls
+                  isAdmin={isAdmin}
+                  key={selectedQueueEntry.schedule.id}
+                  job={selectedQueueEntry.job}
+                  machine={selectedMachine}
+                  onSaved={onSaved}
+                  qualityInspections={qualityInspections}
+                  schedule={selectedQueueEntry.schedule}
+                  workspaceRole={workspaces.find(
+                    (workspace) => workspace.id === selectedQueueEntry.job.workspaceId,
+                  )?.role ?? ""}
+                />
+              )}
+            </>
+          ) : (
+            <div className="production-empty-state">
+              <span className="production-empty-mark" aria-hidden="true"><FiMonitor /></span>
+              <h3>Select a job from the station queue</h3>
+              <p>Job artwork and job details will appear here.</p>
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}
+
+const MACHINE_STATION_FIRST_OFF_CHECKS: ProductionQualityCheckInput[] = [
+  { checkpoint: "Print position", target: "Approved artwork", observed: "", result: "PASS" },
+  { checkpoint: "Colours", target: "Approved colour sample", observed: "", result: "PASS" },
+  { checkpoint: "Dimensions and slots", target: "Job specification", observed: "", result: "PASS" },
+  { checkpoint: "Text and barcode", target: "Approved artwork", observed: "", result: "PASS" },
+];
+
+type MachineStationDialog = "pause" | "first-off" | "issue" | "done" | null;
+
+function MachineStationControls({
+  isAdmin,
+  job,
+  machine,
+  onSaved,
+  qualityInspections,
+  schedule,
+  workspaceRole,
+}: {
+  isAdmin: boolean;
+  job: ProductionDashboardJob;
+  machine: ProductionDashboardMachine;
+  onSaved: () => void;
+  qualityInspections: ProductionDashboardQualityInspection[];
+  schedule: ProductionDashboardSchedule;
+  workspaceRole: string;
+}) {
+  const canEditSchedule = isAdmin || canEditProductionPlanning(workspaceRole);
+  const canEditProduction = isAdmin || hasProductionRole(workspaceRole, "PRODUCTION");
+  const [dialog, setDialog] = useState<MachineStationDialog>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [status, setStatus] = useState("");
+  const [hasError, setHasError] = useState(false);
+  const [pauseReason, setPauseReason] = useState("");
+  const [pauseDetails, setPauseDetails] = useState("");
+  const [issueDescription, setIssueDescription] = useState("");
+  const [issuePriority, setIssuePriority] = useState<
+    (typeof PRODUCTION_MAINTENANCE_PRIORITIES)[number]
+  >("MEDIUM");
+  const [firstOffChecks, setFirstOffChecks] = useState(MACHINE_STATION_FIRST_OFF_CHECKS);
+  const [firstOffNotes, setFirstOffNotes] = useState("");
+  const [firstOffNcrDescription, setFirstOffNcrDescription] = useState("");
+  const [firstOffNcrSeverity, setFirstOffNcrSeverity] = useState<
+    (typeof PRODUCTION_NONCONFORMANCE_SEVERITIES)[number]
+  >("MEDIUM");
+  const [firstOffResult, setFirstOffResult] = useState<"PASS" | "FAIL" | null>(null);
+  const [goodQty, setGoodQty] = useState(String(schedule.plannedQty));
+  const [rejectedQty, setRejectedQty] = useState("0");
+  const [productionNotes, setProductionNotes] = useState("");
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const isMachineAvailable = machine.status === "ACTIVE";
+  const latestFirstOff = qualityInspections
+    .filter((inspection) =>
+      inspection.scheduleId === schedule.id &&
+      inspection.inspectionType === "IN_PROCESS" &&
+      inspection.notes.includes("First-off check recorded at machine station."),
+    )
+    .sort((left, right) => right.inspectedAt.localeCompare(left.inspectedAt))[0];
+  const hasPassedFirstOff = firstOffResult
+    ? firstOffResult === "PASS"
+    : latestFirstOff?.result === "PASS";
+  const hasFailedFirstOff = firstOffResult
+    ? firstOffResult === "FAIL"
+    : latestFirstOff?.result === "FAIL";
+  const hasFirstOffFailures = firstOffChecks.some((check) => check.result === "FAIL");
+
+  useEffect(() => {
+    const dialogElement = dialogRef.current;
+    if (!dialogElement) return;
+    if (dialog && !dialogElement.open) dialogElement.showModal();
+    if (!dialog && dialogElement.open) dialogElement.close();
+  }, [dialog]);
+
+  const updateScheduleStatus = async (
+    nextStatus: ProductionOperationStatus,
+    notes = schedule.notes,
+  ) => {
+    setIsSaving(true);
+    setStatus("");
+    setHasError(false);
+    try {
+      const response = await requestProductionJson(
+        `/api/production/workspaces/${encodeURIComponent(schedule.workspaceId)}/operation-schedules`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            jobId: schedule.jobId,
+            operation: schedule.operation,
+            machineId: schedule.machineId ?? machine.id,
+            scheduledStartAt: schedule.scheduledStartAt,
+            scheduledEndAt: schedule.scheduledEndAt,
+            plannedQty: String(schedule.plannedQty),
+            status: nextStatus,
+            notes,
+          }),
+        },
+      );
+      if (!isRecord(response.schedule)) {
+        throw new Error("The server returned an invalid operation schedule.");
+      }
+      const successMessage = nextStatus === "ON_HOLD"
+        ? "Operation paused."
+        : nextStatus === "IN_PROGRESS"
+          ? "Operation started."
+          : "Operation updated.";
+      setStatus(successMessage);
+      setDialog(null);
+      notifyToast(successMessage);
+      onSaved();
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Could not update the operation.");
+      setHasError(true);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const submitPause = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const reason = (pauseReason === "Other" ? pauseDetails : pauseReason).trim();
+    const note = `Paused at station: ${reason}`;
+    const notes = schedule.notes ? `${schedule.notes}\n${note}` : note;
+    if (notes.length > 500) {
+      setStatus("The pause reason cannot be added because the operation notes have reached the 500-character limit.");
+      setHasError(true);
+      return;
+    }
+    await updateScheduleStatus("ON_HOLD", notes);
+  };
+
+  const submitFirstOff = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setIsSaving(true);
+    setStatus("");
+    setHasError(false);
+    try {
+      const response = await requestProductionJson(
+        `/api/production/workspaces/${encodeURIComponent(schedule.workspaceId)}/quality/inspections`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            jobId: job.id,
+            scheduleId: schedule.id,
+            inspectionType: "IN_PROCESS",
+            sampleQty: "1",
+            rejectedQty: "0",
+            checks: firstOffChecks,
+            notes: [
+              "First-off check recorded at machine station.",
+              firstOffNotes.trim(),
+            ].filter(Boolean).join(" "),
+            ncrDescription: firstOffNcrDescription,
+            ncrSeverity: firstOffNcrSeverity,
+          }),
+        },
+      );
+      if (
+        !isRecord(response.inspection) ||
+        (response.inspection.result !== "PASS" && response.inspection.result !== "FAIL")
+      ) {
+        throw new Error("The server returned an invalid first-off inspection.");
+      }
+      const result = response.inspection.result;
+      setFirstOffResult(result);
+      const nonconformanceNo = isRecord(response.nonconformance) &&
+        typeof response.nonconformance.ncrNo === "string"
+        ? response.nonconformance.ncrNo
+        : "";
+      const message = result === "PASS"
+        ? "First-off check passed."
+        : `First-off failed; nonconformance ${nonconformanceNo || "opened"}.`;
+      setStatus(message);
+      setDialog(null);
+      notifyToast(message);
+      onSaved();
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Could not save the first-off check.");
+      setHasError(true);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const submitIssue = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setIsSaving(true);
+    setStatus("");
+    setHasError(false);
+    try {
+      const response = await requestProductionJson(
+        `/api/production/workspaces/${encodeURIComponent(schedule.workspaceId)}/maintenance/tickets`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            machineId: machine.id,
+            planId: "",
+            jobId: job.id,
+            operationScheduleId: schedule.id,
+            ticketType: "BREAKDOWN",
+            priority: issuePriority,
+            description: issueDescription,
+            downtimeMinutes: "0",
+          }),
+        },
+      );
+      if (!isRecord(response.ticket) || typeof response.ticket.ticketNo !== "string") {
+        throw new Error("The server returned an invalid maintenance ticket.");
+      }
+      const message = `Issue ${response.ticket.ticketNo} logged. Station set to maintenance and this operation paused.`;
+      setStatus(message);
+      setDialog(null);
+      notifyToast("Machine issue logged.");
+      onSaved();
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Could not log the machine issue.");
+      setHasError(true);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const submitProduction = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setIsSaving(true);
+    setStatus("");
+    setHasError(false);
+    try {
+      const response = await requestProductionJson(
+        `/api/production/workspaces/${encodeURIComponent(schedule.workspaceId)}/operation-schedules/${encodeURIComponent(schedule.id)}/runs`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            goodQty,
+            rejectedQty,
+            notes: productionNotes,
+            completeOperation: true,
+          }),
+        },
+      );
+      if (!isRecord(response.run)) {
+        throw new Error("The server returned an invalid production report.");
+      }
+      setStatus("Operation completed and production output recorded.");
+      setDialog(null);
+      notifyToast("Operation completed.");
+      onSaved();
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Could not complete the operation.");
+      setHasError(true);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const closeDialog = () => {
+    if (isSaving) return;
+    setDialog(null);
+    setStatus("");
+    setHasError(false);
+  };
+
+  if (!canEditSchedule && !canEditProduction) {
+    return (
+      <p className="production-station-action-status" role="status">
+        View-only access. Ask an administrator for production edit permissions to use station controls.
+      </p>
+    );
+  }
+
+  return (
+    <div className="production-station-actions">
+      <div aria-label="Machine job controls" className="production-station-action-bar" role="group">
+        {canEditSchedule && (
+          <>
+            {schedule.status === "IN_PROGRESS" ? (
+              <button
+                className="production-station-action-button is-pause"
+                disabled={isSaving}
+                onClick={() => {
+                  setPauseReason("");
+                  setPauseDetails("");
+                  setDialog("pause");
+                }}
+                type="button"
+              >
+                Pause
+              </button>
+            ) : (
+              <button
+                className="production-station-action-button is-start"
+                disabled={
+                  isSaving ||
+                  !isMachineAvailable ||
+                  schedule.status === "COMPLETED" ||
+                  hasFailedFirstOff
+                }
+                onClick={() => void updateScheduleStatus("IN_PROGRESS")}
+                title={
+                  !isMachineAvailable
+                    ? "Machine must be active before starting work."
+                    : hasFailedFirstOff
+                      ? "Pass a new first-off check before resuming the operation."
+                      : undefined
+                }
+                type="button"
+              >
+                {schedule.status === "ON_HOLD" ? "Resume" : "Start"}
+              </button>
+            )}
+          </>
+        )}
+        {canEditProduction && (
+          <>
+            <button
+              className="production-station-action-button"
+              disabled={isSaving || !isMachineAvailable}
+              onClick={() => setDialog("first-off")}
+              title={!isMachineAvailable ? "Machine must be active to perform a first-off check." : undefined}
+              type="button"
+            >
+              {hasPassedFirstOff ? "First-off check ✓" : "First-off check"}
+            </button>
+            <button
+              className="production-station-action-button is-issue"
+              disabled={isSaving || machine.status !== "ACTIVE"}
+              onClick={() => {
+                setIssueDescription("");
+                setIssuePriority("MEDIUM");
+                setDialog("issue");
+              }}
+              title={machine.status !== "ACTIVE" ? "This machine already requires maintenance." : undefined}
+              type="button"
+            >
+              Issue
+            </button>
+            <button
+              className="production-station-action-button is-done"
+              disabled={
+                isSaving ||
+                !isMachineAvailable ||
+                schedule.status !== "IN_PROGRESS" ||
+                !hasPassedFirstOff
+              }
+              onClick={() => {
+                const remainingOrderQty = job.orderQty === null
+                  ? schedule.plannedQty
+                  : Math.max(0, job.orderQty - schedule.actualGoodQty);
+                setGoodQty(String(Math.min(schedule.plannedQty, remainingOrderQty)));
+                setRejectedQty("0");
+                setProductionNotes("");
+                setDialog("done");
+              }}
+              title={
+                !isMachineAvailable
+                  ? "Machine must be active before completing this operation."
+                  : !hasPassedFirstOff
+                  ? "Complete a passing first-off check before recording output."
+                  : schedule.status !== "IN_PROGRESS"
+                    ? "Start the operation before completing it."
+                    : undefined
+              }
+              type="button"
+            >
+              Done
+            </button>
+          </>
+        )}
+      </div>
+      {canEditProduction && (
+        <p className="production-station-action-hint">
+          {hasPassedFirstOff
+            ? "First-off passed. Record actual output to complete this operation."
+            : hasFailedFirstOff
+              ? "First-off failed. Review the nonconformance before continuing."
+              : "A passing first-off check is required before recording output."}
+        </p>
+      )}
+      {status && (
+        <p
+          aria-live="polite"
+          className={hasError ? "production-station-action-status is-error" : "production-station-action-status"}
+          role={hasError ? "alert" : "status"}
+        >
+          {status}
+        </p>
+      )}
+      <dialog
+        aria-labelledby="production-station-action-title"
+        className="production-station-action-dialog"
+        onCancel={(event) => {
+          event.preventDefault();
+          closeDialog();
+        }}
+        onClose={() => {
+          if (dialog) setDialog(null);
+        }}
+        ref={dialogRef}
+      >
+        {dialog === "pause" ? (
+          <form onSubmit={submitPause}>
+            <div className="production-station-action-dialog-heading">
+              <h2 id="production-station-action-title">Pause operation</h2>
+              <p>Choose a reason so the shift handover has a clear record.</p>
+            </div>
+            <label>
+              Pause reason
+              <select
+                onChange={(event) => setPauseReason(event.target.value)}
+                required
+                value={pauseReason}
+              >
+                <option value="">Select a reason</option>
+                <option value="Breakdown">Breakdown</option>
+                <option value="Waiting for material">Waiting for material</option>
+                <option value="Changeover">Changeover</option>
+                <option value="Break">Break</option>
+                <option value="Other">Other</option>
+              </select>
+            </label>
+            {pauseReason === "Other" && (
+              <label>
+                Details
+                <input
+                  maxLength={200}
+                  onChange={(event) => setPauseDetails(event.target.value)}
+                  required
+                  value={pauseDetails}
+                />
+              </label>
+            )}
+            <div className="production-station-action-dialog-buttons">
+              <button className="production-station-action-button" disabled={isSaving} onClick={closeDialog} type="button">
+                Cancel
+              </button>
+              <button className="production-station-action-button is-pause" disabled={isSaving} type="submit">
+                {isSaving ? "Pausing…" : "Pause operation"}
+              </button>
+            </div>
+            {status && <p role={hasError ? "alert" : "status"}>{status}</p>}
+          </form>
+        ) : dialog === "first-off" ? (
+          <form onSubmit={submitFirstOff}>
+            <div className="production-station-action-dialog-heading">
+              <h2 id="production-station-action-title">First-off check</h2>
+              <p>Verify the first output against the approved artwork and job specification.</p>
+            </div>
+            <div className="production-station-first-off-checks">
+              {firstOffChecks.map((check, index) => (
+                <div className="production-station-first-off-check" key={check.checkpoint}>
+                  <strong>{check.checkpoint}</strong>
+                  <label>
+                    Target
+                    <input
+                      maxLength={120}
+                      onChange={(event) => setFirstOffChecks((current) =>
+                        current.map((entry, entryIndex) => entryIndex === index
+                          ? { ...entry, target: event.target.value }
+                          : entry),
+                      )}
+                      required
+                      value={check.target}
+                    />
+                  </label>
+                  <label>
+                    Observed
+                    <input
+                      maxLength={120}
+                      onChange={(event) => setFirstOffChecks((current) =>
+                        current.map((entry, entryIndex) => entryIndex === index
+                          ? { ...entry, observed: event.target.value }
+                          : entry),
+                      )}
+                      required
+                      value={check.observed}
+                    />
+                  </label>
+                  <label>
+                    Result
+                    <select
+                      onChange={(event) => {
+                        const result = event.target.value;
+                        if (isProductionQualityCheckResult(result)) {
+                          setFirstOffChecks((current) => current.map((entry, entryIndex) =>
+                            entryIndex === index ? { ...entry, result } : entry,
+                          ));
+                        }
+                      }}
+                      value={check.result}
+                    >
+                      <option value="PASS">Pass</option>
+                      <option value="FAIL">Fail</option>
+                    </select>
+                  </label>
+                </div>
+              ))}
+            </div>
+            <label>
+              Inspection notes
+              <textarea
+                maxLength={900}
+                onChange={(event) => setFirstOffNotes(event.target.value)}
+                value={firstOffNotes}
+              />
+            </label>
+            {hasFirstOffFailures && (
+              <>
+                <label>
+                  Nonconformance description
+                  <textarea
+                    maxLength={1000}
+                    onChange={(event) => setFirstOffNcrDescription(event.target.value)}
+                    required
+                    value={firstOffNcrDescription}
+                  />
+                </label>
+                <label>
+                  Severity
+                  <select
+                    onChange={(event) => {
+                      const severity = event.target.value;
+                      if (isProductionNonconformanceSeverity(severity)) {
+                        setFirstOffNcrSeverity(severity);
+                      }
+                    }}
+                    value={firstOffNcrSeverity}
+                  >
+                    {PRODUCTION_NONCONFORMANCE_SEVERITIES.map((severity) => (
+                      <option key={severity} value={severity}>{severity}</option>
+                    ))}
+                  </select>
+                </label>
+              </>
+            )}
+            <div className="production-station-action-dialog-buttons">
+              <button className="production-station-action-button" disabled={isSaving} onClick={closeDialog} type="button">
+                Cancel
+              </button>
+              <button className="production-station-action-button is-start" disabled={isSaving} type="submit">
+                {isSaving ? "Saving…" : "Save first-off check"}
+              </button>
+            </div>
+            {status && <p role={hasError ? "alert" : "status"}>{status}</p>}
+          </form>
+        ) : dialog === "issue" ? (
+          <form onSubmit={submitIssue}>
+            <div className="production-station-action-dialog-heading">
+              <h2 id="production-station-action-title">Report machine issue</h2>
+              <p>
+                This creates a breakdown ticket, marks {machine.machineNo} as under maintenance,
+                and pauses this operation.
+              </p>
+            </div>
+            <label>
+              Issue details
+              <textarea
+                maxLength={1000}
+                onChange={(event) => setIssueDescription(event.target.value)}
+                required
+                value={issueDescription}
+              />
+            </label>
+            <label>
+              Priority
+              <select
+                onChange={(event) => {
+                  const priority = PRODUCTION_MAINTENANCE_PRIORITIES.find(
+                    (item) => item === event.target.value,
+                  );
+                  if (priority) setIssuePriority(priority);
+                }}
+                value={issuePriority}
+              >
+                {PRODUCTION_MAINTENANCE_PRIORITIES.map((priority) => (
+                  <option key={priority} value={priority}>{priority}</option>
+                ))}
+              </select>
+            </label>
+            <div className="production-station-action-dialog-buttons">
+              <button className="production-station-action-button" disabled={isSaving} onClick={closeDialog} type="button">
+                Cancel
+              </button>
+              <button className="production-station-action-button is-issue" disabled={isSaving} type="submit">
+                {isSaving ? "Logging…" : "Log machine issue"}
+              </button>
+            </div>
+            {status && <p role={hasError ? "alert" : "status"}>{status}</p>}
+          </form>
+        ) : dialog === "done" ? (
+          <form onSubmit={submitProduction}>
+            <div className="production-station-action-dialog-heading">
+              <h2 id="production-station-action-title">Complete operation</h2>
+              <p>Record actual output for {job.jobNo || "this job"} before closing the operation.</p>
+            </div>
+            <div className="production-station-action-quantity-row">
+              <label>
+                Good quantity
+                <input
+                  min="0"
+                  onChange={(event) => setGoodQty(event.target.value)}
+                  required
+                  type="number"
+                  value={goodQty}
+                />
+              </label>
+              <label>
+                Rejected quantity
+                <input
+                  min="0"
+                  onChange={(event) => setRejectedQty(event.target.value)}
+                  required
+                  type="number"
+                  value={rejectedQty}
+                />
+              </label>
+            </div>
+            <label>
+              Shift notes
+              <textarea
+                maxLength={500}
+                onChange={(event) => setProductionNotes(event.target.value)}
+                value={productionNotes}
+              />
+            </label>
+            {Number(goodQty) === 0 && Number(rejectedQty) === 0 && (
+              <p className="production-station-action-status is-error" role="alert">
+                Enter good output or rejected quantity to submit this report.
+              </p>
+            )}
+            <div className="production-station-action-dialog-buttons">
+              <button className="production-station-action-button" disabled={isSaving} onClick={closeDialog} type="button">
+                Cancel
+              </button>
+              <button
+                className="production-station-action-button is-done"
+                disabled={isSaving || (Number(goodQty) === 0 && Number(rejectedQty) === 0)}
+                type="submit"
+              >
+                {isSaving ? "Saving…" : "Record output and complete"}
+              </button>
+            </div>
+            {status && <p role={hasError ? "alert" : "status"}>{status}</p>}
+          </form>
+        ) : null}
+      </dialog>
+    </div>
   );
 }
 
@@ -7506,6 +8649,7 @@ function WarehouseDispatchBoard({
   warehousePallets,
   dispatches,
   preferredWorkspaceId,
+  canEdit,
   onSaved,
 }: {
   workspaces: ProductionDashboardWorkspace[];
@@ -7514,6 +8658,7 @@ function WarehouseDispatchBoard({
   warehousePallets: ProductionDashboardWarehousePallet[];
   dispatches: ProductionDashboardDispatch[];
   preferredWorkspaceId: string;
+  canEdit: boolean;
   onSaved: () => void;
 }) {
   const [workspaceId, setWorkspaceId] = useState(preferredWorkspaceId);
@@ -7697,7 +8842,7 @@ function WarehouseDispatchBoard({
         <p className="production-reel-explainer">
           Receiving requires a completed Packing report, a passing final inspection, and no open nonconformances. Each receipt creates a traceable pallet label.
         </p>
-        <form className="production-reel-form" onSubmit={receivePallet}>
+        {canEdit ? <form className="production-reel-form" onSubmit={receivePallet}>
           <div className="production-reel-form-grid">
             <label className="production-order-booking-field">
               <span>Production job</span>
@@ -7754,7 +8899,9 @@ function WarehouseDispatchBoard({
               {isSaving ? "Receiving…" : "Receive finished goods"}
             </button>
           </div>
-        </form>
+        </form> : (
+          <p className="production-chart-empty">Read-only dispatch access. You can review warehouse stock and shipment records.</p>
+        )}
         {status && <p className="production-quote-message" role={hasError ? "alert" : "status"}>{status}</p>}
       </section>
 
@@ -7817,7 +8964,7 @@ function WarehouseDispatchBoard({
             <h2>Pack and dispatch a customer order</h2>
           </div>
         </div>
-        <form className="production-reel-form" onSubmit={submitDispatch}>
+        {canEdit ? <form className="production-reel-form" onSubmit={submitDispatch}>
           <div className="production-warehouse-form-grid">
             <label className="production-order-booking-field">
               <span>Job / delivery</span>
@@ -7914,7 +9061,9 @@ function WarehouseDispatchBoard({
               {isSaving ? "Dispatching…" : "Create dispatch"}
             </button>
           </div>
-        </form>
+        </form> : (
+          <p className="production-chart-empty">Dispatch creation is disabled for your access level.</p>
+        )}
       </section>
 
       <section className="production-panel production-list-panel">
@@ -7948,7 +9097,7 @@ function WarehouseDispatchBoard({
                   <button className="production-table-action" onClick={() => setSelectedNoteId(dispatch.id)} type="button">
                     View / print delivery note
                   </button>
-                  {dispatch.status === "DISPATCHED" && (
+                  {canEdit && dispatch.status === "DISPATCHED" && (
                     <button
                       className="production-table-action"
                       onClick={() => {
@@ -7966,7 +9115,7 @@ function WarehouseDispatchBoard({
                     </span>
                   )}
                 </div>
-                {deliveryDispatchId === dispatch.id && (
+                {canEdit && deliveryDispatchId === dispatch.id && (
                   <form className="production-warehouse-delivery-form" onSubmit={recordDelivery}>
                     <label className="production-order-booking-field">
                       <span>Recipient / typed acknowledgement</span>
@@ -10136,8 +11285,10 @@ function ProductionJobSheetFieldGrid({
 
 function ProductionJobSheetArtworkPreviews({
   attachments,
+  stationView = false,
 }: {
   attachments: ProductionDashboardAttachment[];
+  stationView?: boolean;
 }) {
   if (!attachments.length) {
     return (
@@ -10148,7 +11299,7 @@ function ProductionJobSheetArtworkPreviews({
   }
 
   return (
-    <div className="production-job-sheet-artwork-previews">
+    <div className={`production-job-sheet-artwork-previews${stationView ? " production-station-artwork-previews" : ""}`}>
       {attachments.map((attachment, index) => {
         const fileUrl = `/api/production/artwork/${encodeURIComponent(attachment.id)}`;
         const isPdf = attachment.contentType === "application/pdf";
@@ -10157,7 +11308,21 @@ function ProductionJobSheetArtworkPreviews({
 
         return (
           <div className="production-job-sheet-artwork-preview" key={attachment.id}>
-            {isPdf ? (
+            {stationView && (
+              <div className="production-station-artwork-heading">
+                <strong>{attachment.originalName}</strong>
+                <span>V{attachment.version}</span>
+              </div>
+            )}
+            {stationView ? (
+              <ProductionStationArtworkPreview
+                attachment={attachment}
+                canPreviewImage={canPreviewImage}
+                index={index}
+                isPdf={isPdf}
+                fileUrl={fileUrl}
+              />
+            ) : isPdf ? (
               <ProductionArtworkPdfPreview
                 downloadUrl={fileUrl}
                 src={`${fileUrl}?preview=1`}
@@ -10183,6 +11348,85 @@ function ProductionJobSheetArtworkPreviews({
   );
 }
 
+function ProductionStationArtworkPreview({
+  attachment,
+  canPreviewImage,
+  fileUrl,
+  index,
+  isPdf,
+}: {
+  attachment: ProductionDashboardAttachment;
+  canPreviewImage: boolean;
+  fileUrl: string;
+  index: number;
+  isPdf: boolean;
+}) {
+  const [zoom, setZoom] = useState(100);
+  const previewUrl = `${fileUrl}?preview=1`;
+  if (!isPdf && !canPreviewImage) {
+    return (
+      <p className="production-station-artwork-download">
+        Preview is not available for this file type.{" "}
+        <a download href={fileUrl}>Download attached artwork</a>
+      </p>
+    );
+  }
+
+  return (
+    <div className="production-station-artwork-view">
+      <div aria-label="Artwork zoom controls" className="production-station-artwork-controls" role="group">
+        <button
+          aria-label="Zoom artwork out"
+          disabled={zoom <= 50}
+          onClick={() => setZoom((current) => Math.max(50, current - 25))}
+          type="button"
+        >
+          −
+        </button>
+        <span aria-live="polite">{zoom}%</span>
+        <button
+          aria-label="Zoom artwork in"
+          disabled={zoom >= 200}
+          onClick={() => setZoom((current) => Math.min(200, current + 25))}
+          type="button"
+        >
+          +
+        </button>
+        <button
+          aria-label="Reset artwork zoom"
+          disabled={zoom === 100}
+          onClick={() => setZoom(100)}
+          type="button"
+        >
+          Reset
+        </button>
+      </div>
+      {isPdf ? (
+        <ProductionArtworkPdfPreview
+          downloadUrl={fileUrl}
+          fitViewport
+          src={previewUrl}
+          zoom={zoom}
+        />
+      ) : (
+        <div className="production-station-artwork-image-canvas">
+          {/* eslint-disable-next-line @next/next/no-img-element -- private previews use the authenticated API URL directly */}
+          <img
+            alt={`Artwork preview: ${attachment.originalName}`}
+            className="production-station-artwork-image"
+            draggable={false}
+            loading="eager"
+            referrerPolicy="no-referrer"
+            src={previewUrl}
+            style={{ width: `${zoom}%` }}
+            title={`Attached artwork preview ${index + 1}`}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function ProductionDashboard({
   accountName,
   accountContent,
@@ -10195,6 +11439,8 @@ export default function ProductionDashboard({
   companyDetailsUpdated,
   companyHrSettingsUpdated,
   openAccessControlOnLoad,
+  openStationsOnLoad,
+  stationMachineName,
   cartonTypes,
   workspaces,
   jobs,
@@ -10232,7 +11478,9 @@ export default function ProductionDashboard({
     workspaces.some((workspace) => hasProductionRole(workspace.role, "DESIGNER")) &&
     !workspaces.some((workspace) =>
       hasProductionRole(workspace.role, "PRODUCTION") ||
-      hasProductionRole(workspace.role, "ORDER_BOOKER"),
+      hasProductionRole(workspace.role, "ORDER_BOOKER") ||
+      canViewProductionPlanning(workspace.role) ||
+      canViewProductionDispatch(workspace.role),
     );
   const router = useRouter();
   const companyUpdateToastShown = useRef(false);
@@ -10254,6 +11502,8 @@ export default function ProductionDashboard({
       ? "company"
       : openAccountOnLoad
       ? "account"
+      : openStationsOnLoad
+      ? "stations"
       : hasDesignerRole
         ? "origination"
         : "overview",
@@ -10323,6 +11573,20 @@ export default function ProductionDashboard({
     () => new Set(isAdmin
       ? workspaces.map((workspace) => workspace.id)
       : workspaces.filter((workspace) => hasProductionRole(workspace.role, "PRODUCTION"))
+        .map((workspace) => workspace.id)),
+    [isAdmin, workspaces],
+  );
+  const planningWorkspaceIds = useMemo(
+    () => new Set(isAdmin
+      ? workspaces.map((workspace) => workspace.id)
+      : workspaces.filter((workspace) => canViewProductionPlanning(workspace.role))
+        .map((workspace) => workspace.id)),
+    [isAdmin, workspaces],
+  );
+  const dispatchWorkspaceIds = useMemo(
+    () => new Set(isAdmin
+      ? workspaces.map((workspace) => workspace.id)
+      : workspaces.filter((workspace) => canViewProductionDispatch(workspace.role))
         .map((workspace) => workspace.id)),
     [isAdmin, workspaces],
   );
@@ -10396,6 +11660,10 @@ export default function ProductionDashboard({
     () => filterProductionDashboardJobs(allJobs, jobsSearch, jobsWorkflowStageFilter),
     [allJobs, jobsSearch, jobsWorkflowStageFilter],
   );
+  const filteredOrderBookings = useMemo(
+    () => filterProductionDashboardJobs(visibleJobs, jobsSearch, jobsWorkflowStageFilter),
+    [visibleJobs, jobsSearch, jobsWorkflowStageFilter],
+  );
   const workspaceFilterOptions = useMemo(() => {
     if (!hasDesignerRole) {
       return workspaces.map(({ id, name }) => ({ id, name }));
@@ -10421,12 +11689,22 @@ export default function ProductionDashboard({
     (workspace) => hasProductionRole(workspace.role, "PRODUCTION") &&
       (workspaceFilter === "all" || workspace.id === workspaceFilter),
   );
+  const canEditPlanning = isAdmin || workspaces.some(
+    (workspace) => canEditProductionPlanning(workspace.role) &&
+      (workspaceFilter === "all" || workspace.id === workspaceFilter),
+  );
+  const canEditDispatch = isAdmin || workspaces.some(
+    (workspace) => canEditProductionDispatch(workspace.role) &&
+      (workspaceFilter === "all" || workspace.id === workspaceFilter),
+  );
   const visibleWorkspaceItems = WORKSPACE_ITEMS.filter((item) => {
     if (hasDesignerRole && item.id !== "origination") return false;
     if (item.id === "origination" && !designerWorkspaceIds.size) return false;
     if (hasDesignerRole && ["Order Booking", "customers", "products"].includes(item.id)) return false;
+    if (["planning", "stations"].includes(item.id) && !planningWorkspaceIds.size) return false;
+    if (item.id === "warehouse" && !dispatchWorkspaceIds.size) return false;
     if (
-      ["planning", "execution", "quality", "procurement", "inventory", "reels", "warehouse", "invoicing", "tooling", "maintenance", "hr"].includes(item.id) &&
+      ["execution", "quality", "procurement", "inventory", "reels", "invoicing", "tooling", "maintenance", "hr"].includes(item.id) &&
       !productionWorkspaceIds.size
     ) return false;
     if (item.id === "quotes" && !quoteOrganizations.length) return false;
@@ -10437,12 +11715,19 @@ export default function ProductionDashboard({
   });
   const planningWorkspaceId =
     workspaces.find((workspace) =>
-      hasProductionRole(workspace.role, "PRODUCTION") &&
+      canViewProductionPlanning(workspace.role) &&
       (workspaceFilter === "all" || workspace.id === workspaceFilter),
     )?.id ??
     workspaces.find((workspace) =>
-      hasProductionRole(workspace.role, "PRODUCTION"),
+      canViewProductionPlanning(workspace.role),
     )?.id ??
+    "";
+  const dispatchWorkspaceId =
+    workspaces.find((workspace) =>
+      canViewProductionDispatch(workspace.role) &&
+      (workspaceFilter === "all" || workspace.id === workspaceFilter),
+    )?.id ??
+    workspaces.find((workspace) => canViewProductionDispatch(workspace.role))?.id ??
     "";
   const jobsForWorkflowStage = (stage: ProductionWorkflowStage) => {
     if (stage === "Board Production") {
@@ -10703,6 +11988,7 @@ export default function ProductionDashboard({
               : view === "maintenance" ? "Maintenance (CMMS)"
                 : view === "hr" ? "HR & safety"
           : view === "planning" ? "Production planning & scheduling"
+            : view === "stations" ? "Machine stations"
             : view === "execution" ? "Shop floor execution"
             : view === "quality" ? "Quality management"
             : view === "procurement" ? "Procurement"
@@ -10735,6 +12021,8 @@ export default function ProductionDashboard({
               ? "Cost carton products, manage quotation approvals, and convert approved quotes into orders."
               : view === "planning"
                 ? STAGE_DETAILS.planning
+                : view === "stations"
+                  ? STAGE_DETAILS.stations
                 : view === "execution"
                   ? STAGE_DETAILS.execution
                   : view === "quality"
@@ -10973,7 +12261,7 @@ export default function ProductionDashboard({
   };
 
   return (
-    <div className="production-dashboard-shell">
+    <div className={`production-dashboard-shell${view === "stations" ? " is-station-screen" : ""}`}>
       {isMobileMenuOpen && (
         <button
           aria-label="Close production menu"
@@ -11058,7 +12346,7 @@ export default function ProductionDashboard({
           )}
           <Link className="production-footer-link" href="/app">
             <span className="production-nav-icon" aria-hidden="true"><FiArrowLeft /></span>
-            Back to Studio
+            Back to Design Studio
           </Link>
           <button
             aria-current={view === "account" ? "page" : undefined}
@@ -12166,15 +13454,18 @@ export default function ProductionDashboard({
                   />
                 </section>
               ) : view === "planning" ? (
-                productionWorkspaceIds.size ? (
+                planningWorkspaceIds.size ? (
                   <PlanningBoard
                     key={planningWorkspaceId}
                     jobs={jobs}
                     machines={machines}
                     maintenancePlans={maintenancePlans}
                     maintenanceTickets={maintenanceTickets}
+                    canEdit={canEditPlanning}
                     onSaved={() => router.refresh()}
-                    workspaces={workspaces}
+                    workspaces={workspaces.filter((workspace) =>
+                      planningWorkspaceIds.has(workspace.id),
+                    )}
                     preferredWorkspaceId={planningWorkspaceId}
                     schedules={schedules}
                   />
@@ -12183,14 +13474,31 @@ export default function ProductionDashboard({
                     <div className="production-panel-heading">
                       <div>
                         <span className="production-panel-kicker">CAPACITY & SEQUENCING</span>
-                        <h2>Production access required</h2>
+                        <h2>Planning access required</h2>
                       </div>
                     </div>
                     <p className="production-chart-empty">
-                      Planning is available to members with Production access. Ask your workspace administrator to update your access.
+                      Ask your workspace administrator for planning view or edit access.
                     </p>
                   </section>
                 )
+              ) : view === "stations" ? (
+                planningWorkspaceIds.size ? (
+                  <MachineStationsViewer
+                    isAdmin={isAdmin}
+                    machines={machines}
+                    jobs={jobs}
+                    onOpenJob={openJob}
+                    onSaved={() => router.refresh()}
+                    preferredWorkspaceId={planningWorkspaceId}
+                    qualityInspections={qualityInspections}
+                    schedules={schedules}
+                    initialMachineName={stationMachineName}
+                    workspaces={workspaces.filter((workspace) =>
+                      planningWorkspaceIds.has(workspace.id),
+                    )}
+                  />
+                ) : null
               ) : view === "execution" ? (
                 productionWorkspaceIds.size ? (
                   <ShopFloorExecutionBoard
@@ -12288,14 +13596,15 @@ export default function ProductionDashboard({
                 />
               ) : view === "warehouse" ? (
                 <WarehouseDispatchBoard
-                  key={planningWorkspaceId}
+                  key={dispatchWorkspaceId}
                   dispatches={dispatches}
                   jobs={jobs}
                   onSaved={() => router.refresh()}
+                  canEdit={canEditDispatch}
                   workspaces={workspaces.filter((workspace) =>
-                    productionWorkspaceIds.has(workspace.id),
+                    dispatchWorkspaceIds.has(workspace.id),
                   )}
-                  preferredWorkspaceId={planningWorkspaceId}
+                  preferredWorkspaceId={dispatchWorkspaceId}
                   schedules={schedules}
                   warehousePallets={warehousePallets}
                 />
@@ -12357,13 +13666,15 @@ export default function ProductionDashboard({
                   <div className="production-panel-heading">
                     <div>
                       <span className="production-panel-kicker">
-                        {view === "jobs" ? "SHARED JOB REGISTER" : "WORKFLOW QUEUE"}
+                        {view === "jobs" ? "SHARED JOB REGISTER" : view === "Order Booking" ? "BOOKED ORDERS" : "WORKFLOW QUEUE"}
                       </span>
-                      <h2>{view === "jobs" ? "All production jobs" : `${view} queue`}</h2>
+                      <h2>{view === "jobs" ? "All production jobs" : view === "Order Booking" ? "All booked orders" : `${view} queue`}</h2>
                     </div>
                     <span className="production-panel-total">
                       {view === "jobs"
                         ? filteredAllJobs.length
+                        : view === "Order Booking"
+                          ? filteredOrderBookings.length
                         : view === "Printing"
                           ? printingJobs.length
                           : view === "Board Production"
@@ -12371,17 +13682,20 @@ export default function ProductionDashboard({
                           : visibleJobs.filter((job) => job.workflowStage === view).length} jobs
                     </span>
                   </div>
-                  {view === "jobs" && (
+                  {(view === "jobs" || view === "Order Booking") && (
                     <ProductionJobFilters
                       search={jobsSearch}
                       onSearchChange={setJobsSearch}
                       workflowStage={jobsWorkflowStageFilter}
                       onWorkflowStageChange={setJobsWorkflowStageFilter}
+                      searchLabel={view === "Order Booking" ? "Search orders" : "Search jobs"}
                     />
                   )}
                   <JobTable
                     jobs={view === "jobs"
                       ? filteredAllJobs
+                      : view === "Order Booking"
+                        ? filteredOrderBookings
                       : view === "Printing"
                         ? printingJobs
                         : view === "Board Production"

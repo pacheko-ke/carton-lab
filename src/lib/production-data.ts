@@ -687,6 +687,28 @@ export function canEditProductionJobs(role: string): boolean {
   return hasProductionRole(role, "PRODUCTION");
 }
 
+export function canViewProductionPlanning(role: string): boolean {
+  return hasProductionRole(role, "PRODUCTION") ||
+    hasProductionRole(role, "PLANNING_VIEWER") ||
+    hasProductionRole(role, "PLANNING_EDITOR");
+}
+
+export function canEditProductionPlanning(role: string): boolean {
+  return hasProductionRole(role, "PRODUCTION") ||
+    hasProductionRole(role, "PLANNING_EDITOR");
+}
+
+export function canViewProductionDispatch(role: string): boolean {
+  return hasProductionRole(role, "PRODUCTION") ||
+    hasProductionRole(role, "DISPATCH_VIEWER") ||
+    hasProductionRole(role, "DISPATCH_EDITOR");
+}
+
+export function canEditProductionDispatch(role: string): boolean {
+  return hasProductionRole(role, "PRODUCTION") ||
+    hasProductionRole(role, "DISPATCH_EDITOR");
+}
+
 export function canAttachProductionArtwork(role: string): boolean {
   return hasProductionRole(role, "DESIGNER");
 }

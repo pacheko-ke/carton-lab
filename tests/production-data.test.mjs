@@ -3,7 +3,11 @@ import test from "node:test";
 import {
   canAttachProductionArtwork,
   canBookProductionOrders,
+  canEditProductionDispatch,
+  canEditProductionPlanning,
   canEditProductionJobs,
+  canViewProductionDispatch,
+  canViewProductionPlanning,
   canFlagProductionJobs,
   canResolveProductionJobFlags,
   hasProductionRole,
@@ -29,6 +33,18 @@ import {
   validateProductionOperationRun,
   validateProductionOperationSchedule,
 } from "../src/lib/production-data.ts";
+
+test("keeps planning and dispatch view/edit capabilities independent", () => {
+  assert.equal(canViewProductionPlanning("PLANNING_VIEWER"), true);
+  assert.equal(canEditProductionPlanning("PLANNING_VIEWER"), false);
+  assert.equal(canEditProductionPlanning("PLANNING_EDITOR"), true);
+  assert.equal(canViewProductionDispatch("PLANNING_EDITOR"), false);
+  assert.equal(canViewProductionDispatch("DISPATCH_VIEWER"), true);
+  assert.equal(canEditProductionDispatch("DISPATCH_VIEWER"), false);
+  assert.equal(canEditProductionDispatch("DISPATCH_EDITOR"), true);
+  assert.equal(canEditProductionPlanning("PRODUCTION"), true);
+  assert.equal(canEditProductionDispatch("PRODUCTION"), true);
+});
 
 test("validates shared production job data and tracking rows", () => {
   const data = {

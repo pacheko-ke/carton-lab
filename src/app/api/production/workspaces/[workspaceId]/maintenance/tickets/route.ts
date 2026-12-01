@@ -186,6 +186,17 @@ export async function POST(request: Request, { params }: RouteContext) {
         where: { id: currentMachine.id },
         data: { status: "MAINTENANCE" },
       });
+      if (body.operationScheduleId) {
+        await transaction.productionOperationSchedule.updateMany({
+          where: {
+            id: body.operationScheduleId,
+            workspaceId,
+            jobId: jobId ?? undefined,
+            status: { not: "COMPLETED" },
+          },
+          data: { status: "ON_HOLD" },
+        });
+      }
       return { kind: "created", ticket: saved } as const;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     if (result.kind === "machine_unavailable") {

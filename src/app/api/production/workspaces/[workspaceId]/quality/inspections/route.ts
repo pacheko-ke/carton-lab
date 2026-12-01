@@ -110,6 +110,21 @@ export async function POST(request: Request, { params }: RouteContext) {
           select: { id: true, ncrNo: true, status: true },
         })
       : null;
+    if (
+      result === "FAIL" &&
+      body.scheduleId &&
+      body.notes.startsWith("First-off check recorded at machine station.")
+    ) {
+      await transaction.productionOperationSchedule.updateMany({
+        where: {
+          id: body.scheduleId,
+          workspaceId,
+          jobId: job.id,
+          status: { not: "COMPLETED" },
+        },
+        data: { status: "ON_HOLD" },
+      });
+    }
     return { inspection, nonconformance };
   });
 

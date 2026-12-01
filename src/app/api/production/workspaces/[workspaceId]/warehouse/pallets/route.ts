@@ -5,7 +5,7 @@ import {
   getVerifiedProductionUser,
   isProductionAdmin,
 } from "@/lib/production-access";
-import { canEditProductionJobs, isRecord } from "@/lib/production-data";
+import { canEditProductionDispatch, isRecord } from "@/lib/production-data";
 import {
   receivableFinishedGoodsQuantity,
   validateProductionWarehousePallet,
@@ -38,8 +38,8 @@ export async function POST(request: Request, { params }: RouteContext) {
   if (!membership) {
     return NextResponse.json({ error: "Workspace access denied" }, { status: 403 });
   }
-  if (!isAdmin && !canEditProductionJobs(membership.role)) {
-    return NextResponse.json({ error: "Production role required" }, { status: 403 });
+  if (!isAdmin && !canEditProductionDispatch(membership.role)) {
+    return NextResponse.json({ error: "Dispatch edit access required" }, { status: 403 });
   }
 
   let body: unknown;

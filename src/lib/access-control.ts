@@ -19,6 +19,10 @@ export const ACCESS_PERMISSION_GROUPS = [
     permissions: [
       { key: "production.view", label: "View production workspaces and records" },
       { key: "production.manage", label: "Manage production jobs and operations" },
+      { key: "production.planning.view", label: "View production planning and machine stations" },
+      { key: "production.planning.edit", label: "Edit production schedules" },
+      { key: "production.dispatch.view", label: "View warehouse and dispatch records" },
+      { key: "production.dispatch.edit", label: "Receive and dispatch finished goods" },
       { key: "production.design", label: "Manage Origination, artwork, and job flags" },
       { key: "production.orders.book", label: "Book customer orders" },
       { key: "production.catalog.manage", label: "Manage products and customer catalogs" },
@@ -126,6 +130,20 @@ export async function getProductionRoleCapabilities(userId: string) {
 
   const roles = new Set<string>(["VIEWER"]);
   if (permissions.includes("production.manage")) roles.add("PRODUCTION");
+  if (
+    permissions.includes("production.planning.view") ||
+    permissions.includes("production.planning.edit")
+  ) {
+    roles.add("PLANNING_VIEWER");
+  }
+  if (permissions.includes("production.planning.edit")) roles.add("PLANNING_EDITOR");
+  if (
+    permissions.includes("production.dispatch.view") ||
+    permissions.includes("production.dispatch.edit")
+  ) {
+    roles.add("DISPATCH_VIEWER");
+  }
+  if (permissions.includes("production.dispatch.edit")) roles.add("DISPATCH_EDITOR");
   if (permissions.includes("production.design")) roles.add("DESIGNER");
   if (
     permissions.includes("production.orders.book") ||

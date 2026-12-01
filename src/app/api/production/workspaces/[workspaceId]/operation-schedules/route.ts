@@ -1,6 +1,6 @@
 import { Prisma } from "@prisma/client";
 import {
-  canEditProductionJobs,
+  canEditProductionPlanning,
   getProductionOperationBalance,
   isProductionWorkflowStage,
   productionOrderQuantity,
@@ -30,8 +30,8 @@ export async function POST(request: Request, { params }: RouteContext) {
   if (!membership) {
     return NextResponse.json({ error: "Workspace access denied" }, { status: 403 });
   }
-  if (!isAdmin && !canEditProductionJobs(membership.role)) {
-    return NextResponse.json({ error: "Production role required to schedule jobs" }, { status: 403 });
+  if (!isAdmin && !canEditProductionPlanning(membership.role)) {
+    return NextResponse.json({ error: "Production planning edit access required" }, { status: 403 });
   }
 
   let body: unknown;
