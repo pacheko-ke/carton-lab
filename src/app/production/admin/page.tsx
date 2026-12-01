@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
+import { notFound, redirect } from "next/navigation";
 import QRCode from "qrcode";
 import { requireVerifiedUser } from "@/lib/account";
 import {
@@ -33,8 +34,15 @@ import {
   isRecord,
 } from "@/lib/production-data";
 import { prisma } from "@/lib/prisma";
+import { isProductionAdmin } from "@/lib/production-access";
+import {
+  machineViewerPinCookieName,
+  normalizeProductionMachineSlug,
+} from "@/lib/production-machine-viewer-shared";
+import { isValidMachineViewerSessionToken } from "@/lib/production-machine-viewer-security";
 import { Prisma } from "@prisma/client";
 import ProductionDashboard, {
+  MachineViewerPinGate,
   type ProductionDashboardJob,
   type ProductionDashboardWorkspace,
   type ProductionDashboardMaterial,
@@ -155,6 +163,10 @@ async function AuthenticatedProductionAdminPage({
     getProductionRoleCapabilities(user.id),
     hasAccessPermission(user.id, "production.payroll.manage"),
   ]);
+  const canManageMachineViewerPins = isProductionAdmin({
+    email: user.email,
+    isSuperAdmin: isAdmin,
+  });
   if (params.view === "access-control" && !isAdmin) {
     redirect("/production/admin");
   }
@@ -167,6 +179,46 @@ async function AuthenticatedProductionAdminPage({
   }
   if (!isAdmin && !productionRoles.length && params.view !== "account") redirect("/app");
   const role = productionRoles.join("|");
+  let machineViewerPinVerified = false;
+  if (stationMachineName) {
+    if (!isAdmin && !canViewProductionPlanning(role)) notFound();
+    const workspaceId = user.companyMembership?.company.id;
+    if (!workspaceId) notFound();
+    const machineRowsForViewer = await prisma.productionMachine.findMany({
+      where: { workspaceId },
+      take: 300,
+      select: {
+        id: true,
+        workspaceId: true,
+        machineNo: true,
+        name: true,
+        viewerPinHash: true,
+      },
+    });
+    const machineSlug = normalizeProductionMachineSlug(stationMachineName);
+    const machine = machineRowsForViewer.find((entry) =>
+      normalizeProductionMachineSlug(entry.name) === machineSlug ||
+      normalizeProductionMachineSlug(entry.machineNo) === machineSlug,
+    );
+    if (!machine) notFound();
+    const pinSession = (await cookies()).get(machineViewerPinCookieName(machine.id))?.value;
+    machineViewerPinVerified = isValidMachineViewerSessionToken(
+      pinSession,
+      machine.id,
+      user.id,
+      machine.viewerPinHash,
+    );
+    if (!machineViewerPinVerified) {
+      return (
+        <MachineViewerPinGate
+          machineId={machine.id}
+          machineName={machine.name}
+          machineNo={machine.machineNo}
+          workspaceId={machine.workspaceId}
+        />
+      );
+    }
+  }
   const companies = user.companyMembership
     ? await prisma.company.findMany({
         where: { id: user.companyMembership.company.id },
@@ -1470,6 +1522,8 @@ async function AuthenticatedProductionAdminPage({
       openCompanyOnLoad={openCompanyOnLoad}
       openStationsOnLoad={openStationsOnLoad}
       stationMachineName={stationMachineName}
+      machineViewerPinVerified={machineViewerPinVerified}
+      canManageMachineViewerPins={canManageMachineViewerPins}
       companyDetailsUpdated={params.updated === "1"}
       companyHrSettingsUpdated={params.hrSettingsUpdated === "1"}
       openAccessControlOnLoad={openAccessControlOnLoad}

@@ -80,6 +80,10 @@ import {
   isProductionNonconformanceDisposition,
   isProductionNonconformanceSeverity,
 } from "@/lib/production-data";
+import {
+  DEFAULT_MACHINE_VIEWER_PIN,
+  normalizeProductionMachineSlug,
+} from "@/lib/production-machine-viewer-shared";
 import type {
   ProductionNonconformanceUpdateInput,
   ProductionOperation,
@@ -752,6 +756,8 @@ type Props = {
   openCompanyOnLoad: boolean;
   openStationsOnLoad: boolean;
   stationMachineName: string;
+  machineViewerPinVerified: boolean;
+  canManageMachineViewerPins: boolean;
   companyDetailsUpdated: boolean;
   companyHrSettingsUpdated: boolean;
   openAccessControlOnLoad: boolean;
@@ -3046,6 +3052,123 @@ function PlanningBoard({
   );
 }
 
+export function MachineViewerPinGate({
+  machineId,
+  machineName,
+  machineNo,
+  workspaceId,
+  onUnlocked,
+}: {
+  machineId: string;
+  machineName: string;
+  machineNo: string;
+  workspaceId: string;
+  onUnlocked?: () => void;
+}) {
+  const router = useRouter();
+  const [pin, setPin] = useState("");
+  const [error, setError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const submitPin = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!/^\d{6}$/.test(pin)) {
+      setError("Enter the six-digit PIN for this machine.");
+      return;
+    }
+    setIsSubmitting(true);
+    setError("");
+    try {
+      const result = await requestProductionJson(
+        `/api/production/workspaces/${encodeURIComponent(workspaceId)}/maintenance/assets/${encodeURIComponent(machineId)}/viewer-pin`,
+        { method: "POST", body: JSON.stringify({ pin }) },
+      );
+      if (result.verified !== true) {
+        throw new Error("Machine PIN verification failed.");
+      }
+      setPin("");
+      if (onUnlocked) onUnlocked();
+      else router.refresh();
+    } catch (submitError) {
+      setPin("");
+      setError(
+        submitError instanceof Error ? submitError.message : "Could not verify machine PIN.",
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <main className="production-station-pin-screen">
+      <section aria-labelledby="production-station-pin-title" className="production-station-pin-card">
+        <span className="production-panel-kicker">MACHINE STATION</span>
+        <h1 id="production-station-pin-title">Enter machine PIN</h1>
+        <p>{machineNo} · {machineName}</p>
+        <form onSubmit={submitPin}>
+          <label>
+            <span>Six-digit PIN</span>
+            <input
+              autoComplete="off"
+              autoFocus
+              inputMode="numeric"
+              maxLength={6}
+              onChange={(event) => {
+                setPin(event.currentTarget.value.replace(/\D/g, "").slice(0, 6));
+                setError("");
+              }}
+              pattern="[0-9]{6}"
+              type="password"
+              value={pin}
+            />
+          </label>
+          <div aria-label="On-screen PIN keypad" className="production-station-pin-keypad" role="group">
+            {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((digit) => (
+              <button
+                disabled={isSubmitting || pin.length >= 6}
+                key={digit}
+                onClick={() => {
+                  setPin((current) => `${current}${digit}`.slice(0, 6));
+                  setError("");
+                }}
+                type="button"
+              >
+                {digit}
+              </button>
+            ))}
+            <button
+              aria-label="Backspace"
+              className="is-backspace"
+              disabled={isSubmitting || !pin}
+              onClick={() => {
+                setPin((current) => current.slice(0, -1));
+                setError("");
+              }}
+              type="button"
+            >
+              ⌫
+            </button>
+            <button
+              disabled={isSubmitting || pin.length >= 6}
+              onClick={() => {
+                setPin((current) => `${current}0`.slice(0, 6));
+                setError("");
+              }}
+              type="button"
+            >
+              0
+            </button>
+            <button className="is-unlock" disabled={isSubmitting || pin.length !== 6} type="submit">
+              {isSubmitting ? "Checking…" : "Unlock"}
+            </button>
+          </div>
+          {error && <p aria-live="polite" className="production-station-pin-error" role="alert">{error}</p>}
+        </form>
+      </section>
+    </main>
+  );
+}
+
 function MachineStationsViewer({
   workspaces,
   machines,
@@ -3054,8 +3177,8 @@ function MachineStationsViewer({
   qualityInspections,
   preferredWorkspaceId,
   initialMachineName,
+  initialPinVerified,
   isAdmin,
-  onOpenJob,
   onSaved,
 }: {
   workspaces: ProductionDashboardWorkspace[];
@@ -3065,19 +3188,17 @@ function MachineStationsViewer({
   qualityInspections: ProductionDashboardQualityInspection[];
   preferredWorkspaceId: string;
   initialMachineName: string;
+  initialPinVerified: boolean;
   isAdmin: boolean;
-  onOpenJob: (job: ProductionDashboardJob) => void;
   onSaved: () => void;
 }) {
-  const normalizeMachineSlug = (value: string) =>
-    value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   const accessibleWorkspaceIds = new Set(workspaces.map((workspace) => workspace.id));
-  const routeMachineSlug = normalizeMachineSlug(initialMachineName);
+  const routeMachineSlug = normalizeProductionMachineSlug(initialMachineName);
   const routeMachine = routeMachineSlug
     ? machines.find((machine) =>
       accessibleWorkspaceIds.has(machine.workspaceId) &&
       [machine.name, machine.machineNo].some((value) =>
-        normalizeMachineSlug(value) === routeMachineSlug,
+        normalizeProductionMachineSlug(value) === routeMachineSlug,
       ),
     )
     : undefined;
@@ -3085,6 +3206,9 @@ function MachineStationsViewer({
     routeMachine?.workspaceId ?? preferredWorkspaceId,
   );
   const [selectedMachineId, setSelectedMachineId] = useState(routeMachine?.id ?? "");
+  const [pinAuthorizedMachineId, setPinAuthorizedMachineId] = useState(
+    initialPinVerified ? routeMachine?.id ?? "" : "",
+  );
   const [selectedJobId, setSelectedJobId] = useState("");
   const [queueSearch, setQueueSearch] = useState("");
   const [ticketEntry, setTicketEntry] = useState("");
@@ -3130,6 +3254,9 @@ function MachineStationsViewer({
     filteredQueue[0] ??
     null;
   const selectedJobIdForArtwork = selectedQueueEntry?.job.id ?? "";
+  const machinePinAuthorized = Boolean(
+    selectedMachine && pinAuthorizedMachineId === selectedMachine.id,
+  );
   const selectedArtworkResult = artworkResult?.jobId === selectedJobIdForArtwork
     ? artworkResult
     : null;
@@ -3176,7 +3303,7 @@ function MachineStationsViewer({
 
   useEffect(() => {
     let active = true;
-    if (!selectedJobIdForArtwork) return;
+    if (!selectedJobIdForArtwork || !machinePinAuthorized) return;
     void requestProductionJson(
       `/api/production/jobs/${encodeURIComponent(selectedJobIdForArtwork)}/artwork`,
       { method: "GET" },
@@ -3207,7 +3334,19 @@ function MachineStationsViewer({
     return () => {
       active = false;
     };
-  }, [selectedJobIdForArtwork]);
+  }, [machinePinAuthorized, selectedJobIdForArtwork]);
+
+  if (selectedMachine && !machinePinAuthorized) {
+    return (
+      <MachineViewerPinGate
+        machineId={selectedMachine.id}
+        machineName={selectedMachine.name}
+        machineNo={selectedMachine.machineNo}
+        workspaceId={selectedMachine.workspaceId}
+        onUnlocked={() => setPinAuthorizedMachineId(selectedMachine.id)}
+      />
+    );
+  }
 
   return (
     <div className="production-station-viewer">
@@ -3487,13 +3626,6 @@ function MachineStationsViewer({
                       </dl>
                     </>
                   )}
-                  <button
-                    className="production-primary-button"
-                    onClick={() => onOpenJob(selectedQueueEntry.job)}
-                    type="button"
-                  >
-                    Open full job sheet
-                  </button>
                 </div>
               </div>
               {selectedMachine && (
@@ -9210,6 +9342,90 @@ function WarehouseDispatchBoard({
   );
 }
 
+function MachineViewerPinSettings({
+  machine,
+  workspaceId,
+  onSaved,
+}: {
+  machine: ProductionDashboardMachine;
+  workspaceId: string;
+  onSaved: () => void;
+}) {
+  const [pin, setPin] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
+
+  const updatePin = async (value: string, reset: boolean) => {
+    setIsSaving(true);
+    try {
+      const result = await requestProductionJson(
+        `/api/production/workspaces/${encodeURIComponent(workspaceId)}/maintenance/assets/${encodeURIComponent(machine.id)}/viewer-pin`,
+        {
+          method: "PATCH",
+          body: JSON.stringify(reset ? { reset: true } : { pin: value }),
+        },
+      );
+      if (result.updated !== true) throw new Error("Machine PIN was not updated.");
+      setPin("");
+      notifyToast(
+        reset
+          ? `${machine.machineNo} PIN reset to ${DEFAULT_MACHINE_VIEWER_PIN}.`
+          : `${machine.machineNo} PIN updated.`,
+      );
+      onSaved();
+    } catch (error) {
+      notifyToast(
+        error instanceof Error ? error.message : "Could not update machine PIN.",
+        "error",
+      );
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <section className="production-machine-viewer-pin-settings">
+      <h5>Viewer PIN</h5>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          void updatePin(pin, false);
+        }}
+      >
+        <label>
+          <span>Set six-digit PIN</span>
+          <input
+            autoComplete="new-password"
+            disabled={isSaving}
+            inputMode="numeric"
+            maxLength={6}
+            onChange={(event) => setPin(event.currentTarget.value.replace(/\D/g, "").slice(0, 6))}
+            pattern="[0-9]{6}"
+            required
+            type="password"
+            value={pin}
+          />
+        </label>
+        <div>
+          <button disabled={isSaving || pin.length !== 6} type="submit">
+            Save PIN
+          </button>
+          <button
+            disabled={isSaving}
+            onClick={() => {
+              if (window.confirm(`Reset ${machine.machineNo}'s viewer PIN to ${DEFAULT_MACHINE_VIEWER_PIN}?`)) {
+                void updatePin("", true);
+              }
+            }}
+            type="button"
+          >
+            Reset to {DEFAULT_MACHINE_VIEWER_PIN}
+          </button>
+        </div>
+      </form>
+    </section>
+  );
+}
+
 function MaintenanceBoard({
   workspaces,
   machines,
@@ -9217,6 +9433,7 @@ function MaintenanceBoard({
   maintenanceTickets,
   materials,
   preferredWorkspaceId,
+  canManageMachineViewerPins,
   onSaved,
 }: {
   workspaces: ProductionDashboardWorkspace[];
@@ -9225,6 +9442,7 @@ function MaintenanceBoard({
   maintenanceTickets: ProductionDashboardMaintenanceTicket[];
   materials: ProductionDashboardMaterial[];
   preferredWorkspaceId: string;
+  canManageMachineViewerPins: boolean;
   onSaved: () => void;
 }) {
   const [workspaceId, setWorkspaceId] = useState(preferredWorkspaceId);
@@ -9538,6 +9756,13 @@ function MaintenanceBoard({
                     <dd>{machine.location || "Not set"}</dd>
                   </div>
                 </dl>
+                {canManageMachineViewerPins && (
+                  <MachineViewerPinSettings
+                    machine={machine}
+                    onSaved={onSaved}
+                    workspaceId={workspaceId}
+                  />
+                )}
                 {machine.status === "MAINTENANCE" ? (
                   <p className="production-machine-maintenance-note">
                     Status is managed by the active maintenance ticket.
@@ -11441,6 +11666,8 @@ export default function ProductionDashboard({
   openAccessControlOnLoad,
   openStationsOnLoad,
   stationMachineName,
+  machineViewerPinVerified,
+  canManageMachineViewerPins,
   cartonTypes,
   workspaces,
   jobs,
@@ -13488,12 +13715,12 @@ export default function ProductionDashboard({
                     isAdmin={isAdmin}
                     machines={machines}
                     jobs={jobs}
-                    onOpenJob={openJob}
                     onSaved={() => router.refresh()}
                     preferredWorkspaceId={planningWorkspaceId}
                     qualityInspections={qualityInspections}
                     schedules={schedules}
                     initialMachineName={stationMachineName}
+                    initialPinVerified={machineViewerPinVerified}
                     workspaces={workspaces.filter((workspace) =>
                       planningWorkspaceIds.has(workspace.id),
                     )}
@@ -13623,6 +13850,7 @@ export default function ProductionDashboard({
               ) : view === "maintenance" ? (
                 <MaintenanceBoard
                   key={planningWorkspaceId}
+                  canManageMachineViewerPins={canManageMachineViewerPins}
                   machines={machines}
                   maintenancePlans={maintenancePlans}
                   maintenanceTickets={maintenanceTickets}

@@ -6084,6 +6084,81 @@ input {
   font-weight: 650;
 }
 
+.production-machine-viewer-pin-settings {
+  display: grid;
+  gap: 9px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(165, 190, 214, 0.12);
+}
+
+.production-machine-viewer-pin-settings h5 {
+  margin: 0;
+  color: #e4edf5;
+  font-size: 12px;
+}
+
+.production-machine-viewer-pin-settings form {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) auto;
+  align-items: end;
+  gap: 9px;
+}
+
+.production-machine-viewer-pin-settings label {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  color: #a9bacb;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.production-machine-viewer-pin-settings input {
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 1px solid rgba(165, 190, 214, 0.16);
+  border-radius: 7px;
+  background: #101923;
+  color: #eef4fa;
+  font: inherit;
+}
+
+.production-machine-viewer-pin-settings input:focus,
+.production-station-pin-card input:focus {
+  border-color: #39a9ed;
+}
+
+.production-machine-viewer-pin-settings form > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.production-machine-viewer-pin-settings button {
+  min-height: 38px;
+  padding: 0 10px;
+  border: 1px solid rgba(165, 190, 214, 0.2);
+  border-radius: 7px;
+  background: rgba(165, 190, 214, 0.08);
+  color: #e4edf5;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.production-machine-viewer-pin-settings button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.production-machine-viewer-pin-settings button:focus-visible {
+  outline: 2px solid #39a9ed;
+  outline-offset: 2px;
+}
+
 .production-maintenance-machine-form {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -9635,6 +9710,187 @@ input {
 :root[data-theme="light"] .production-machine-register-card {
   border-color: #d7e1eb;
   background: linear-gradient(145deg, #ffffff, #f7fafc);
+}
+
+.production-station-pin-screen {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: 24px;
+  background: #081421;
+  color: #e7f0f8;
+}
+
+.production-station-pin-card {
+  display: grid;
+  gap: 16px;
+  width: min(100%, 480px);
+  padding: 28px;
+  border: 1px solid rgba(110, 150, 182, 0.3);
+  border-radius: 16px;
+  background: rgba(14, 32, 49, 0.96);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.35);
+}
+
+.production-station-pin-card h1 {
+  margin: 0;
+  color: #f1f7fc;
+  font-size: 28px;
+}
+
+.production-station-pin-card > p {
+  margin: 0;
+  color: #a9bacb;
+  font-size: 18px;
+}
+
+.production-station-pin-card form {
+  display: grid;
+  gap: 14px;
+}
+
+.production-station-pin-card label {
+  display: grid;
+  gap: 8px;
+  color: #b7c8d8;
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.production-station-pin-card input {
+  width: 100%;
+  min-height: 64px;
+  padding: 10px 14px;
+  border: 1px solid rgba(165, 190, 214, 0.24);
+  border-radius: 9px;
+  outline: none;
+  background: rgba(8, 20, 33, 0.8);
+  color: #f1f7fc;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 30px;
+  letter-spacing: 0.2em;
+  text-align: center;
+}
+
+.production-station-pin-keypad {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.production-station-pin-keypad button {
+  min-height: 64px;
+  border: 1px solid rgba(165, 190, 214, 0.22);
+  border-radius: 9px;
+  background: rgba(34, 55, 74, 0.78);
+  color: #f1f7fc;
+  font-size: 22px;
+  font-weight: 750;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.production-station-pin-keypad .is-backspace {
+  font-size: 32px;
+}
+
+.production-station-pin-keypad .is-unlock {
+  border-color: #1687c7;
+  background: #0876b5;
+  font-size: 18px;
+}
+
+.production-station-pin-keypad button:focus-visible {
+  outline: 3px solid #39a9ed;
+  outline-offset: 2px;
+}
+
+.production-station-pin-keypad button:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.production-station-pin-error {
+  margin: 0;
+  color: #ff9a9a;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+@media (max-width: 560px) {
+  .production-station-pin-card {
+    padding: 20px;
+  }
+
+  .production-machine-viewer-pin-settings form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+:root[data-theme="light"] .production-machine-viewer-pin-settings {
+  border-top-color: #dce5ed;
+}
+
+:root[data-theme="light"] .production-machine-viewer-pin-settings h5 {
+  color: #29445d;
+}
+
+:root[data-theme="light"] .production-machine-viewer-pin-settings label {
+  color: #40566b;
+}
+
+:root[data-theme="light"] .production-machine-viewer-pin-settings input {
+  border-color: #cbd8e4;
+  background: #ffffff;
+  color: #203449;
+}
+
+:root[data-theme="light"] .production-machine-viewer-pin-settings button {
+  border-color: #cbd8e4;
+  background: #edf2f7;
+  color: #203449;
+}
+
+:root[data-theme="light"] .production-station-pin-screen {
+  background: #f3f7fa;
+  color: #203449;
+}
+
+:root[data-theme="light"] .production-station-pin-card {
+  border-color: #d8e2ec;
+  background: #ffffff;
+  box-shadow: 0 24px 70px rgba(30, 55, 78, 0.14);
+}
+
+:root[data-theme="light"] .production-station-pin-card h1 {
+  color: #203449;
+}
+
+:root[data-theme="light"] .production-station-pin-card > p,
+:root[data-theme="light"] .production-station-pin-card label {
+  color: #60758a;
+}
+
+:root[data-theme="light"] .production-station-pin-card input {
+  border-color: #cbd8e4;
+  background: #f8fafc;
+  color: #203449;
+}
+
+:root[data-theme="light"] .production-station-pin-keypad button {
+  border-color: #cbd8e4;
+  background: #edf2f7;
+  color: #203449;
+}
+
+:root[data-theme="light"] .production-station-pin-keypad .is-unlock {
+  border-color: #0876b5;
+  background: #0876b5;
+  color: #ffffff;
+}
+
+:root[data-theme="light"] .production-station-pin-error {
+  color: #b42318;
 }
 
 :root[data-theme="light"] .production-machine-register-heading h4 {
