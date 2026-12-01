@@ -3100,71 +3100,93 @@ export function MachineViewerPinGate({
   };
 
   return (
-    <main className="production-station-pin-screen">
-      <section aria-labelledby="production-station-pin-title" className="production-station-pin-card">
-        <span className="production-panel-kicker">MACHINE STATION</span>
-        <h1 id="production-station-pin-title">Enter machine PIN</h1>
-        <p>{machineNo} · {machineName}</p>
-        <form onSubmit={submitPin}>
-          <label>
-            <span>Six-digit PIN</span>
-            <input
-              autoComplete="off"
-              autoFocus
-              inputMode="numeric"
-              maxLength={6}
-              onChange={(event) => {
-                setPin(event.currentTarget.value.replace(/\D/g, "").slice(0, 6));
-                setError("");
-              }}
-              pattern="[0-9]{6}"
-              type="password"
-              value={pin}
-            />
-          </label>
-          <div aria-label="On-screen PIN keypad" className="production-station-pin-keypad" role="group">
-            {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((digit) => (
+    <main className="auth-page production-station-pin-page">
+      <section className="auth-content production-station-pin-content">
+        <section
+          aria-labelledby="production-station-pin-title"
+          className="auth-card production-station-pin-card"
+        >
+          <div className="auth-card-top">
+            <span aria-hidden="true" className="production-station-pin-lock">
+              <svg fill="none" viewBox="0 0 24 24">
+                <rect height="10" rx="2" width="16" x="4" y="10" />
+                <path d="M8 10V7a4 4 0 1 1 8 0v3" />
+              </svg>
+            </span>
+            <div className="eyebrow"><span /> PRODUCTION ACCESS</div>
+            <h1 id="production-station-pin-title">Station sign in</h1>
+            <p>Enter the six-digit PIN to continue.</p>
+          </div>
+          <div className="production-station-pin-machine">
+            <span>Machine</span>
+            <strong>{machineName}</strong>
+            <small>{machineNo}</small>
+          </div>
+          <form className="production-station-pin-form" onSubmit={submitPin}>
+            <label>
+              <span>Six-digit PIN</span>
+              <input
+                aria-label="Six-digit machine PIN"
+                autoComplete="off"
+                autoFocus
+                inputMode="numeric"
+                maxLength={6}
+                onChange={(event) => {
+                  setPin(event.currentTarget.value.replace(/\D/g, "").slice(0, 6));
+                  setError("");
+                }}
+                pattern="[0-9]{6}"
+                type="password"
+                value={pin}
+              />
+            </label>
+            <div aria-label="On-screen PIN keypad" className="production-station-pin-keypad" role="group">
+              {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((digit) => (
+                <button
+                  disabled={isSubmitting || pin.length >= 6}
+                  key={digit}
+                  onClick={() => {
+                    setPin((current) => `${current}${digit}`.slice(0, 6));
+                    setError("");
+                  }}
+                  type="button"
+                >
+                  {digit}
+                </button>
+              ))}
               <button
-                disabled={isSubmitting || pin.length >= 6}
-                key={digit}
+                aria-label="Backspace"
+                className="is-backspace"
+                disabled={isSubmitting || !pin}
                 onClick={() => {
-                  setPin((current) => `${current}${digit}`.slice(0, 6));
+                  setPin((current) => current.slice(0, -1));
                   setError("");
                 }}
                 type="button"
               >
-                {digit}
+                ⌫
               </button>
-            ))}
-            <button
-              aria-label="Backspace"
-              className="is-backspace"
-              disabled={isSubmitting || !pin}
-              onClick={() => {
-                setPin((current) => current.slice(0, -1));
-                setError("");
-              }}
-              type="button"
-            >
-              ⌫
-            </button>
-            <button
-              disabled={isSubmitting || pin.length >= 6}
-              onClick={() => {
-                setPin((current) => `${current}0`.slice(0, 6));
-                setError("");
-              }}
-              type="button"
-            >
-              0
-            </button>
-            <button className="is-unlock" disabled={isSubmitting || pin.length !== 6} type="submit">
-              {isSubmitting ? "Checking…" : "Unlock"}
-            </button>
-          </div>
-          {error && <p aria-live="polite" className="production-station-pin-error" role="alert">{error}</p>}
-        </form>
+              <button
+                disabled={isSubmitting || pin.length >= 6}
+                onClick={() => {
+                  setPin((current) => `${current}0`.slice(0, 6));
+                  setError("");
+                }}
+                type="button"
+              >
+                0
+              </button>
+              <button className="is-unlock" disabled={isSubmitting || pin.length !== 6} type="submit">
+                {isSubmitting ? "Checking…" : "Unlock"}
+              </button>
+            </div>
+            {error && <p aria-live="polite" className="production-station-pin-error" role="alert">{error}</p>}
+          </form>
+        </section>
       </section>
+      <footer className="production-station-pin-footer">
+        Powered by <strong>PackStudio</strong>
+      </footer>
     </main>
   );
 }
