@@ -1,6 +1,8 @@
+import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import {
   canEditProductionPlanning,
+  canEditProductionJobs,
   getProductionOperationBalance,
   isProductionWorkflowStage,
   productionOrderQuantity,
@@ -42,6 +44,13 @@ export async function POST(request: Request, { params }: RouteContext) {
   }
   if (!validateProductionOperationSchedule(body)) {
     return NextResponse.json({ error: "Invalid operation schedule details" }, { status: 400 });
+  }
+  if (
+    body.pauseReason === "Breakdown" &&
+    !isAdmin &&
+    !canEditProductionJobs(membership.role)
+  ) {
+    return NextResponse.json({ error: "Production edit access required to report a breakdown" }, { status: 403 });
   }
 
   const job = await prisma.productionJob.findFirst({
@@ -127,6 +136,54 @@ export async function POST(request: Request, { params }: RouteContext) {
         },
         select: { id: true, status: true },
       });
+      const activePause = existing
+        ? await transaction.productionOperationPause.findFirst({
+            where: { scheduleId: existing.id, endedAt: null },
+            select: {
+              id: true,
+              startedAt: true,
+              maintenanceTicket: { select: { id: true } },
+            },
+          })
+        : null;
+      let shouldReactivateMachine = false;
+      if (body.status === "IN_PROGRESS") {
+        const currentMachine = await transaction.productionMachine.findFirst({
+          where: {
+            id: machine.id,
+            workspaceId,
+            status: { not: "RETIRED" },
+          },
+          select: { id: true, status: true },
+        });
+        if (!currentMachine) {
+          return {
+            error: "The selected machine is no longer available.",
+            status: 409 as const,
+          };
+        }
+        const isResuming = existing?.status === "ON_HOLD";
+        const openMaintenanceTicketCount = await transaction.productionMaintenanceTicket.count({
+          where: {
+            workspaceId,
+            machineId: currentMachine.id,
+            status: { in: ["OPEN", "IN_PROGRESS"] },
+          },
+        });
+        if (openMaintenanceTicketCount > 0) {
+          return {
+            error: "Complete or cancel all open maintenance tickets before starting or resuming this operation.",
+            status: 409 as const,
+          };
+        }
+        if (currentMachine.status === "MAINTENANCE" && !isResuming) {
+          return {
+            error: "The machine must be active before starting this operation.",
+            status: 409 as const,
+          };
+        }
+        shouldReactivateMachine = isResuming;
+      }
       const priorGoodQty = existing
         ? await transaction.productionOperationRun.aggregate({
             where: { scheduleId: existing.id },
@@ -218,6 +275,73 @@ export async function POST(request: Request, { params }: RouteContext) {
           updatedAt: true,
         },
       });
+      const startsPause =
+        existing?.status === "IN_PROGRESS" &&
+        body.status === "ON_HOLD" &&
+        !activePause;
+      if (startsPause) {
+        const reason = body.pauseReason ?? "Planning update";
+        const details = body.pauseDetails?.trim() ?? "";
+        const pause = await transaction.productionOperationPause.create({
+          data: {
+            workspaceId,
+            scheduleId: schedule.id,
+            machineId: machine.id,
+            reason,
+            details,
+          },
+          select: { id: true },
+        });
+        if (reason === "Breakdown") {
+          await transaction.productionMaintenanceTicket.create({
+            data: {
+              workspaceId,
+              machineId: machine.id,
+              jobId: job.id,
+              operationScheduleId: schedule.id,
+              operationPauseId: pause.id,
+              createdByUserId: user.id,
+              ticketNo: `MT-${randomUUID().replaceAll("-", "").slice(0, 12).toUpperCase()}`,
+              ticketType: "BREAKDOWN",
+              priority: "MEDIUM",
+              description: details
+                ? `Breakdown: ${details}`
+                : "Breakdown reported while pausing operation.",
+            },
+          });
+          await transaction.productionMachine.update({
+            where: { id: machine.id },
+            data: { status: "MAINTENANCE" },
+          });
+        }
+      }
+      if (
+        activePause &&
+        existing?.status === "ON_HOLD" &&
+        body.status !== "ON_HOLD"
+      ) {
+        const endedAt = new Date();
+        const durationSeconds = Math.max(
+          0,
+          Math.floor((endedAt.getTime() - activePause.startedAt.getTime()) / 1000),
+        );
+        await transaction.productionOperationPause.update({
+          where: { id: activePause.id },
+          data: { endedAt, durationSeconds },
+        });
+        if (activePause.maintenanceTicket) {
+          await transaction.productionMaintenanceTicket.update({
+            where: { id: activePause.maintenanceTicket.id },
+            data: { downtimeMinutes: Math.ceil(durationSeconds / 60) },
+          });
+        }
+      }
+      if (shouldReactivateMachine) {
+        await transaction.productionMachine.update({
+          where: { id: machine.id },
+          data: { status: "ACTIVE" },
+        });
+      }
       if (workflowStageUpdate) {
         await transaction.productionJob.update({
           where: { id: job.id },

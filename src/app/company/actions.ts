@@ -6,17 +6,11 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireVerifiedUser } from "@/lib/account";
-import { canManageCompany, getCompanyMembership } from "@/lib/company";
+import { getCompanyMembership } from "@/lib/company";
 import { assignDefaultAccessRole } from "@/lib/access-control";
 import { isValidEmail, normalizeEmail } from "@/lib/email-otp";
 import { sendResendEmail } from "@/lib/resend-email";
 import { parseProductionHrOptionList } from "@/lib/production-hr-data";
-
-const COMPANY_ACCESS_ROLE_IDS = [
-  "access-role-production",
-  "access-role-designer",
-  "access-role-order-booker",
-];
 
 function readText(formData: FormData, key: string, maxLength: number) {
   const value = formData.get(key);
@@ -28,6 +22,20 @@ function readText(formData: FormData, key: string, maxLength: number) {
     throw new Error(`${key} must be ${maxLength} characters or fewer.`);
   }
   return trimmed;
+}
+
+function redirectCompanyMemberNotice(
+  notice:
+    | "already-member"
+    | "other-company"
+    | "invite-url-missing"
+    | "already-pending",
+): never {
+  redirect(`/production/admin?view=access-control&inviteNotice=${notice}`);
+}
+
+function redirectCompanyInvitationCreated(): never {
+  redirect("/production/admin?view=access-control&invited=1");
 }
 
 function companyFields(formData: FormData) {
@@ -80,19 +88,64 @@ async function assignCompanyAccessRoles(
   userId: string,
 ) {
   await assignDefaultAccessRole(transaction, userId);
-  for (const roleId of COMPANY_ACCESS_ROLE_IDS) {
-    await transaction.userAccessRole.upsert({
-      where: { userId_roleId: { userId, roleId } },
-      create: { userId, roleId },
-      update: {},
+}
+
+async function createCompanyInvitation({
+  companyId,
+  companyName,
+  email,
+  role,
+  createdByUserId,
+}: {
+  companyId: string;
+  companyName: string;
+  email: string;
+  role: string;
+  createdByUserId: string;
+}) {
+  const baseUrl = process.env.AUTH_URL ??
+    process.env.NEXTAUTH_URL ??
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null);
+  const token = randomBytes(32).toString("base64url");
+  const tokenHash = createHash("sha256").update(token).digest("hex");
+  const invitation = await prisma.companyInvitation.create({
+    data: {
+      companyId,
+      email,
+      role,
+      tokenHash,
+      createdByUserId,
+      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+    },
+    select: { id: true },
+  });
+
+  if (!baseUrl) return false;
+
+  try {
+    await sendResendEmail({
+      to: email,
+      subject: `Join ${companyName} on PackStudio`,
+      heading: "You have been invited",
+      message: `You have been invited to join ${companyName} as a ${role.toLowerCase()}. This invitation expires in seven days.`,
+      action: {
+        label: "Accept invitation",
+        href: new URL(`/company/invites/${token}`, baseUrl).toString(),
+      },
     });
+  } catch (error) {
+    await prisma.companyInvitation.delete({ where: { id: invitation.id } });
+    console.error("Could not send company invitation:", error);
+    throw new Error("The invitation could not be emailed. Check the email configuration and try again.");
   }
+
+  return true;
 }
 
 export async function createCompany(formData: FormData) {
   const user = await requireVerifiedUser();
   if (await getCompanyMembership(user.id)) {
-    redirect("/company");
+    redirect("/company?companyExists=1");
   }
 
   const details = companyFields(formData);
@@ -142,8 +195,8 @@ export async function createCompany(formData: FormData) {
 export async function updateCompanyDetails(formData: FormData) {
   const user = await requireVerifiedUser();
   const membership = await getCompanyMembership(user.id);
-  if (!membership || !canManageCompany(membership.role)) {
-    throw new Error("Only company owners and admins can update company details.");
+  if (!membership || membership.role !== "OWNER") {
+    throw new Error("Only the company owner can update company details.");
   }
 
   const details = companyFields(formData);
@@ -168,8 +221,8 @@ export async function updateCompanyDetails(formData: FormData) {
 export async function updateCompanyHrSettings(formData: FormData) {
   const user = await requireVerifiedUser();
   const membership = await getCompanyMembership(user.id);
-  if (!membership || !canManageCompany(membership.role)) {
-    throw new Error("Only company owners and admins can update company HR settings.");
+  if (!membership || membership.role !== "OWNER") {
+    throw new Error("Only the company owner can update company HR settings.");
   }
 
   const employeeNumberNextValue = formData.get("employeeNumberNext");
@@ -211,18 +264,15 @@ export async function updateCompanyHrSettings(formData: FormData) {
 export async function inviteCompanyMember(formData: FormData) {
   const user = await requireVerifiedUser();
   const membership = await getCompanyMembership(user.id);
-  if (!membership || !canManageCompany(membership.role)) {
-    throw new Error("Only company owners and admins can invite members.");
+  if (!membership || membership.role !== "OWNER") {
+    throw new Error("Only the company owner can invite members.");
   }
 
   const email = normalizeEmail(readText(formData, "email", 254));
   const role = readText(formData, "role", 10);
   if (!isValidEmail(email)) throw new Error("Enter a valid email address.");
-  if (role !== "ADMIN" && role !== "MEMBER") {
+  if (role !== "OWNER" && role !== "ADMIN" && role !== "MEMBER") {
     throw new Error("Choose a valid company role.");
-  }
-  if (membership.role !== "OWNER" && role === "ADMIN") {
-    throw new Error("Only the company owner can invite another admin.");
   }
 
   const invitedUser = await prisma.user.findUnique({
@@ -230,63 +280,40 @@ export async function inviteCompanyMember(formData: FormData) {
     select: { companyMembership: { select: { companyId: true } } },
   });
   if (invitedUser?.companyMembership) {
-    throw new Error("That user already belongs to a company.");
+    redirectCompanyMemberNotice(
+      invitedUser.companyMembership.companyId === membership.companyId
+        ? "already-member"
+        : "other-company",
+    );
   }
-
   const pendingInvite = await prisma.companyInvitation.findFirst({
     where: {
       companyId: membership.companyId,
       email,
       acceptedAt: null,
+      declinedAt: null,
       expiresAt: { gt: new Date() },
     },
     select: { id: true },
   });
-  if (pendingInvite) throw new Error("There is already a pending invitation for that email.");
+  if (pendingInvite) {
+    redirectCompanyMemberNotice("already-pending");
+  }
 
-  const token = randomBytes(32).toString("base64url");
-  const tokenHash = createHash("sha256").update(token).digest("hex");
-  const invitation = await prisma.companyInvitation.create({
-    data: {
-      companyId: membership.companyId,
-      email,
-      role,
-      tokenHash,
-      createdByUserId: user.id,
-      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-    },
-    select: { id: true },
+  const emailSent = await createCompanyInvitation({
+    companyId: membership.companyId,
+    companyName: membership.company.name,
+    email,
+    role,
+    createdByUserId: user.id,
   });
-
-  const baseUrl = process.env.AUTH_URL ??
-    process.env.NEXTAUTH_URL ??
-    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null);
-  if (!baseUrl) {
-    await prisma.companyInvitation.delete({ where: { id: invitation.id } });
-    throw new Error("Configure AUTH_URL to send company invitations.");
-  }
-
-  try {
-    await sendResendEmail({
-      to: email,
-      subject: `Join ${membership.company.name} on PackStudio`,
-      heading: "You have been invited",
-      message: `You have been invited to join ${membership.company.name} as a ${role.toLowerCase()}. This invitation expires in seven days.`,
-      action: {
-        label: "Accept invitation",
-        href: new URL(`/company/invites/${token}`, baseUrl).toString(),
-      },
-    });
-  } catch (error) {
-    await prisma.companyInvitation.delete({ where: { id: invitation.id } });
-    console.error("Could not send company invitation:", error);
-    throw new Error("The invitation could not be emailed. Check the email configuration and try again.");
-  }
 
   revalidatePath("/company");
   revalidatePath("/production/admin");
-  if (formData.get("embeddedDashboard") === "true") return;
-  redirect("/company?invited=1");
+  if (!emailSent) {
+    redirectCompanyMemberNotice("invite-url-missing");
+  }
+  redirectCompanyInvitationCreated();
 }
 
 export async function acceptCompanyInvitation(token: string) {
@@ -304,6 +331,7 @@ export async function acceptCompanyInvitation(token: string) {
   if (
     !invitation ||
     invitation.acceptedAt ||
+    invitation.declinedAt ||
     invitation.expiresAt <= new Date() ||
     normalizeEmail(user.email) !== invitation.email
   ) {
@@ -315,6 +343,7 @@ export async function acceptCompanyInvitation(token: string) {
       where: {
         id: invitation.id,
         acceptedAt: null,
+        declinedAt: null,
         expiresAt: { gt: new Date() },
       },
       data: { acceptedAt: new Date() },
@@ -342,5 +371,83 @@ export async function acceptCompanyInvitation(token: string) {
   revalidatePath("/app");
   revalidatePath("/company");
   revalidatePath("/production/admin");
-  redirect("/production/admin");
+  redirect("/production/admin?view=account&companyInvitation=accepted");
+}
+
+export async function respondToCompanyInvitation(formData: FormData) {
+  const user = await requireVerifiedUser();
+  if (!user.email) throw new Error("A verified email address is required to respond to an invitation.");
+
+  const invitationId = readText(formData, "invitationId", 100);
+  const decision = readText(formData, "decision", 10);
+  if (decision !== "accept" && decision !== "decline") {
+    throw new Error("Choose whether to accept or decline the invitation.");
+  }
+  if (decision === "accept" && await getCompanyMembership(user.id)) {
+    throw new Error("This account already belongs to a company.");
+  }
+
+  const email = normalizeEmail(user.email);
+  const activeInvitationWhere = {
+    id: invitationId,
+    email,
+    acceptedAt: null,
+    declinedAt: null,
+    expiresAt: { gt: new Date() },
+  };
+  const invitation = await prisma.companyInvitation.findFirst({
+    where: activeInvitationWhere,
+    select: {
+      id: true,
+      companyId: true,
+      role: true,
+      company: { select: { name: true } },
+    },
+  });
+  if (!invitation) {
+    throw new Error("This invitation is invalid, expired, or addressed to another email.");
+  }
+
+  if (decision === "decline") {
+    const declined = await prisma.companyInvitation.updateMany({
+      where: activeInvitationWhere,
+      data: { declinedAt: new Date() },
+    });
+    if (declined.count !== 1) {
+      throw new Error("This invitation has already been accepted or expired.");
+    }
+    revalidatePath("/production/admin");
+    redirect("/production/admin?view=account&companyInvitation=declined");
+  }
+
+  await prisma.$transaction(async (transaction) => {
+    const claimed = await transaction.companyInvitation.updateMany({
+      where: activeInvitationWhere,
+      data: { acceptedAt: new Date() },
+    });
+    if (claimed.count !== 1) {
+      throw new Error("This invitation has already been accepted or expired.");
+    }
+    await transaction.companyMembership.create({
+      data: {
+        companyId: invitation.companyId,
+        userId: user.id,
+        role: invitation.role,
+      },
+    });
+    await assignCompanyAccessRoles(transaction, user.id);
+    await transaction.keylineBookmark.updateMany({
+      where: { userId: user.id, companyId: null },
+      data: { companyId: invitation.companyId },
+    });
+    await transaction.user.update({
+      where: { id: user.id },
+      data: { companyName: invitation.company.name },
+    });
+  });
+
+  revalidatePath("/app");
+  revalidatePath("/company");
+  revalidatePath("/production/admin");
+  redirect("/production/admin?view=account&companyInvitation=accepted");
 }

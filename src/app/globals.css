@@ -1081,6 +1081,73 @@ input {
   font-size: 12px;
 }
 
+.company-team-access-panel {
+  display: grid;
+  gap: 16px;
+}
+
+.company-team-access-panel .company-invite-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px 16px;
+}
+
+.company-team-access-panel .company-invite-submit {
+  grid-column: 1 / -1;
+  justify-self: start;
+  width: auto;
+  min-width: 190px;
+}
+
+.company-team-access-panel .company-member-list {
+  gap: 8px;
+  margin: 0;
+}
+
+.company-team-access-panel .company-member-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: center;
+  padding: 12px;
+  border: 1px solid rgba(165, 190, 214, 0.12);
+  border-radius: 9px;
+  background: rgba(12, 28, 46, 0.55);
+}
+
+.company-team-access-panel .company-member-list li > span:first-child {
+  color: #e7f0f8;
+  font-weight: 650;
+}
+
+.company-team-access-panel .company-member-list li > span:nth-child(2) {
+  color: #9aacc0;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.company-team-access-panel .company-member-list li > strong {
+  padding: 5px 8px;
+  border: 1px solid rgba(57, 169, 237, 0.22);
+  border-radius: 999px;
+  background: rgba(57, 169, 237, 0.1);
+  color: #9bd8f1;
+  font-size: 9px;
+  letter-spacing: 0.04em;
+}
+
+.company-team-access-panel .company-pending-invitations {
+  display: grid;
+  gap: 10px;
+  padding-top: 15px;
+  border-top: 1px solid rgba(165, 190, 214, 0.12);
+}
+
+.company-team-access-panel .company-pending-invitations h3 {
+  margin: 0;
+  color: #e7f0f8;
+  font-size: 12px;
+}
+
 .account-panel-loading {
   padding: 32px;
   color: #dce8f2;
@@ -4003,6 +4070,58 @@ input {
 .production-panel {
   overflow: hidden;
   padding: 18px;
+}
+
+.production-company-invitations {
+  margin: 18px 24px 0;
+  border: 1px solid rgba(102, 211, 232, 0.18);
+  border-radius: 12px;
+}
+
+.production-company-invitation-list {
+  display: grid;
+  gap: 10px;
+}
+
+.production-company-invitation {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 12px 14px;
+  border: 1px solid rgba(165, 190, 214, 0.12);
+  border-radius: 9px;
+  background: rgba(8, 24, 39, 0.42);
+}
+
+.production-company-invitation > div:first-child {
+  display: grid;
+  gap: 5px;
+}
+
+.production-company-invitation strong {
+  color: #e7f0f8;
+  font-size: 12px;
+}
+
+.production-company-invitation span {
+  color: #8299ae;
+  font-size: 10px;
+}
+
+.production-company-invitation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+}
+
+.production-company-invitation-actions .production-invitation-decline {
+  color: #f87171;
+}
+
+.production-company-invitation-actions .production-invitation-decline:hover {
+  color: #fecaca;
 }
 
 .production-panel-heading {
@@ -8690,6 +8809,15 @@ input {
     overflow: visible;
   }
 
+  .production-company-invitations {
+    margin: 14px 14px 0;
+  }
+
+  .production-company-invitation {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
   .production-page-content {
     gap: 13px;
     padding: 15px 14px 24px;
@@ -9123,6 +9251,27 @@ input {
 
 :root[data-theme="light"] .production-dashboard-content {
   background: transparent;
+}
+
+:root[data-theme="light"] .production-company-invitation {
+  border-color: #d8e2ec;
+  background: #f7fafc;
+}
+
+:root[data-theme="light"] .production-company-invitation strong {
+  color: #20384f;
+}
+
+:root[data-theme="light"] .production-company-invitation span {
+  color: #60758a;
+}
+
+:root[data-theme="light"] .production-company-invitation-actions .production-invitation-decline {
+  color: #b42318;
+}
+
+:root[data-theme="light"] .production-company-invitation-actions .production-invitation-decline:hover {
+  color: #8f1d14;
 }
 
 :root[data-theme="light"] .production-kpi-card,
@@ -10099,6 +10248,63 @@ input {
   color: #a33131;
 }
 
+:root[data-theme="light"] .production-order-booking-dialog {
+  border-color: #cbd8e4;
+  background: #ffffff;
+  color: #203449;
+  color-scheme: light;
+  box-shadow: 0 24px 80px rgba(36, 61, 86, 0.2);
+}
+
+:root[data-theme="light"] .production-order-booking-heading h2,
+:root[data-theme="light"] .production-item-create-form h3,
+:root[data-theme="light"] .production-order-item-summary strong {
+  color: #203449;
+}
+
+:root[data-theme="light"] .production-order-booking-heading p,
+:root[data-theme="light"] .production-order-booking-field {
+  color: #526579;
+}
+
+:root[data-theme="light"] .production-order-booking-field input,
+:root[data-theme="light"] .production-order-booking-field select,
+:root[data-theme="light"] .production-order-booking-field textarea {
+  border-color: #8295a8;
+  background: #ffffff;
+  color: #203449;
+}
+
+:root[data-theme="light"] .production-order-booking-field :is(input, select, textarea):focus-visible {
+  border-color: #34799e;
+  outline-color: #34799e;
+}
+
+:root[data-theme="light"] .production-order-booking-field :is(input, select, textarea)::placeholder {
+  color: #687b8e;
+  opacity: 1;
+}
+
+:root[data-theme="light"] .production-order-booking-field option {
+  background: #ffffff;
+  color: #203449;
+}
+
+:root[data-theme="light"] .production-order-line {
+  border-color: #d5e0e9;
+  background: #f5f9fc;
+}
+
+:root[data-theme="light"] .production-order-line-heading {
+  color: #315a75;
+}
+
+:root[data-theme="light"] .production-order-item-summary {
+  border-color: #d1dee8;
+  background: #f2f7fa;
+  color: #526579;
+}
+
 :root[data-theme="light"] .account-content [class*="card"],
 :root[data-theme="light"] .account-content [class*="panel"],
 :root[data-theme="light"] .admin-content [class*="card"],
@@ -10255,23 +10461,27 @@ input {
   }
 
   .account-page-embedded-company .company-details-form,
-  .account-page-embedded-company .company-invite-form {
+  .account-page-embedded-company .company-invite-form,
+  .company-team-access-panel .company-invite-form {
     grid-template-columns: minmax(0, 1fr);
   }
 
   .account-page-embedded-company .company-address-field,
   .account-page-embedded-company .company-save-button,
-  .account-page-embedded-company .company-invite-submit {
+  .account-page-embedded-company .company-invite-submit,
+  .company-team-access-panel .company-invite-submit {
     grid-column: auto;
   }
 
   .account-page-embedded-company .company-save-button,
-  .account-page-embedded-company .company-invite-submit {
+  .account-page-embedded-company .company-invite-submit,
+  .company-team-access-panel .company-invite-submit {
     width: 100%;
   }
 
   .account-page-embedded-company .account-company-details,
-  .account-page-embedded-company .company-member-list li {
+  .account-page-embedded-company .company-member-list li,
+  .company-team-access-panel .company-member-list li {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -10349,12 +10559,17 @@ input {
 }
 
 :root[data-theme="light"] .production-dashboard-shell .account-page-embedded-company .account-company-details div,
-:root[data-theme="light"] .production-dashboard-shell .account-page-embedded-company .company-member-list li {
+:root[data-theme="light"] .production-dashboard-shell .account-page-embedded-company .company-member-list li,
+:root[data-theme="light"] .production-dashboard-shell .company-team-access-panel .company-member-list li {
   border-color: #d8e2ec;
   background: #f7fafc;
 }
 
 :root[data-theme="light"] .production-dashboard-shell .account-page-embedded-company .company-pending-invitations {
+  border-top-color: #d8e2ec;
+}
+
+:root[data-theme="light"] .production-dashboard-shell .company-team-access-panel .company-pending-invitations {
   border-top-color: #d8e2ec;
 }
 
@@ -10367,7 +10582,9 @@ input {
 }
 
 :root[data-theme="light"] .production-dashboard-shell .account-page-embedded-company .company-member-list li > span:first-child,
-:root[data-theme="light"] .production-dashboard-shell .account-page-embedded-company .company-pending-invitations h3 {
+:root[data-theme="light"] .production-dashboard-shell .account-page-embedded-company .company-pending-invitations h3,
+:root[data-theme="light"] .production-dashboard-shell .company-team-access-panel .company-member-list li > span:first-child,
+:root[data-theme="light"] .production-dashboard-shell .company-team-access-panel .company-pending-invitations h3 {
   color: #20384f;
 }
 
@@ -10375,7 +10592,8 @@ input {
   color: #60758a;
 }
 
-:root[data-theme="light"] .production-dashboard-shell .account-page-embedded-company .company-member-list li > strong {
+:root[data-theme="light"] .production-dashboard-shell .account-page-embedded-company .company-member-list li > strong,
+:root[data-theme="light"] .production-dashboard-shell .company-team-access-panel .company-member-list li > strong {
   border-color: #b9d8e9;
   background: #e5f3fb;
   color: #155d89;
@@ -11155,16 +11373,55 @@ input {
   color: #fff;
 }
 
-.production-dashboard-shell.is-station-screen .production-station-action-button.is-issue {
-  border-color: #c62828;
-  background: #c62828;
-  color: #fff;
-}
-
 .production-dashboard-shell.is-station-screen .production-station-action-button.is-done {
   border-color: #0b6bcb;
   background: #0b6bcb;
   color: #fff;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-pause-timer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid rgba(240, 194, 113, 0.3);
+  border-radius: 12px;
+  background: rgba(130, 82, 21, 0.18);
+  color: #f0c271;
+  font-size: 15px;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-pause-timer > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-pause-timer strong {
+  color: #ffe0a6;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-pause-timer span {
+  color: #f0c271;
+  overflow-wrap: anywhere;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-pause-timer time {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  color: #ffe0a6;
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.production-dashboard-shell.is-station-screen .production-station-pause-timer time small {
+  color: #f0c271;
+  font-size: 11px;
+  font-weight: 600;
 }
 
 .production-dashboard-shell.is-station-screen .production-station-action-hint,
@@ -11300,6 +11557,24 @@ input {
   border-color: #d3dee8;
   background: #fff;
   color: #203449;
+}
+
+:root[data-theme="light"] .production-dashboard-shell.is-station-screen .production-station-pause-timer {
+  border-color: #e8c77d;
+  background: #fff8e7;
+  color: #88550b;
+}
+
+:root[data-theme="light"] .production-dashboard-shell.is-station-screen .production-station-pause-timer :is(strong, time) {
+  color: #714b00;
+}
+
+:root[data-theme="light"] .production-dashboard-shell.is-station-screen .production-station-pause-timer span {
+  color: #88550b;
+}
+
+:root[data-theme="light"] .production-dashboard-shell.is-station-screen .production-station-pause-timer time small {
+  color: #88550b;
 }
 
 :root[data-theme="light"] .production-dashboard-shell.is-station-screen .production-station-action-dialog-heading h2 {
@@ -11670,6 +11945,10 @@ input {
   }
 }
 
+.machine-analysis-daily-chart-scroll {
+  overflow-x: auto;
+}
+
 .machine-analysis-daily-chart {
   position: relative;
   display: grid;
@@ -11838,6 +12117,247 @@ input {
   min-width: 620px;
 }
 
+.machine-analysis-machine-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+  gap: 12px;
+}
+
+.machine-analysis-machine-card {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid rgba(165, 190, 214, 0.13);
+  border-radius: 12px;
+  background:
+    radial-gradient(ellipse at 10% 0, rgba(102, 211, 232, 0.07), transparent 50%),
+    rgba(8, 20, 32, 0.42);
+}
+
+.machine-analysis-machine-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 14px;
+  border-bottom: 1px solid rgba(165, 190, 214, 0.1);
+}
+
+.machine-analysis-machine-icon {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid rgba(102, 211, 232, 0.18);
+  border-radius: 9px;
+  background: rgba(102, 211, 232, 0.08);
+  color: #85d9e8;
+}
+
+.machine-analysis-machine-title {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.machine-analysis-machine-title strong {
+  color: #edf5fb;
+  font-size: 12px;
+}
+
+.machine-analysis-machine-title span {
+  overflow: hidden;
+  color: #91a6ba;
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.machine-analysis-machine-state {
+  margin-left: auto;
+  padding: 4px 8px;
+  border: 1px solid rgba(102, 211, 232, 0.18);
+  border-radius: 999px;
+  background: rgba(102, 211, 232, 0.07);
+  color: #a9e3ed;
+  font-size: 9px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.machine-analysis-machine-state.is-maintenance {
+  border-color: rgba(255, 190, 92, 0.22);
+  background: rgba(255, 190, 92, 0.08);
+  color: #f0c77e;
+}
+
+.machine-analysis-machine-jobs {
+  display: grid;
+}
+
+.machine-analysis-job-card {
+  min-width: 0;
+  padding: 14px;
+}
+
+.machine-analysis-job-card + .machine-analysis-job-card {
+  border-top: 1px solid rgba(165, 190, 214, 0.1);
+}
+
+.machine-analysis-job-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.machine-analysis-job-heading > div {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.machine-analysis-job-label {
+  color: #8299ae;
+  font-size: 8px;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+}
+
+.machine-analysis-job-heading h3 {
+  margin: 0;
+  color: #edf5fb;
+  font-size: 13px;
+}
+
+.machine-analysis-job-heading p,
+.machine-analysis-job-heading small {
+  overflow: hidden;
+  margin: 0;
+  color: #afc0cf;
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.machine-analysis-job-heading small {
+  color: #8299ae;
+}
+
+.machine-analysis-job-status {
+  display: inline-flex;
+  flex: 0 0 auto;
+  padding: 4px 8px;
+  border: 1px solid rgba(102, 211, 232, 0.18);
+  border-radius: 999px;
+  background: rgba(102, 211, 232, 0.07);
+  color: #a9e3ed;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.machine-analysis-job-status.is-paused {
+  border-color: rgba(255, 190, 92, 0.22);
+  background: rgba(255, 190, 92, 0.08);
+  color: #f0c77e;
+}
+
+.machine-analysis-job-details {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin-top: 12px;
+  padding: 8px 9px;
+  border: 1px solid rgba(165, 190, 214, 0.09);
+  border-radius: 7px;
+  background: rgba(165, 190, 214, 0.035);
+  color: #aabaca;
+  font-size: 9px;
+}
+
+.machine-analysis-job-progress {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.machine-analysis-job-progress > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: #91a6ba;
+  font-size: 9px;
+}
+
+.machine-analysis-job-progress strong {
+  color: #dce8f1;
+  font-variant-numeric: tabular-nums;
+}
+
+.machine-analysis-job-progress-track {
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: rgba(165, 190, 214, 0.12);
+}
+
+.machine-analysis-job-progress-track > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #39b89a, #89d6a5);
+}
+
+.machine-analysis-job-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 11px;
+}
+
+.machine-analysis-job-metrics > div {
+  display: grid;
+  gap: 3px;
+  padding: 8px 9px;
+  border: 1px solid rgba(165, 190, 214, 0.09);
+  border-radius: 7px;
+  background: rgba(165, 190, 214, 0.035);
+}
+
+.machine-analysis-job-metrics span {
+  color: #8299ae;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.machine-analysis-job-metrics strong {
+  overflow: hidden;
+  color: #e6f0f8;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+}
+
+.machine-analysis-machine-empty {
+  display: grid;
+  gap: 4px;
+  padding: 16px;
+}
+
+.machine-analysis-machine-empty span {
+  color: #c3d2e0;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.machine-analysis-machine-empty small {
+  color: #8299ae;
+  font-size: 10px;
+}
+
 .machine-analysis-stoppages th,
 .machine-analysis-stoppages td {
   padding: 10px 12px;
@@ -11870,13 +12390,44 @@ input {
 :root[data-theme="light"] .machine-analysis-day strong,
 :root[data-theme="light"] .machine-analysis-cause strong,
 :root[data-theme="light"] .machine-analysis-heatmap tbody th strong,
+:root[data-theme="light"] .machine-analysis-machine-title strong,
+:root[data-theme="light"] .machine-analysis-job-heading h3,
+:root[data-theme="light"] .machine-analysis-job-progress strong,
+:root[data-theme="light"] .machine-analysis-job-metrics strong,
 :root[data-theme="light"] .machine-analysis-stoppages td strong {
   color: #203449;
 }
 
 :root[data-theme="light"] .machine-analysis-heatmap thead th,
+:root[data-theme="light"] .machine-analysis-machine-title span,
+:root[data-theme="light"] .machine-analysis-job-heading p,
+:root[data-theme="light"] .machine-analysis-job-heading small,
+:root[data-theme="light"] .machine-analysis-job-progress > div,
+:root[data-theme="light"] .machine-analysis-job-details,
+:root[data-theme="light"] .machine-analysis-job-metrics span,
+:root[data-theme="light"] .machine-analysis-machine-empty small,
 :root[data-theme="light"] .machine-analysis-stoppages th {
   color: #536a80;
+}
+
+:root[data-theme="light"] .machine-analysis-machine-card {
+  border-color: #d8e2ec;
+  background: linear-gradient(135deg, #f8fbfd, #ffffff);
+}
+
+:root[data-theme="light"] .machine-analysis-machine-header,
+:root[data-theme="light"] .machine-analysis-job-card + .machine-analysis-job-card {
+  border-color: #e3eaf0;
+}
+
+:root[data-theme="light"] .machine-analysis-job-details,
+:root[data-theme="light"] .machine-analysis-job-metrics > div {
+  border-color: #e3eaf0;
+  background: #f7f9fb;
+}
+
+:root[data-theme="light"] .machine-analysis-machine-empty span {
+  color: #40586f;
 }
 
 :root[data-theme="light"] .machine-analysis-heatmap-scroll {
@@ -11894,11 +12445,27 @@ input {
   color: #60758a;
 }
 
+:root[data-theme="light"] .machine-analysis-job-status {
+  border-color: #c8e5e9;
+  background: #edf8f8;
+  color: #276c70;
+}
+
+:root[data-theme="light"] .machine-analysis-job-status.is-paused {
+  border-color: #f0dbad;
+  background: #fff8e9;
+  color: #81570c;
+}
+
 @media (max-width: 460px) {
   .machine-analysis-daily-chart {
     gap: 3px;
     padding-right: 0;
     padding-left: 0;
+  }
+
+  .machine-analysis-machine-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .machine-analysis-day {

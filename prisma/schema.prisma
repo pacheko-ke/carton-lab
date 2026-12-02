@@ -30,7 +30,7 @@ model User {
   keylineBookmarks                    KeylineBookmark[]
   emailJobs                           EmailJob[]
   companyMembership                   CompanyMembership?
-  createdCompanyInvitations            CompanyInvitation[]            @relation("CompanyInvitationCreator")
+  createdCompanyInvitations           CompanyInvitation[]           @relation("CompanyInvitationCreator")
   accessRoles                         UserAccessRole[]              @relation("AccessRoleUser")
   assignedAccessRoles                 UserAccessRole[]              @relation("AccessRoleAssignedBy")
   productionNotifications             ProductionNotification[]
@@ -82,29 +82,29 @@ model User {
 }
 
 model Company {
-  id            String               @id @default(cuid())
-  name          String
-  country       String
-  contactEmail  String
-  contactPhone  String               @default("")
-  address       String               @default("")
-  timezone      String               @default("Africa/Nairobi")
-  currency      String               @default("KES")
-  logoUrl       String?
-  employeeNumberNext Int             @default(1)
-  hrDepartments String[]             @default([])
-  hrJobTitles   String[]             @default([])
-  hrWorkAreas   String[]             @default([])
-  premiumAccessGranted Boolean        @default(false)
-  trialEndsAt   DateTime?
-  createdAt     DateTime             @default(now())
-  updatedAt     DateTime             @updatedAt
-  memberships   CompanyMembership[]
-  invitations   CompanyInvitation[]
-  keylineBookmarks KeylineBookmark[]
-  subscriptions Subscription[]
-  billingCheckouts BillingCheckout[]
-  billingPayments BillingPayment[]
+  id                   String              @id @default(cuid())
+  name                 String
+  country              String
+  contactEmail         String
+  contactPhone         String              @default("")
+  address              String              @default("")
+  timezone             String              @default("Africa/Nairobi")
+  currency             String              @default("KES")
+  logoUrl              String?
+  employeeNumberNext   Int                 @default(1)
+  hrDepartments        String[]            @default([])
+  hrJobTitles          String[]            @default([])
+  hrWorkAreas          String[]            @default([])
+  premiumAccessGranted Boolean             @default(false)
+  trialEndsAt          DateTime?
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
+  memberships          CompanyMembership[]
+  invitations          CompanyInvitation[]
+  keylineBookmarks     KeylineBookmark[]
+  subscriptions        Subscription[]
+  billingCheckouts     BillingCheckout[]
+  billingPayments      BillingPayment[]
 
   @@index([name])
 }
@@ -131,6 +131,7 @@ model CompanyInvitation {
   createdByUserId String
   expiresAt       DateTime
   acceptedAt      DateTime?
+  declinedAt      DateTime?
   createdAt       DateTime  @default(now())
   company         Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
   createdBy       User      @relation("CompanyInvitationCreator", fields: [createdByUserId], references: [id], onDelete: Cascade)
@@ -209,7 +210,7 @@ model KeylineBookmark {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   company Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
 
   @@unique([userId, keylineId])
@@ -231,7 +232,7 @@ model Subscription {
   createdAt                 DateTime  @default(now())
   updatedAt                 DateTime  @updatedAt
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   company Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
 
   @@index([userId])
@@ -253,7 +254,7 @@ model BillingCheckout {
   providerMerchantRequestId String?
   createdAt                 DateTime  @default(now())
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   company Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
 
   @@index([userId])
@@ -274,7 +275,7 @@ model BillingPayment {
   paidAt                DateTime?
   createdAt             DateTime  @default(now())
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   company Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
 
   @@index([userId, createdAt])
@@ -410,19 +411,19 @@ model ProductionEmployee {
 }
 
 model ProductionPayrollRun {
-  id              String                  @id @default(cuid())
-  workspaceId     String                  @default("global-production")
-  period          String
-  createdByUserId String?
+  id                String                  @id @default(cuid())
+  workspaceId       String                  @default("global-production")
+  period            String
+  createdByUserId   String?
   finalizedByUserId String?
-  rulesVersion    String
-  statutoryRules  Json
-  status          String                  @default("DRAFT")
-  createdAt       DateTime                @default(now())
-  finalizedAt     DateTime?
-  createdBy       User?                   @relation("ProductionPayrollRunCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
-  finalizedBy     User?                   @relation("ProductionPayrollRunFinalizer", fields: [finalizedByUserId], references: [id], onDelete: SetNull)
-  lines           ProductionPayrollLine[]
+  rulesVersion      String
+  statutoryRules    Json
+  status            String                  @default("DRAFT")
+  createdAt         DateTime                @default(now())
+  finalizedAt       DateTime?
+  createdBy         User?                   @relation("ProductionPayrollRunCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  finalizedBy       User?                   @relation("ProductionPayrollRunFinalizer", fields: [finalizedByUserId], references: [id], onDelete: SetNull)
+  lines             ProductionPayrollLine[]
 
   @@unique([workspaceId, period])
   @@index([workspaceId, createdAt])
@@ -607,6 +608,7 @@ model ProductionOperationSchedule {
   runs               ProductionOperationRun[]
   qualityInspections ProductionQualityInspection[]
   maintenanceTickets ProductionMaintenanceTicket[]
+  operationPauses    ProductionOperationPause[]
 
   @@unique([jobId, operation])
   @@index([workspaceId, scheduledStartAt])
@@ -628,6 +630,27 @@ model ProductionOperationRun {
 
   @@index([workspaceId, recordedAt])
   @@index([scheduleId, recordedAt])
+}
+
+model ProductionOperationPause {
+  id                String                       @id @default(cuid())
+  workspaceId       String                       @default("global-production")
+  scheduleId        String
+  machineId         String
+  reason            String
+  details           String                       @default("")
+  startedAt         DateTime                     @default(now())
+  endedAt           DateTime?
+  durationSeconds   Int                          @default(0)
+  createdAt         DateTime                     @default(now())
+  updatedAt         DateTime                     @updatedAt
+  schedule          ProductionOperationSchedule  @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  machine           ProductionMachine            @relation(fields: [machineId], references: [id], onDelete: Cascade)
+  maintenanceTicket ProductionMaintenanceTicket?
+
+  @@index([workspaceId, startedAt])
+  @@index([scheduleId, endedAt])
+  @@index([machineId, startedAt])
 }
 
 model ProductionQualityInspection {
@@ -746,6 +769,7 @@ model ProductionMachine {
   operationSchedules ProductionOperationSchedule[]
   plans              ProductionMaintenancePlan[]
   tickets            ProductionMaintenanceTicket[]
+  operationPauses    ProductionOperationPause[]
   assignedEmployees  ProductionEmployee[]
 
   @@unique([workspaceId, machineNo])
@@ -780,6 +804,7 @@ model ProductionMaintenanceTicket {
   planId              String?
   jobId               String?
   operationScheduleId String?
+  operationPauseId    String?                      @unique
   createdByUserId     String?
   closedByUserId      String?
   ticketNo            String
@@ -797,6 +822,7 @@ model ProductionMaintenanceTicket {
   plan                ProductionMaintenancePlan?   @relation(fields: [planId], references: [id], onDelete: SetNull)
   job                 ProductionJob?               @relation(fields: [jobId], references: [id], onDelete: SetNull)
   operationSchedule   ProductionOperationSchedule? @relation(fields: [operationScheduleId], references: [id], onDelete: SetNull)
+  operationPause      ProductionOperationPause?    @relation(fields: [operationPauseId], references: [id], onDelete: SetNull)
   createdBy           User?                        @relation("ProductionMaintenanceTicketCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
   closedBy            User?                        @relation("ProductionMaintenanceTicketCloser", fields: [closedByUserId], references: [id], onDelete: SetNull)
   parts               ProductionMaintenancePart[]
@@ -1116,8 +1142,8 @@ model ProductionCreditNote {
 }
 
 model ProductionItem {
-  id              String                @id @default(cuid())
-  workspaceId     String                @default("global-production")
+  id              String                 @id @default(cuid())
+  workspaceId     String                 @default("global-production")
   createdByUserId String?
   customerId      String?
   itemCode        String
@@ -1130,11 +1156,11 @@ model ProductionItem {
   length          String
   width           String
   height          String
-  unit            String                @default("mm")
-  createdAt       DateTime              @default(now())
-  updatedAt       DateTime              @updatedAt
-  createdBy       User?                 @relation("ProductionItemCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
-  customer        ProductionCustomer?   @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  unit            String                 @default("mm")
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
+  createdBy       User?                  @relation("ProductionItemCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  customer        ProductionCustomer?    @relation(fields: [customerId], references: [id], onDelete: SetNull)
   quoteLines      ProductionQuoteLine[]
   artwork         ProductionAttachment[]
 

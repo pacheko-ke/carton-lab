@@ -66,8 +66,19 @@ export const PRODUCTION_OPERATION_STATUSES = [
   "COMPLETED",
 ] as const;
 
+export const PRODUCTION_OPERATION_PAUSE_REASONS = [
+  "Breakdown",
+  "Waiting for material",
+  "Changeover",
+  "Break",
+  "Other",
+] as const;
+
 export type ProductionOperationStatus =
   (typeof PRODUCTION_OPERATION_STATUSES)[number];
+
+export type ProductionOperationPauseReason =
+  (typeof PRODUCTION_OPERATION_PAUSE_REASONS)[number];
 
 export function isProductionOperation(value: unknown): value is ProductionOperation {
   return PRODUCTION_OPERATIONS.some((operation) => operation === value);
@@ -77,6 +88,12 @@ export function isProductionOperationStatus(
   value: unknown,
 ): value is ProductionOperationStatus {
   return PRODUCTION_OPERATION_STATUSES.some((status) => status === value);
+}
+
+export function isProductionOperationPauseReason(
+  value: unknown,
+): value is ProductionOperationPauseReason {
+  return PRODUCTION_OPERATION_PAUSE_REASONS.some((reason) => reason === value);
 }
 
 export function productionOrderQuantity(data: unknown): number | null {
@@ -185,6 +202,8 @@ export type ProductionOperationScheduleInput = {
   plannedQty: string;
   status: ProductionOperationStatus;
   notes: string;
+  pauseReason?: ProductionOperationPauseReason;
+  pauseDetails?: string;
 };
 
 export type ProductionOperationRunInput = {
@@ -403,7 +422,13 @@ export function validateProductionOperationSchedule(
     Number.isSafeInteger(Number(value.plannedQty)) &&
     isProductionOperationStatus(value.status) &&
     typeof value.notes === "string" &&
-    value.notes.length <= 500
+    value.notes.length <= 500 &&
+    (value.pauseReason === undefined || isProductionOperationPauseReason(value.pauseReason)) &&
+    (value.pauseDetails === undefined || isBoundedString(value.pauseDetails, 200)) &&
+    (
+      (value.pauseReason !== "Breakdown" && value.pauseReason !== "Other") ||
+      isNonEmptyString(value.pauseDetails, 200)
+    )
   );
 }
 

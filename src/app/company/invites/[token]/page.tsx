@@ -30,6 +30,7 @@ export default async function CompanyInvitationPage({ params }: InvitationPagePr
   const isValid = Boolean(
     invitation &&
       !invitation.acceptedAt &&
+      !invitation.declinedAt &&
       invitation.expiresAt > new Date() &&
       user.email &&
       normalizeEmail(user.email) === invitation.email,

@@ -18,7 +18,6 @@ import { useRouter } from "next/navigation";
 import type { IconType } from "react-icons";
 import {
   FiAlertTriangle,
-  FiArrowLeft,
   FiActivity,
   FiBell,
   FiBriefcase,
@@ -59,6 +58,7 @@ import {
   MAX_PRODUCTION_JOB_FLAG_REASON_LENGTH,
   PRODUCTION_OPERATIONS,
   PRODUCTION_OPERATION_STATUSES,
+  PRODUCTION_OPERATION_PAUSE_REASONS,
   PRODUCTION_QUALITY_INSPECTION_TYPES,
   PRODUCTION_QUALITY_CHECK_RESULTS,
   PRODUCTION_NONCONFORMANCE_DISPOSITIONS,
@@ -75,6 +75,7 @@ import {
   isProductionOriginationQueueStage,
   isProductionOperation,
   isProductionOperationStatus,
+  isProductionOperationPauseReason,
   isProductionQualityCheckResult,
   isProductionQualityInspectionType,
   isProductionNonconformanceDisposition,
@@ -87,6 +88,7 @@ import {
 import type {
   ProductionNonconformanceUpdateInput,
   ProductionOperation,
+  ProductionOperationPauseReason,
   ProductionOperationStatus,
   ProductionQualityCheckInput,
   ProductionQualityInspectionInput,
@@ -198,6 +200,11 @@ export type ProductionDashboardSchedule = {
   runCount: number;
   status: ProductionOperationStatus;
   notes: string;
+  activePause: {
+    reason: string;
+    details: string;
+    startedAt: string;
+  } | null;
 };
 
 type ProductionDashboardAttachment = {
@@ -654,8 +661,7 @@ export type ProductionDashboardMaintenanceTicket = {
 export type ProductionDashboardStationStoppage = {
   id: string;
   machineId: string;
-  ticketNo: string;
-  ticketType: string;
+  cause: string;
   downtimeMinutes: number;
   openedAt: string;
 };
@@ -764,8 +770,9 @@ type Props = {
   accountId: string;
   accountContent: ReactNode;
   companyContent: ReactNode;
+  companyInvitationsContent: ReactNode;
   accessControlContent: ReactNode;
-  hasCompany: boolean;
+  isCompanyOwner: boolean;
   companyWorkspaceId: string;
   openAccountOnLoad: boolean;
   openCompanyOnLoad: boolean;
@@ -775,6 +782,7 @@ type Props = {
   canManageMachineViewerPins: boolean;
   companyDetailsUpdated: boolean;
   companyHrSettingsUpdated: boolean;
+  companyInvitationAccepted: boolean;
   openAccessControlOnLoad: boolean;
   accountName: string;
   profile: {
@@ -3212,7 +3220,7 @@ export function MachineViewerPinGate({
 function MachinePerformanceDashboard({
   machines,
   schedules,
-  analysisDays,
+  analysisDays: availableAnalysisDays,
   stoppages,
   runTotals,
 }: {
@@ -3222,6 +3230,8 @@ function MachinePerformanceDashboard({
   stoppages: ProductionDashboardStationStoppage[];
   runTotals: ProductionDashboardStationRunTotal[];
 }) {
+  const [rangeDays, setRangeDays] = useState<7 | 30 | 90>(7);
+  const analysisDays = availableAnalysisDays.slice(-rangeDays);
   const formatCount = (value: number) => value.toLocaleString("en-KE");
   const formatHours = (minutes: number) =>
     `${(minutes / 60).toLocaleString("en-KE", { maximumFractionDigits: 1 })} h`;
@@ -3236,6 +3246,12 @@ function MachinePerformanceDashboard({
         ? { weekday: "short" as const, day: "numeric" as const }
         : { day: "numeric" as const, month: "short" as const }),
     });
+  const formatScheduleDateTime = (value: string) =>
+    new Intl.DateTimeFormat("en-KE", {
+      dateStyle: "medium",
+      timeStyle: "short",
+      timeZone: "Africa/Nairobi",
+    }).format(new Date(value));
   const operatingMachines = machines.filter((machine) => machine.status !== "RETIRED");
   const operatingMachineIds = new Set(operatingMachines.map((machine) => machine.id));
   const analysisDaySet = new Set(analysisDays);
@@ -3245,7 +3261,7 @@ function MachinePerformanceDashboard({
   );
   const downtimeByDay = new Map<string, number>();
   const downtimeByMachineDay = new Map<string, number>();
-  const downtimeByCauseMinutes = new Map<string, number>();
+  const downtimeByCause = new Map<string, { minutes: number; ticketCount: number }>();
   let totalDowntimeMinutes = 0;
   for (const ticket of visibleStoppages) {
     const day = ticket.openedAt.slice(0, 10);
@@ -3259,10 +3275,13 @@ function MachinePerformanceDashboard({
       machineDay,
       (downtimeByMachineDay.get(machineDay) ?? 0) + ticket.downtimeMinutes,
     );
-    downtimeByCauseMinutes.set(
-      ticket.ticketType,
-      (downtimeByCauseMinutes.get(ticket.ticketType) ?? 0) + ticket.downtimeMinutes,
-    );
+    const causeTotal = downtimeByCause.get(ticket.cause) ?? {
+      minutes: 0,
+      ticketCount: 0,
+    };
+    causeTotal.minutes += ticket.downtimeMinutes;
+    causeTotal.ticketCount += 1;
+    downtimeByCause.set(ticket.cause, causeTotal);
   }
   const dailyDowntime = analysisDays.map((day) => ({
     day,
@@ -3301,33 +3320,70 @@ function MachinePerformanceDashboard({
   const oee = availability !== null && performance !== null && quality !== null
     ? availability * performance * quality
     : null;
-  const downtimeByCause = Array.from(downtimeByCauseMinutes, ([cause, minutes]) => ({
+  const downtimeByCauseTotals = Array.from(downtimeByCause, ([cause, totals]) => ({
     cause,
-    minutes,
+    ...totals,
   })).sort((left, right) => right.minutes - left.minutes);
-  const maxCauseDowntime = Math.max(1, ...downtimeByCause.map((cause) => cause.minutes));
+  const maxCauseDowntime = Math.max(1, ...downtimeByCauseTotals.map((cause) => cause.minutes));
   const maxHeatmapDowntime = Math.max(1, ...downtimeByMachineDay.values());
   const longestStoppages = [...visibleStoppages]
     .filter((ticket) => ticket.downtimeMinutes > 0)
     .sort((left, right) => right.downtimeMinutes - left.downtimeMinutes)
     .slice(0, 10);
-  const causeLabel = (ticketType: string) => {
-    if (ticketType === "BREAKDOWN") return "Breakdown · mechanical/electrical";
-    if (ticketType === "PREVENTIVE") return "Planned maintenance";
-    return ticketType.replaceAll("_", " ").toLowerCase();
+  const currentMachineJobs = operatingMachines.map((machine) => ({
+    machine,
+    jobs: schedules
+      .filter((schedule) =>
+        schedule.machineId === machine.id &&
+        (schedule.status === "IN_PROGRESS" || schedule.status === "ON_HOLD"),
+      )
+      .sort((left, right) => left.scheduledStartAt.localeCompare(right.scheduledStartAt)),
+  }));
+  const runningJobCount = currentMachineJobs.reduce(
+    (total, entry) =>
+      total + entry.jobs.filter((schedule) => schedule.status === "IN_PROGRESS").length,
+    0,
+  );
+  const pausedJobCount = currentMachineJobs.reduce(
+    (total, entry) =>
+      total + entry.jobs.filter((schedule) => schedule.status === "ON_HOLD").length,
+    0,
+  );
+  const causeLabel = (cause: string) => {
+    if (cause === "BREAKDOWN") return "Breakdown · mechanical/electrical";
+    if (cause === "PREVENTIVE") return "Planned maintenance";
+    return /^[A-Z_]+$/.test(cause)
+      ? cause.replaceAll("_", " ").toLowerCase()
+      : cause;
   };
 
   return (
     <div className="machine-performance-dashboard">
       <section className="production-panel machine-performance-toolbar">
         <div>
-          <span className="production-panel-kicker">MACHINE ANALYSIS · LAST 7 DAYS</span>
+          <span className="production-panel-kicker">MACHINE ANALYSIS · LAST {rangeDays} DAYS</span>
           <h2>Plant performance</h2>
           <p>
             Logged stoppages across {formatCount(operatingMachines.length)} operating machines.
             Planned time assumes 22 hours per machine per day.
           </p>
         </div>
+        <label className="production-workspace-filter">
+          <span>Time range</span>
+          <select
+            onChange={(event) => {
+              const value = event.currentTarget.value;
+              if (value === "7") setRangeDays(7);
+              if (value === "30") setRangeDays(30);
+              if (value === "90") setRangeDays(90);
+            }}
+            value={rangeDays}
+          >
+            <option value={7}>Last 7 days</option>
+            <option value={30}>Last 30 days</option>
+            <option value={90}>Last 90 days</option>
+          </select>
+        </label>
       </section>
 
       <section
@@ -3338,7 +3394,9 @@ function MachinePerformanceDashboard({
           <span className="production-kpi-icon kpi-blue" aria-hidden="true"><FiMonitor /></span>
           <p>Availability</p>
           <strong>{formatRate(availability)}</strong>
-          <small>{formatHours(totalDowntimeMinutes)} logged downtime</small>
+          <small>
+            {formatHours(totalDowntimeMinutes)} · {formatCount(visibleStoppages.length)} tickets
+          </small>
         </article>
         <article className="production-kpi-card">
           <span className="production-kpi-icon kpi-amber" aria-hidden="true"><FiActivity /></span>
@@ -3368,30 +3426,36 @@ function MachinePerformanceDashboard({
               <h2>Downtime per day</h2>
             </div>
             <span className="production-panel-total">
-              7-day avg · {formatHours(averageDailyDowntime)}/day
+              {rangeDays}-day avg · {formatHours(averageDailyDowntime)}/day
             </span>
           </div>
-          <div
-            aria-label={`Daily logged downtime in hours for each of the last seven days. The daily average is ${formatHours(averageDailyDowntime)}.`}
-            className="machine-analysis-daily-chart"
-            role="img"
-          >
-            {dailyDowntime.map((day) => (
-              <div className="machine-analysis-day" key={day.day}>
-                <strong>{formatHours(day.minutes)}</strong>
-                <div className="machine-analysis-day-track">
-                  <span
-                    style={{
-                      height: `${day.minutes ? Math.max(2, (day.minutes / maxDailyDowntime) * 100) : 0}%`,
-                    }}
-                  />
+          <div className="machine-analysis-daily-chart-scroll">
+            <div
+              aria-label={`Daily logged downtime in hours for each of the last ${rangeDays} days. The daily average is ${formatHours(averageDailyDowntime)}.`}
+              className="machine-analysis-daily-chart"
+              role="img"
+              style={{
+                gridTemplateColumns: `repeat(${analysisDays.length}, minmax(46px, 1fr))`,
+                minWidth: `${analysisDays.length * 52}px`,
+              }}
+            >
+              {dailyDowntime.map((day) => (
+                <div className="machine-analysis-day" key={day.day}>
+                  <strong>{formatHours(day.minutes)}</strong>
+                  <div className="machine-analysis-day-track">
+                    <span
+                      style={{
+                        height: `${day.minutes ? Math.max(2, (day.minutes / maxDailyDowntime) * 100) : 0}%`,
+                      }}
+                    />
+                  </div>
+                  <span>{formatDay(day.day, true)}</span>
                 </div>
-                <span>{formatDay(day.day, true)}</span>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
           <p className="machine-analysis-chart-legend">
-            <span aria-hidden="true" /> Daily downtime · 7-day average shown above
+            <span aria-hidden="true" /> Daily downtime · {rangeDays}-day average shown above
           </p>
         </section>
 
@@ -3405,12 +3469,14 @@ function MachinePerformanceDashboard({
               {formatHours(totalDowntimeMinutes)} total
             </span>
           </div>
-          {downtimeByCause.length ? (
+          {downtimeByCauseTotals.length ? (
             <div className="machine-analysis-causes">
-              {downtimeByCause.map(({ cause, minutes }) => (
+              {downtimeByCauseTotals.map(({ cause, minutes, ticketCount }) => (
                 <div className="machine-analysis-cause" key={cause}>
                   <div>
-                    <span>{causeLabel(cause)}</span>
+                    <span>
+                      {causeLabel(cause)} · {formatCount(ticketCount)} tickets
+                    </span>
                     <strong>{formatHours(minutes)}</strong>
                   </div>
                   <div className="machine-analysis-cause-track">
@@ -3430,6 +3496,110 @@ function MachinePerformanceDashboard({
       <section className="production-panel machine-performance-panel">
         <div className="production-panel-heading">
           <div>
+            <span className="production-panel-kicker">CURRENT WORK</span>
+            <h2>Jobs by machine</h2>
+          </div>
+          <span className="production-panel-total">
+            {formatCount(runningJobCount)} running · {formatCount(pausedJobCount)} paused
+          </span>
+        </div>
+        {currentMachineJobs.length ? (
+          <div className="machine-analysis-machine-grid">
+            {currentMachineJobs.map(({ machine, jobs }) => (
+              <article className="machine-analysis-machine-card" key={machine.id}>
+                <header className="machine-analysis-machine-header">
+                  <span className="machine-analysis-machine-icon" aria-hidden="true">
+                    <FiMonitor />
+                  </span>
+                  <div className="machine-analysis-machine-title">
+                    <strong>{machine.machineNo}</strong>
+                    <span>{machine.name}</span>
+                  </div>
+                  <span
+                    className={`machine-analysis-machine-state is-${machine.status.toLowerCase()}`}
+                  >
+                    {machine.status === "MAINTENANCE" ? "Maintenance" : "Online"}
+                  </span>
+                </header>
+                {jobs.length ? (
+                  <div className="machine-analysis-machine-jobs">
+                    {jobs.map((schedule) => {
+                      const attainment = schedule.plannedQty
+                        ? schedule.actualGoodQty / schedule.plannedQty
+                        : 0;
+                      return (
+                        <article className="machine-analysis-job-card" key={schedule.id}>
+                          <div className="machine-analysis-job-heading">
+                            <div>
+                              <span className="machine-analysis-job-label">CURRENT JOB</span>
+                              <h3>{schedule.jobNo || "Job"}</h3>
+                              <p>{schedule.jobName}</p>
+                              <small>{schedule.customer}</small>
+                            </div>
+                            <span
+                              className={`machine-analysis-job-status ${
+                                schedule.status === "IN_PROGRESS" ? "is-running" : "is-paused"
+                              }`}
+                            >
+                              {schedule.status === "IN_PROGRESS" ? "Running" : "Paused"}
+                            </span>
+                          </div>
+                          <div className="machine-analysis-job-details">
+                            <span>{schedule.operation}</span>
+                            <span>
+                              {formatScheduleDateTime(schedule.scheduledStartAt)}
+                              {" – "}
+                              {formatScheduleDateTime(schedule.scheduledEndAt)}
+                            </span>
+                          </div>
+                          <div className="machine-analysis-job-progress">
+                            <div>
+                              <span>Good output progress</span>
+                              <strong>{formatRate(attainment)}</strong>
+                            </div>
+                            <span className="machine-analysis-job-progress-track">
+                              <span style={{ width: `${Math.min(attainment * 100, 100)}%` }} />
+                            </span>
+                          </div>
+                          <div className="machine-analysis-job-metrics">
+                            <div>
+                              <span>Planned</span>
+                              <strong>{formatCount(schedule.plannedQty)}</strong>
+                            </div>
+                            <div>
+                              <span>Good</span>
+                              <strong>{formatCount(schedule.actualGoodQty)}</strong>
+                            </div>
+                            <div>
+                              <span>Rejected</span>
+                              <strong>{formatCount(schedule.actualRejectedQty)}</strong>
+                            </div>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="machine-analysis-machine-empty">
+                    <span>No job currently running</span>
+                    <small>This machine has no active or paused schedule.</small>
+                  </div>
+                )}
+              </article>
+            ))}
+          </div>
+        ) : (
+          <p className="production-chart-empty">No machines are registered in this workspace.</p>
+        )}
+        <p className="machine-performance-note">
+          Current schedules are shown regardless of the selected historical time range.
+          Output values are cumulative for each scheduled job.
+        </p>
+      </section>
+
+      <section className="production-panel machine-performance-panel">
+        <div className="production-panel-heading">
+          <div>
             <span className="production-panel-kicker">MACHINE × DAY</span>
             <h2>Downtime heatmap</h2>
           </div>
@@ -3437,7 +3607,10 @@ function MachinePerformanceDashboard({
         </div>
         {operatingMachines.length ? (
           <div className="machine-analysis-heatmap-scroll">
-            <table className="machine-analysis-heatmap">
+            <table
+              className="machine-analysis-heatmap"
+              style={{ minWidth: `${Math.max(760, 150 + analysisDays.length * 68)}px` }}
+            >
               <thead>
                 <tr>
                   <th>Machine</th>
@@ -3509,7 +3682,7 @@ function MachinePerformanceDashboard({
                     <tr key={ticket.id}>
                       <td>{formatDay(ticket.openedAt.slice(0, 10))}</td>
                       <td><strong>{machine?.machineNo ?? "Machine"}</strong></td>
-                      <td>{causeLabel(ticket.ticketType)}</td>
+                      <td>{causeLabel(ticket.cause)}</td>
                       <td>Not recorded</td>
                       <td>{formatCount(ticket.downtimeMinutes)}</td>
                     </tr>
@@ -4030,7 +4203,7 @@ const MACHINE_STATION_FIRST_OFF_CHECKS: ProductionQualityCheckInput[] = [
   { checkpoint: "Text and barcode", target: "Approved artwork", observed: "", result: "PASS" },
 ];
 
-type MachineStationDialog = "pause" | "first-off" | "issue" | "done" | null;
+type MachineStationDialog = "pause" | "first-off" | "done" | null;
 
 function MachineStationControls({
   isAdmin,
@@ -4055,12 +4228,8 @@ function MachineStationControls({
   const [isSaving, setIsSaving] = useState(false);
   const [status, setStatus] = useState("");
   const [hasError, setHasError] = useState(false);
-  const [pauseReason, setPauseReason] = useState("");
+  const [pauseReason, setPauseReason] = useState<ProductionOperationPauseReason | "">("");
   const [pauseDetails, setPauseDetails] = useState("");
-  const [issueDescription, setIssueDescription] = useState("");
-  const [issuePriority, setIssuePriority] = useState<
-    (typeof PRODUCTION_MAINTENANCE_PRIORITIES)[number]
-  >("MEDIUM");
   const [firstOffChecks, setFirstOffChecks] = useState(MACHINE_STATION_FIRST_OFF_CHECKS);
   const [firstOffNotes, setFirstOffNotes] = useState("");
   const [firstOffNcrDescription, setFirstOffNcrDescription] = useState("");
@@ -4071,6 +4240,7 @@ function MachineStationControls({
   const [goodQty, setGoodQty] = useState(String(schedule.plannedQty));
   const [rejectedQty, setRejectedQty] = useState("0");
   const [productionNotes, setProductionNotes] = useState("");
+  const [pauseClock, setPauseClock] = useState(0);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const isMachineAvailable = machine.status === "ACTIVE";
   const latestFirstOff = qualityInspections
@@ -4089,6 +4259,36 @@ function MachineStationControls({
   const hasFirstOffFailures = firstOffChecks.some((check) => check.result === "FAIL");
 
   useEffect(() => {
+    if (schedule.status !== "ON_HOLD" || !schedule.activePause) return;
+    const timerId = window.setInterval(() => setPauseClock(Date.now()), 1000);
+    return () => window.clearInterval(timerId);
+  }, [schedule.activePause, schedule.status]);
+
+  const formatElapsedPause = (startedAt: string) => {
+    const elapsedSeconds = Math.max(
+      0,
+      Math.floor((pauseClock - new Date(startedAt).getTime()) / 1000),
+    );
+    const hours = Math.floor(elapsedSeconds / 3600);
+    const minutes = Math.floor((elapsedSeconds % 3600) / 60);
+    const seconds = elapsedSeconds % 60;
+    return [hours, minutes, seconds].map((value) => String(value).padStart(2, "0")).join(":");
+  };
+
+  const pauseTimer = schedule.status === "ON_HOLD" && schedule.activePause ? (
+    <div aria-label="Operation downtime timer" className="production-station-pause-timer" role="timer">
+      <div>
+        <strong>{schedule.activePause.reason}</strong>
+        {schedule.activePause.details && <span>{schedule.activePause.details}</span>}
+      </div>
+      <time aria-label="Elapsed downtime" dateTime={schedule.activePause.startedAt}>
+        <small>Downtime</small>
+        {formatElapsedPause(schedule.activePause.startedAt)}
+      </time>
+    </div>
+  ) : null;
+
+  useEffect(() => {
     const dialogElement = dialogRef.current;
     if (!dialogElement) return;
     if (dialog && !dialogElement.open) dialogElement.showModal();
@@ -4098,6 +4298,7 @@ function MachineStationControls({
   const updateScheduleStatus = async (
     nextStatus: ProductionOperationStatus,
     notes = schedule.notes,
+    pause?: { reason: ProductionOperationPauseReason; details: string },
   ) => {
     setIsSaving(true);
     setStatus("");
@@ -4116,6 +4317,7 @@ function MachineStationControls({
             plannedQty: String(schedule.plannedQty),
             status: nextStatus,
             notes,
+            ...(pause ? { pauseReason: pause.reason, pauseDetails: pause.details } : {}),
           }),
         },
       );
@@ -4123,9 +4325,13 @@ function MachineStationControls({
         throw new Error("The server returned an invalid operation schedule.");
       }
       const successMessage = nextStatus === "ON_HOLD"
-        ? "Operation paused."
+        ? pause?.reason === "Breakdown"
+          ? "Breakdown logged. Downtime timer started; the machine requires maintenance."
+          : "Operation paused. Downtime timer started."
         : nextStatus === "IN_PROGRESS"
-          ? "Operation started."
+          ? schedule.status === "ON_HOLD"
+            ? "Operation resumed. Machine is active."
+            : "Operation started."
           : "Operation updated.";
       setStatus(successMessage);
       setDialog(null);
@@ -4141,15 +4347,20 @@ function MachineStationControls({
 
   const submitPause = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const reason = (pauseReason === "Other" ? pauseDetails : pauseReason).trim();
-    const note = `Paused at station: ${reason}`;
-    const notes = schedule.notes ? `${schedule.notes}\n${note}` : note;
-    if (notes.length > 500) {
-      setStatus("The pause reason cannot be added because the operation notes have reached the 500-character limit.");
+    if (!isProductionOperationPauseReason(pauseReason)) {
+      setStatus("Select a pause reason.");
       setHasError(true);
       return;
     }
-    await updateScheduleStatus("ON_HOLD", notes);
+    const details = pauseDetails.trim();
+    if ((pauseReason === "Other" || pauseReason === "Breakdown") && !details) {
+      setStatus(pauseReason === "Breakdown"
+        ? "Enter the breakdown details."
+        : "Enter the pause details.");
+      setHasError(true);
+      return;
+    }
+    await updateScheduleStatus("ON_HOLD", schedule.notes, { reason: pauseReason, details });
   };
 
   const submitFirstOff = async (event: FormEvent<HTMLFormElement>) => {
@@ -4205,44 +4416,6 @@ function MachineStationControls({
     }
   };
 
-  const submitIssue = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setIsSaving(true);
-    setStatus("");
-    setHasError(false);
-    try {
-      const response = await requestProductionJson(
-        `/api/production/workspaces/${encodeURIComponent(schedule.workspaceId)}/maintenance/tickets`,
-        {
-          method: "POST",
-          body: JSON.stringify({
-            machineId: machine.id,
-            planId: "",
-            jobId: job.id,
-            operationScheduleId: schedule.id,
-            ticketType: "BREAKDOWN",
-            priority: issuePriority,
-            description: issueDescription,
-            downtimeMinutes: "0",
-          }),
-        },
-      );
-      if (!isRecord(response.ticket) || typeof response.ticket.ticketNo !== "string") {
-        throw new Error("The server returned an invalid maintenance ticket.");
-      }
-      const message = `Issue ${response.ticket.ticketNo} logged. Station set to maintenance and this operation paused.`;
-      setStatus(message);
-      setDialog(null);
-      notifyToast("Machine issue logged.");
-      onSaved();
-    } catch (error) {
-      setStatus(error instanceof Error ? error.message : "Could not log the machine issue.");
-      setHasError(true);
-    } finally {
-      setIsSaving(false);
-    }
-  };
-
   const submitProduction = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setIsSaving(true);
@@ -4285,9 +4458,12 @@ function MachineStationControls({
 
   if (!canEditSchedule && !canEditProduction) {
     return (
-      <p className="production-station-action-status" role="status">
-        View-only access. Ask an administrator for production edit permissions to use station controls.
-      </p>
+      <div className="production-station-actions">
+        <p className="production-station-action-status" role="status">
+          View-only access. Ask an administrator for production edit permissions to use station controls.
+        </p>
+        {pauseTimer}
+      </div>
     );
   }
 
@@ -4314,13 +4490,15 @@ function MachineStationControls({
                 className="production-station-action-button is-start"
                 disabled={
                   isSaving ||
-                  !isMachineAvailable ||
+                  (!isMachineAvailable && schedule.status !== "ON_HOLD") ||
                   schedule.status === "COMPLETED" ||
                   hasFailedFirstOff
                 }
                 onClick={() => void updateScheduleStatus("IN_PROGRESS")}
                 title={
-                  !isMachineAvailable
+                  !isMachineAvailable && schedule.status === "ON_HOLD"
+                    ? "Resolve open maintenance tickets before resuming this operation."
+                    : !isMachineAvailable
                     ? "Machine must be active before starting work."
                     : hasFailedFirstOff
                       ? "Pass a new first-off check before resuming the operation."
@@ -4343,19 +4521,6 @@ function MachineStationControls({
               type="button"
             >
               {hasPassedFirstOff ? "First-off check ✓" : "First-off check"}
-            </button>
-            <button
-              className="production-station-action-button is-issue"
-              disabled={isSaving || machine.status !== "ACTIVE"}
-              onClick={() => {
-                setIssueDescription("");
-                setIssuePriority("MEDIUM");
-                setDialog("issue");
-              }}
-              title={machine.status !== "ACTIVE" ? "This machine already requires maintenance." : undefined}
-              type="button"
-            >
-              Issue
             </button>
             <button
               className="production-station-action-button is-done"
@@ -4390,6 +4555,7 @@ function MachineStationControls({
           </>
         )}
       </div>
+      {pauseTimer}
       {canEditProduction && (
         <p className="production-station-action-hint">
           {hasPassedFirstOff
@@ -4424,26 +4590,30 @@ function MachineStationControls({
           <form onSubmit={submitPause}>
             <div className="production-station-action-dialog-heading">
               <h2 id="production-station-action-title">Pause operation</h2>
-              <p>Choose a reason so the shift handover has a clear record.</p>
+              <p>Downtime starts as soon as this operation is paused. Breakdowns also open a maintenance ticket.</p>
             </div>
             <label>
               Pause reason
               <select
-                onChange={(event) => setPauseReason(event.target.value)}
+                onChange={(event) => {
+                  const reason = event.target.value;
+                  setPauseReason(isProductionOperationPauseReason(reason) ? reason : "");
+                  setPauseDetails("");
+                }}
                 required
                 value={pauseReason}
               >
                 <option value="">Select a reason</option>
-                <option value="Breakdown">Breakdown</option>
-                <option value="Waiting for material">Waiting for material</option>
-                <option value="Changeover">Changeover</option>
-                <option value="Break">Break</option>
-                <option value="Other">Other</option>
+                {PRODUCTION_OPERATION_PAUSE_REASONS
+                  .filter((reason) => reason !== "Breakdown" || canEditProduction)
+                  .map((reason) => (
+                    <option key={reason} value={reason}>{reason}</option>
+                  ))}
               </select>
             </label>
-            {pauseReason === "Other" && (
+            {(pauseReason === "Other" || pauseReason === "Breakdown") && (
               <label>
-                Details
+                {pauseReason === "Breakdown" ? "Breakdown details" : "Details"}
                 <input
                   maxLength={200}
                   onChange={(event) => setPauseDetails(event.target.value)}
@@ -4561,50 +4731,6 @@ function MachineStationControls({
               </button>
               <button className="production-station-action-button is-start" disabled={isSaving} type="submit">
                 {isSaving ? "Saving…" : "Save first-off check"}
-              </button>
-            </div>
-            {status && <p role={hasError ? "alert" : "status"}>{status}</p>}
-          </form>
-        ) : dialog === "issue" ? (
-          <form onSubmit={submitIssue}>
-            <div className="production-station-action-dialog-heading">
-              <h2 id="production-station-action-title">Report machine issue</h2>
-              <p>
-                This creates a breakdown ticket, marks {machine.machineNo} as under maintenance,
-                and pauses this operation.
-              </p>
-            </div>
-            <label>
-              Issue details
-              <textarea
-                maxLength={1000}
-                onChange={(event) => setIssueDescription(event.target.value)}
-                required
-                value={issueDescription}
-              />
-            </label>
-            <label>
-              Priority
-              <select
-                onChange={(event) => {
-                  const priority = PRODUCTION_MAINTENANCE_PRIORITIES.find(
-                    (item) => item === event.target.value,
-                  );
-                  if (priority) setIssuePriority(priority);
-                }}
-                value={issuePriority}
-              >
-                {PRODUCTION_MAINTENANCE_PRIORITIES.map((priority) => (
-                  <option key={priority} value={priority}>{priority}</option>
-                ))}
-              </select>
-            </label>
-            <div className="production-station-action-dialog-buttons">
-              <button className="production-station-action-button" disabled={isSaving} onClick={closeDialog} type="button">
-                Cancel
-              </button>
-              <button className="production-station-action-button is-issue" disabled={isSaving} type="submit">
-                {isSaving ? "Logging…" : "Log machine issue"}
               </button>
             </div>
             {status && <p role={hasError ? "alert" : "status"}>{status}</p>}
@@ -12023,13 +12149,15 @@ export default function ProductionDashboard({
   accountName,
   accountContent,
   companyContent,
+  companyInvitationsContent,
   accessControlContent,
-  hasCompany,
+  isCompanyOwner,
   companyWorkspaceId,
   openAccountOnLoad,
   openCompanyOnLoad,
   companyDetailsUpdated,
   companyHrSettingsUpdated,
+  companyInvitationAccepted,
   openAccessControlOnLoad,
   openStationsOnLoad,
   stationMachineName,
@@ -12079,8 +12207,73 @@ export default function ProductionDashboard({
       canViewProductionPlanning(workspace.role) ||
       canViewProductionDispatch(workspace.role),
     );
+  const canAccessDashboardView = (target: DashboardView) => {
+    if (target === "company") return isCompanyOwner;
+    if (isAdmin) return true;
+    if (target === "account") return true;
+    if (target === "access-control") return canManageAccess || isCompanyOwner;
+    if (hasDesignerRole) {
+      return target === "origination" || target === "Origination" || target === "job-sheet";
+    }
+
+    const hasProductionRoleCapability = (expected: string) =>
+      workspaces.some((workspace) => hasProductionRole(workspace.role, expected));
+    const canViewProduction = hasProductionRoleCapability("VIEWER") ||
+      hasProductionRoleCapability("PRODUCTION");
+    const canManageProduction = hasProductionRoleCapability("PRODUCTION");
+    const canBookOrders = hasProductionRoleCapability("ORDER_BOOKER");
+    const canViewPlanning = workspaces.some((workspace) =>
+      canViewProductionPlanning(workspace.role),
+    );
+    const canViewDispatch = workspaces.some((workspace) =>
+      canViewProductionDispatch(workspace.role),
+    );
+
+    if (target === "overview" || target === "jobs") {
+      return canViewProduction;
+    }
+    if (target === "job-sheet") {
+      return canViewProduction || canBookOrders ||
+        hasProductionRoleCapability("DESIGNER") || canViewPlanning || canViewDispatch;
+    }
+    if (target === "origination" || target === "Origination") {
+      return hasProductionRoleCapability("DESIGNER");
+    }
+    if (target === "Order Booking" || target === "order-detail" ||
+      target === "customers" || target === "products") {
+      return canBookOrders;
+    }
+    if (target === "quotes") return canBookOrders || canManageProduction;
+    if (target === "planning" || target === "stations") return canViewPlanning;
+    if (target === "warehouse" || target === "Dispatch") return canViewDispatch;
+    if (target === "hr") return canManageProduction || canManagePayroll;
+    if (target === "printing-detail") return canManageProduction;
+    return canManageProduction;
+  };
+  const defaultViewCandidates: DashboardView[] = [
+    "overview",
+    "origination",
+    "Order Booking",
+    "planning",
+    "warehouse",
+    "hr",
+    "account",
+  ];
+  const defaultView =
+    defaultViewCandidates.find((candidate) => canAccessDashboardView(candidate)) ??
+    "account";
+  const requestedInitialView: DashboardView = openAccessControlOnLoad
+    ? "access-control"
+    : openCompanyOnLoad
+      ? "company"
+      : openAccountOnLoad
+        ? "account"
+        : openStationsOnLoad
+          ? "stations"
+          : defaultView;
   const router = useRouter();
   const companyUpdateToastShown = useRef(false);
+  const companyInvitationToastShown = useRef(false);
   useEffect(() => {
     if (!companyDetailsUpdated && !companyHrSettingsUpdated) {
       companyUpdateToastShown.current = false;
@@ -12092,18 +12285,18 @@ export default function ProductionDashboard({
     if (companyHrSettingsUpdated) notifyToast("Company HR settings updated.");
     router.replace("/production/admin?view=company", { scroll: false });
   }, [companyDetailsUpdated, companyHrSettingsUpdated, router]);
-  const [view, setView] = useState<DashboardView>(
-    openAccessControlOnLoad
-      ? "access-control"
-      : openCompanyOnLoad
-      ? "company"
-      : openAccountOnLoad
-      ? "account"
-      : openStationsOnLoad
-      ? "stations"
-      : hasDesignerRole
-        ? "origination"
-        : "overview",
+  useEffect(() => {
+    if (!companyInvitationAccepted) {
+      companyInvitationToastShown.current = false;
+      return;
+    }
+    if (companyInvitationToastShown.current) return;
+    companyInvitationToastShown.current = true;
+    notifyToast("Company invitation accepted.");
+    router.replace("/production/admin?view=account", { scroll: false });
+  }, [companyInvitationAccepted, router]);
+  const [view, setView] = useState<DashboardView>(() =>
+    canAccessDashboardView(requestedInitialView) ? requestedInitialView : defaultView,
   );
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [expandedNavGroup, setExpandedNavGroup] = useState<WorkspaceNavGroup | null>(
@@ -12158,13 +12351,6 @@ export default function ProductionDashboard({
   );
   const allJobs = visibleJobs.filter((job) =>
     job.workflowStage !== "Order Booking" || jobsScheduledForProduction.has(job.id),
-  );
-  const designerWorkspaceIds = useMemo(
-    () => new Set(isAdmin
-      ? workspaces.map((workspace) => workspace.id)
-      : workspaces.filter((workspace) => hasProductionRole(workspace.role, "DESIGNER"))
-        .map((workspace) => workspace.id)),
-    [isAdmin, workspaces],
   );
   const productionWorkspaceIds = useMemo(
     () => new Set(isAdmin
@@ -12227,13 +12413,7 @@ export default function ProductionDashboard({
     [isAdmin, workspaces],
   );
   const navigateTo = (nextView: DashboardView) => {
-    if (
-      hasDesignerRole &&
-      nextView !== "origination" &&
-      nextView !== "account" &&
-      nextView !== "company" &&
-      nextView !== "access-control"
-    ) return;
+    if (!canAccessDashboardView(nextView)) return;
     setView(nextView);
     setIsMobileMenuOpen(false);
     const group = WORKSPACE_ITEMS.find((item) => item.id === nextView)?.group;
@@ -12316,22 +12496,9 @@ export default function ProductionDashboard({
     (workspace) => canEditProductionDispatch(workspace.role) &&
       (workspaceFilter === "all" || workspace.id === workspaceFilter),
   );
-  const visibleWorkspaceItems = WORKSPACE_ITEMS.filter((item) => {
-    if (hasDesignerRole && item.id !== "origination") return false;
-    if (item.id === "origination" && !designerWorkspaceIds.size) return false;
-    if (hasDesignerRole && ["Order Booking", "customers", "products"].includes(item.id)) return false;
-    if (["planning", "stations"].includes(item.id) && !planningWorkspaceIds.size) return false;
-    if (item.id === "warehouse" && !dispatchWorkspaceIds.size) return false;
-    if (
-      ["execution", "quality", "procurement", "inventory", "reels", "invoicing", "tooling", "maintenance", "hr"].includes(item.id) &&
-      !productionWorkspaceIds.size
-    ) return false;
-    if (item.id === "quotes" && !quoteOrganizations.length) return false;
-    if (item.id === "Order Booking" && !canBookOrders) return false;
-    if (item.id === "Printing" && !productionWorkspaceIds.size) return false;
-    if (["customers", "products"].includes(item.id) && !canBookOrders) return false;
-    return true;
-  });
+  const visibleWorkspaceItems = WORKSPACE_ITEMS.filter((item) =>
+    canAccessDashboardView(item.id),
+  );
   const planningWorkspaceId =
     workspaces.find((workspace) =>
       canViewProductionPlanning(workspace.role) &&
@@ -12881,6 +13048,8 @@ export default function ProductionDashboard({
     }
   };
 
+  if (!canAccessDashboardView(view)) return null;
+
   return (
     <div className={`production-dashboard-shell${view === "stations" && stationMachineName ? " is-station-screen" : ""}`}>
       {isMobileMenuOpen && (
@@ -12948,7 +13117,7 @@ export default function ProductionDashboard({
         </nav>
 
         <div className="production-sidebar-footer">
-          {canManageAccess && (
+          {(canManageAccess || isCompanyOwner) && (
             <button
               aria-current={view === "access-control" ? "page" : undefined}
               className={`production-footer-link${view === "access-control" ? " is-active" : ""}`}
@@ -12966,8 +13135,7 @@ export default function ProductionDashboard({
             </Link>
           )}
           <Link className="production-footer-link" href="/app">
-            <span className="production-nav-icon" aria-hidden="true"><FiArrowLeft /></span>
-            Back to Design Studio
+            Design Studio
           </Link>
           <button
             aria-current={view === "account" ? "page" : undefined}
@@ -13010,7 +13178,7 @@ export default function ProductionDashboard({
           </div>
           <div className="production-topbar-actions">
             <ProductionNotificationBell />
-            {view === "account" && hasCompany && (
+            {view === "account" && isCompanyOwner && (
               <button
                 className="production-refresh-button"
                 onClick={() => navigateTo("company")}
@@ -13074,7 +13242,10 @@ export default function ProductionDashboard({
 
         <main className="production-dashboard-content">
           {view === "account" ? (
-            <div className="production-page-content">{accountContent}</div>
+            <div className="production-page-content">
+              {companyInvitationsContent}
+              {accountContent}
+            </div>
           ) : view === "company" ? (
             <div className="production-page-content">
               {companyContent ?? (
@@ -14269,6 +14440,7 @@ export default function ProductionDashboard({
                 <ProductionHrBoard
                   canManagePayroll={canManagePayroll}
                   companyWorkspaceId={companyWorkspaceId}
+                  isCompanyOwner={isCompanyOwner}
                   employees={employees}
                   leaveRequests={leaveRequests}
                   machines={machines}
@@ -14806,6 +14978,7 @@ function ProductionPayrollPanel({
 function ProductionHrBoard({
   canManagePayroll,
   companyWorkspaceId,
+  isCompanyOwner,
   workspaces,
   preferredWorkspaceId,
   machines,
@@ -14819,6 +14992,7 @@ function ProductionHrBoard({
 }: {
   canManagePayroll: boolean;
   companyWorkspaceId: string;
+  isCompanyOwner: boolean;
   workspaces: ProductionDashboardWorkspace[];
   preferredWorkspaceId: string;
   machines: ProductionDashboardMachine[];
@@ -15226,14 +15400,21 @@ function ProductionHrBoard({
           </div>
           {workspace && (!workspace.hrDepartments.length || !workspace.hrJobTitles.length || !workspace.hrWorkAreas.length) && (
             <p className="production-hr-configuration-warning">
-              Configure department, job title, and work area options in{" "}
-              <button
-                className="production-hr-configuration-link"
-                onClick={onOpenCompanySettings}
-                type="button"
-              >
-                Company settings
-              </button>{" "}
+              Configure department, job title, and work area options{" "}
+              {isCompanyOwner ? (
+                <>
+                  in{" "}
+                  <button
+                    className="production-hr-configuration-link"
+                    onClick={onOpenCompanySettings}
+                    type="button"
+                  >
+                    Company settings
+                  </button>
+                </>
+              ) : (
+                "with the company owner"
+              )}{" "}
               before adding employees.
             </p>
           )}

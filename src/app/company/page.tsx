@@ -3,7 +3,7 @@ import CompanyContent from "./company-content";
 type CompanyPageProps = {
   searchParams: Promise<{
     updated?: string | string[];
-    invited?: string | string[];
+    companyExists?: string | string[];
   }>;
 };
 

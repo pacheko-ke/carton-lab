@@ -128,7 +128,8 @@ export async function getProductionRoleCapabilities(userId: string) {
   );
   if (!hasProductionAccess) return [];
 
-  const roles = new Set<string>(["VIEWER"]);
+  const roles = new Set<string>();
+  if (permissions.includes("production.view")) roles.add("VIEWER");
   if (permissions.includes("production.manage")) roles.add("PRODUCTION");
   if (
     permissions.includes("production.planning.view") ||
@@ -151,6 +152,7 @@ export async function getProductionRoleCapabilities(userId: string) {
   ) {
     roles.add("ORDER_BOOKER");
   }
+  if (permissions.includes("production.payroll.manage")) roles.add("HR");
   return [...roles];
 }
 

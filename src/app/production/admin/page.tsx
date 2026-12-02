@@ -12,9 +12,12 @@ import {
 import { hasPremiumAccess } from "@/lib/billing";
 import { getEffectiveBillingSource } from "@/lib/company-billing";
 import { createKeylineCatalog } from "@/lib/keyline-catalog";
+import { respondToCompanyInvitation } from "@/app/company/actions";
 import AccountContent from "@/app/account/account-content";
 import CompanyContent from "@/app/company/company-content";
+import CompanyTeamAccessContent from "@/app/company/company-team-access";
 import { AccessControlContent } from "@/app/admin/access-control/page";
+import { normalizeEmail } from "@/lib/email-otp";
 import {
   isProductionOperation,
   isProductionOperationStatus,
@@ -74,6 +77,69 @@ import ProductionDashboard, {
   type ProductionDashboardSafetyIncident,
 } from "./production-dashboard";
 
+type CompanyDashboardInvitation = {
+  id: string;
+  companyName: string;
+  role: string;
+  expiresAt: string;
+};
+
+function CompanyInvitationsPanel({
+  invitations,
+  notice,
+}: {
+  invitations: CompanyDashboardInvitation[];
+  notice: string;
+}) {
+  if (!invitations.length && notice !== "declined") {
+    return null;
+  }
+
+  return (
+    <section
+      aria-label={invitations.length ? undefined : "Company invitation status"}
+      aria-labelledby={invitations.length ? "company-invitations-heading" : undefined}
+      className="production-panel production-company-invitations"
+    >
+      {notice === "declined" && (
+        <p className="account-notice" role="status">Company invitation declined.</p>
+      )}
+      {invitations.length > 0 && (
+        <>
+          <div className="production-panel-heading">
+            <div>
+              <span className="production-panel-kicker">COMPANY ACCESS</span>
+              <h2 id="company-invitations-heading">Invitations</h2>
+            </div>
+          </div>
+          <div className="production-company-invitation-list">
+            {invitations.map((invitation) => (
+              <article className="production-company-invitation" key={invitation.id}>
+                <div>
+                  <strong>{invitation.companyName}</strong>
+                  <span>Invited as {invitation.role.toLowerCase()} · Expires {new Date(invitation.expiresAt).toLocaleDateString("en-KE")}</span>
+                </div>
+                <div className="production-company-invitation-actions">
+                  <form action={respondToCompanyInvitation}>
+                    <input name="invitationId" type="hidden" value={invitation.id} />
+                    <input name="decision" type="hidden" value="accept" />
+                    <button className="production-primary-button" type="submit">Accept</button>
+                  </form>
+                  <form action={respondToCompanyInvitation}>
+                    <input name="invitationId" type="hidden" value={invitation.id} />
+                    <input name="decision" type="hidden" value="decline" />
+                    <button className="production-table-action production-invitation-decline" type="submit">Decline</button>
+                  </form>
+                </div>
+              </article>
+            ))}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
 function textValue(data: unknown, key: string): string {
   if (!isRecord(data) || typeof data[key] !== "string") return "";
   return data[key];
@@ -127,6 +193,9 @@ type ProductionAdminPageProps = {
     billing?: string | string[];
     marketing?: string | string[];
     updated?: string | string[];
+    invited?: string | string[];
+    inviteNotice?: string | string[];
+    companyInvitation?: string | string[];
     hrSettingsUpdated?: string | string[];
   }>;
 };
@@ -155,22 +224,59 @@ async function AuthenticatedProductionAdminPage({
     requireVerifiedUser(),
     searchParams,
   ]);
+  const isCompanyOwner = user.companyMembership?.role === "OWNER";
   const openAccountOnLoad = params.view === "account";
-  const openCompanyOnLoad = params.view === "company";
+  const openCompanyOnLoad = params.view === "company" && isCompanyOwner;
   const openAccessControlOnLoad = params.view === "access-control";
   const stationMachineName = typeof params.machine === "string" ? params.machine : "";
   const openStationsOnLoad = params.view === "stations" || Boolean(stationMachineName);
-  const [isAdmin, productionRoles, canManagePayroll] = await Promise.all([
+  const [isAdmin, productionRoles, canManagePayroll, invitationRows] = await Promise.all([
     isSuperAdminUser(user.id),
     getProductionRoleCapabilities(user.id),
     hasAccessPermission(user.id, "production.payroll.manage"),
+    !user.companyMembership && user.email
+      ? prisma.companyInvitation.findMany({
+          where: {
+            email: normalizeEmail(user.email),
+            acceptedAt: null,
+            declinedAt: null,
+            expiresAt: { gt: new Date() },
+          },
+          orderBy: { createdAt: "desc" },
+          take: 20,
+          select: {
+            id: true,
+            role: true,
+            expiresAt: true,
+            company: { select: { name: true } },
+          },
+        })
+      : Promise.resolve([]),
   ]);
+  const companyInvitationNotice =
+    typeof params.companyInvitation === "string"
+      ? params.companyInvitation
+      : "";
+  const companyInvitationsContent = (
+    <CompanyInvitationsPanel
+      invitations={invitationRows.map((invitation) => ({
+        id: invitation.id,
+        companyName: invitation.company.name,
+        role: invitation.role,
+        expiresAt: invitation.expiresAt.toISOString(),
+      }))}
+      notice={companyInvitationNotice}
+    />
+  );
   const canManageMachineViewerPins = isProductionAdmin({
     email: user.email,
     isSuperAdmin: isAdmin,
   });
-  if (params.view === "access-control" && !isAdmin) {
+  if (params.view === "access-control" && !isAdmin && !isCompanyOwner) {
     redirect("/production/admin");
+  }
+  if (params.view === "company" && !isCompanyOwner) {
+    redirect("/production/admin?view=account");
   }
   if (
     !user.companyMembership &&
@@ -179,7 +285,13 @@ async function AuthenticatedProductionAdminPage({
   ) {
     redirect("/production/admin?view=account");
   }
-  if (!isAdmin && !productionRoles.length && params.view !== "account") redirect("/app");
+  if (
+    !isAdmin &&
+    !productionRoles.length &&
+    !canManagePayroll &&
+    !(isCompanyOwner && params.view === "access-control") &&
+    params.view !== "account"
+  ) redirect("/app");
   const role = productionRoles.join("|");
   let machineViewerPinVerified = false;
   if (stationMachineName) {
@@ -433,6 +545,12 @@ async function AuthenticatedProductionAdminPage({
           plannedQty: true,
           status: true,
           notes: true,
+          operationPauses: {
+            where: { endedAt: null },
+            orderBy: { startedAt: "desc" },
+            take: 1,
+            select: { reason: true, details: true, startedAt: true },
+          },
         },
       })
     : [];
@@ -494,6 +612,13 @@ async function AuthenticatedProductionAdminPage({
       scheduledEndAt: schedule.scheduledEndAt.toISOString(),
       operation: schedule.operation,
       status: schedule.status,
+      activePause: schedule.operationPauses[0]
+        ? {
+            reason: schedule.operationPauses[0].reason,
+            details: schedule.operationPauses[0].details,
+            startedAt: schedule.operationPauses[0].startedAt.toISOString(),
+          }
+        : null,
       actualGoodQty: operationRunTotalsByScheduleId.get(schedule.id)?._sum.goodQty ?? 0,
       actualRejectedQty: operationRunTotalsByScheduleId.get(schedule.id)?._sum.rejectedQty ?? 0,
       runCount: operationRunTotalsByScheduleId.get(schedule.id)?._count._all ?? 0,
@@ -958,11 +1083,12 @@ async function AuthenticatedProductionAdminPage({
   }));
   const dashboardCustomers: ProductionDashboardCustomer[] = customerRows;
   const analysisDayMilliseconds = 24 * 60 * 60 * 1000;
-  const analysisEndAt = new Date();
+  const analysisCurrentAt = new Date();
+  const analysisEndAt = new Date(analysisCurrentAt);
   analysisEndAt.setUTCHours(0, 0, 0, 0);
   analysisEndAt.setUTCDate(analysisEndAt.getUTCDate() + 1);
-  const analysisStartAt = new Date(analysisEndAt.getTime() - 7 * analysisDayMilliseconds);
-  const dashboardStationAnalysisDays = Array.from({ length: 7 }, (_, index) =>
+  const analysisStartAt = new Date(analysisEndAt.getTime() - 90 * analysisDayMilliseconds);
+  const dashboardStationAnalysisDays = Array.from({ length: 90 }, (_, index) =>
     new Date(analysisStartAt.getTime() + index * analysisDayMilliseconds)
       .toISOString()
       .slice(0, 10),
@@ -972,6 +1098,7 @@ async function AuthenticatedProductionAdminPage({
     maintenancePlanRows,
     maintenanceTicketRows,
     stationStoppageRows,
+    stationPauseRows,
     stationRunRows,
   ] =
     machineWorkspaceIds.length
@@ -1049,6 +1176,7 @@ async function AuthenticatedProductionAdminPage({
           prisma.productionMaintenanceTicket.findMany({
             where: {
               workspaceId: { in: machineWorkspaceIds },
+              operationPauseId: null,
               openedAt: { gte: analysisStartAt, lt: analysisEndAt },
             },
             orderBy: { openedAt: "desc" },
@@ -1061,6 +1189,21 @@ async function AuthenticatedProductionAdminPage({
               openedAt: true,
             },
           }),
+          prisma.productionOperationPause.findMany({
+            where: {
+              workspaceId: { in: machineWorkspaceIds },
+              startedAt: { gte: analysisStartAt, lt: analysisEndAt },
+            },
+            orderBy: { startedAt: "desc" },
+            select: {
+              id: true,
+              machineId: true,
+              reason: true,
+              startedAt: true,
+              endedAt: true,
+              durationSeconds: true,
+            },
+          }),
           prisma.productionOperationRun.groupBy({
             by: ["scheduleId"],
             where: {
@@ -1070,7 +1213,7 @@ async function AuthenticatedProductionAdminPage({
             _sum: { goodQty: true, rejectedQty: true },
           }),
         ])
-      : [[], [], [], [], []];
+      : [[], [], [], [], [], []];
   const dashboardMachines: ProductionDashboardMachine[] = machineRows;
   const dashboardMaintenancePlans: ProductionDashboardMaintenancePlan[] =
     maintenancePlanRows.map((plan) => ({
@@ -1112,15 +1255,24 @@ async function AuthenticatedProductionAdminPage({
         issuedByName: part.issuedBy?.name || "Production user",
       })),
     }));
-  const dashboardStationStoppages: ProductionDashboardStationStoppage[] =
-    stationStoppageRows.map((ticket) => ({
+  const dashboardStationStoppages: ProductionDashboardStationStoppage[] = [
+    ...stationStoppageRows.map((ticket) => ({
       id: ticket.id,
       machineId: ticket.machineId,
-      ticketNo: ticket.ticketNo,
-      ticketType: ticket.ticketType,
+      cause: ticket.ticketType,
       downtimeMinutes: ticket.downtimeMinutes,
       openedAt: ticket.openedAt.toISOString(),
-    }));
+    })),
+    ...stationPauseRows.map((pause) => ({
+      id: pause.id,
+      machineId: pause.machineId,
+      cause: pause.reason,
+      downtimeMinutes: pause.endedAt
+        ? Math.floor(pause.durationSeconds / 60)
+        : Math.floor(Math.max(0, analysisCurrentAt.getTime() - pause.startedAt.getTime()) / 60_000),
+      openedAt: pause.startedAt.toISOString(),
+    })),
+  ];
   const dashboardStationRunTotals: ProductionDashboardStationRunTotal[] =
     stationRunRows.map((runTotal) => ({
       scheduleId: runTotal.scheduleId,
@@ -1588,12 +1740,33 @@ async function AuthenticatedProductionAdminPage({
         />
       }
       companyContent={
-        user.companyMembership ? <CompanyContent embedded /> : null
+        isCompanyOwner
+          ? (
+            <CompanyContent
+              embedded
+              searchParams={Promise.resolve({
+                updated: params.updated,
+                hrSettingsUpdated: params.hrSettingsUpdated,
+              })}
+            />
+          )
+          : null
       }
+      companyInvitationsContent={companyInvitationsContent}
       accessControlContent={
-        isAdmin ? <AccessControlContent /> : null
+        <>
+          {isCompanyOwner && (
+            <CompanyTeamAccessContent
+              invited={params.invited === "1"}
+              inviteNotice={
+                typeof params.inviteNotice === "string" ? params.inviteNotice : ""
+              }
+            />
+          )}
+          {isAdmin ? <AccessControlContent /> : null}
+        </>
       }
-      hasCompany={Boolean(user.companyMembership)}
+      isCompanyOwner={isCompanyOwner}
       companyWorkspaceId={user.companyMembership?.company.id ?? ""}
       openAccountOnLoad={openAccountOnLoad}
       openCompanyOnLoad={openCompanyOnLoad}
@@ -1603,6 +1776,7 @@ async function AuthenticatedProductionAdminPage({
       canManageMachineViewerPins={canManageMachineViewerPins}
       companyDetailsUpdated={params.updated === "1"}
       companyHrSettingsUpdated={params.hrSettingsUpdated === "1"}
+      companyInvitationAccepted={companyInvitationNotice === "accepted"}
       openAccessControlOnLoad={openAccessControlOnLoad}
       accountName={
         user.name ||

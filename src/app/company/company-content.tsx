@@ -3,15 +3,13 @@ import { redirect } from "next/navigation";
 import BrandLogo from "@/app/brand-logo";
 import SignOutButton from "@/app/sign-out-button";
 import { requireVerifiedUser } from "@/lib/account";
-import { canManageCompany, getCompanyMembership } from "@/lib/company";
+import { getCompanyMembership } from "@/lib/company";
 import {
   getCompanyCountryOptions,
   getCompanyCurrencyOptions,
   getCompanyTimeZoneGroups,
 } from "@/lib/company-options";
-import { prisma } from "@/lib/prisma";
 import {
-  inviteCompanyMember,
   updateCompanyHrSettings,
   updateCompanyDetails,
 } from "./actions";
@@ -20,7 +18,7 @@ import { formatProductionEmployeeNumber } from "@/lib/production-hr-data";
 type CompanyPageProps = {
   searchParams?: Promise<{
     updated?: string | string[];
-    invited?: string | string[];
+    companyExists?: string | string[];
     hrSettingsUpdated?: string | string[];
   }>;
   embedded?: boolean;
@@ -35,34 +33,17 @@ export default async function CompanyContent({
     searchParams ??
       Promise.resolve<{
         updated?: string | string[];
-        invited?: string | string[];
+        companyExists?: string | string[];
         hrSettingsUpdated?: string | string[];
       }>({}),
   ]);
   const membership = await getCompanyMembership(user.id);
   if (!membership) redirect("/production/admin?view=account");
+  if (membership.role !== "OWNER") redirect("/production/admin?view=account");
 
-  const canManage = canManageCompany(membership.role);
-  const [members, invitations] = await Promise.all([
-    prisma.companyMembership.findMany({
-      where: { companyId: membership.companyId },
-      include: { user: { select: { name: true, email: true } } },
-      orderBy: { createdAt: "asc" },
-    }),
-    canManage
-      ? prisma.companyInvitation.findMany({
-          where: {
-            companyId: membership.companyId,
-            acceptedAt: null,
-            expiresAt: { gt: new Date() },
-          },
-          select: { id: true, email: true, role: true, expiresAt: true },
-          orderBy: { createdAt: "desc" },
-        })
-      : Promise.resolve([]),
-  ]);
+  const canManage = membership.role === "OWNER";
   const updated = params.updated === "1";
-  const invited = params.invited === "1";
+  const companyExists = params.companyExists === "1";
   const hrSettingsUpdated = params.hrSettingsUpdated === "1";
   const company = membership.company;
   const countryOptions = getCompanyCountryOptions(company.country);
@@ -90,10 +71,12 @@ export default async function CompanyContent({
         <div className="account-intro">
           <span className="eyebrow"><span /> COMPANY WORKSPACE</span>
           <h1>{company.name}</h1>
-          <p>Company details and access for your PackStudio workspace.</p>
+          <p>Company details and HR settings for your PackStudio workspace.</p>
         </div>
         {updated && <p className="account-notice" role="status">Company details updated.</p>}
-        {invited && <p className="account-notice" role="status">Invitation sent by email.</p>}
+        {companyExists && (
+          <p className="account-notice" role="status">This account already belongs to a company and cannot create another company workspace.</p>
+        )}
         {hrSettingsUpdated && <p className="account-notice" role="status">Company HR settings updated.</p>}
 
         <section className="account-profile-card company-details-card" aria-labelledby="company-details-heading">
@@ -242,54 +225,6 @@ export default async function CompanyContent({
           )}
         </section>
 
-        <section className="account-profile-card company-members-card" aria-labelledby="company-members-heading">
-          <div>
-            <span className="account-plan-kicker">TEAM ACCESS</span>
-            <h2 id="company-members-heading">Company members</h2>
-          </div>
-          <ul className="account-company-member-list company-member-list">
-            {members.map((entry) => (
-              <li key={entry.id}>
-                <span>{entry.user.name || entry.user.email || "Company member"}</span>
-                <span>{entry.user.email || ""}</span>
-                <strong>{entry.role}</strong>
-              </li>
-            ))}
-          </ul>
-          {canManage && (
-            <>
-              <form action={inviteCompanyMember} className="company-invite-form">
-                {embedded && <input name="embeddedDashboard" type="hidden" value="true" />}
-                <label className="account-profile-field" htmlFor="invite-email">
-                  Invite by email
-                  <input autoComplete="email" id="invite-email" maxLength={254} name="email" required type="email" />
-                </label>
-                <label className="account-profile-field" htmlFor="invite-role">
-                  Company role
-                  <select defaultValue="MEMBER" id="invite-role" name="role">
-                    <option value="MEMBER">Member</option>
-                    {membership.role === "OWNER" && <option value="ADMIN">Admin</option>}
-                  </select>
-                </label>
-                <button className="button button-large company-invite-submit" type="submit">Send invitation</button>
-              </form>
-              {invitations.length > 0 && (
-                <div className="company-pending-invitations">
-                  <h3>Pending invitations</h3>
-                  <ul className="account-company-member-list company-member-list">
-                    {invitations.map((invitation) => (
-                      <li key={invitation.id}>
-                        <span>{invitation.email}</span>
-                        <span>Expires {invitation.expiresAt.toLocaleDateString()}</span>
-                        <strong>{invitation.role}</strong>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </>
-          )}
-        </section>
       </section>
     </CompanyShell>
   );
