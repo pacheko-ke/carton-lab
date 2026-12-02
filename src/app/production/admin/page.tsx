@@ -195,6 +195,7 @@ type ProductionAdminPageProps = {
     updated?: string | string[];
     invited?: string | string[];
     inviteNotice?: string | string[];
+    membershipRevoked?: string | string[];
     companyInvitation?: string | string[];
     hrSettingsUpdated?: string | string[];
   }>;
@@ -1774,6 +1775,7 @@ async function AuthenticatedProductionAdminPage({
           {isCompanyOwner && (
             <CompanyTeamAccessContent
               invited={params.invited === "1"}
+              membershipRevoked={params.membershipRevoked === "1"}
               inviteNotice={
                 typeof params.inviteNotice === "string" ? params.inviteNotice : ""
               }

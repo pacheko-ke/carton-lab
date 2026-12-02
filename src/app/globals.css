@@ -1158,6 +1158,70 @@ input {
   letter-spacing: 0.04em;
 }
 
+.company-team-access-panel .company-member-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.company-team-access-panel .company-member-actions > strong {
+  padding: 5px 8px;
+  border: 1px solid rgba(57, 169, 237, 0.22);
+  border-radius: 999px;
+  background: rgba(57, 169, 237, 0.1);
+  color: #9bd8f1;
+  font-size: 9px;
+  letter-spacing: 0.04em;
+}
+
+.company-member-revoke-form {
+  display: inline-flex;
+  margin: 0;
+}
+
+.company-member-revoke-button {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 12px;
+  border: 1px solid rgba(248, 113, 113, 0.35);
+  border-radius: 9px;
+  background: linear-gradient(135deg, rgba(127, 29, 29, 0.28), rgba(69, 10, 10, 0.2));
+  color: #fecaca;
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 750;
+  box-shadow: 0 3px 9px rgba(0, 0, 0, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  transition: background 160ms ease, border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+  white-space: nowrap;
+}
+
+.company-member-revoke-button:hover {
+  transform: translateY(-1px);
+  border-color: rgba(248, 113, 113, 0.68);
+  background: linear-gradient(135deg, rgba(153, 27, 27, 0.48), rgba(127, 29, 29, 0.34));
+  box-shadow: 0 6px 14px rgba(127, 29, 29, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.company-member-revoke-button:active {
+  transform: translateY(0);
+}
+
+.company-member-revoke-button:focus-visible {
+  outline: 2px solid #f87171;
+  outline-offset: 3px;
+}
+
+.company-member-revoke-button svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
 .company-team-access-panel .company-pending-invitations {
   display: grid;
   gap: 10px;
@@ -10731,6 +10795,29 @@ input {
   border-color: #b9d8e9;
   background: #e5f3fb;
   color: #155d89;
+}
+
+:root[data-theme="light"] .production-dashboard-shell .company-team-access-panel .company-member-actions > strong {
+  border-color: #b9d8e9;
+  background: #e5f3fb;
+  color: #155d89;
+}
+
+:root[data-theme="light"] .production-dashboard-shell .company-team-access-panel .company-member-revoke-button {
+  border-color: #efb4af;
+  background: linear-gradient(135deg, #fff8f7, #ffedeb);
+  color: #9e211c;
+  box-shadow: 0 2px 6px rgba(158, 33, 28, 0.08), inset 0 1px 0 #fff;
+}
+
+:root[data-theme="light"] .production-dashboard-shell .company-team-access-panel .company-member-revoke-button:hover {
+  border-color: #d97770;
+  background: linear-gradient(135deg, #fff0ee, #ffe2df);
+  box-shadow: 0 5px 12px rgba(158, 33, 28, 0.14);
+}
+
+:root[data-theme="light"] .production-dashboard-shell .company-team-access-panel .company-member-revoke-button:focus-visible {
+  outline-color: #b42318;
 }
 
 :root[data-theme="light"] p.account-notice {

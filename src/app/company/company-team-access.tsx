@@ -3,13 +3,16 @@ import { requireVerifiedUser } from "@/lib/account";
 import { getCompanyMembership } from "@/lib/company";
 import { prisma } from "@/lib/prisma";
 import { inviteCompanyMember } from "./actions";
+import RevokeCompanyMemberButton from "./revoke-company-member-button";
 
 export default async function CompanyTeamAccessContent({
   invited = false,
   inviteNotice = "",
+  membershipRevoked = false,
 }: {
   invited?: boolean;
   inviteNotice?: string;
+  membershipRevoked?: boolean;
 }) {
   const user = await requireVerifiedUser();
   const membership = await getCompanyMembership(user.id);
@@ -69,12 +72,23 @@ export default async function CompanyTeamAccessContent({
       {inviteNotice === "already-pending" && (
         <p className="account-notice" role="status">There is already an active invitation for that email address.</p>
       )}
+      {membershipRevoked && (
+        <p className="account-notice" role="status">Company membership revoked. That member no longer has access to this workspace.</p>
+      )}
       <ul className="account-company-member-list company-member-list">
         {members.map((entry) => (
           <li key={entry.id}>
             <span>{entry.user.name || entry.user.email || "Company member"}</span>
             <span>{entry.user.email || ""}</span>
-            <strong>{entry.role}</strong>
+            <div className="company-member-actions">
+              <strong>{entry.role}</strong>
+              {entry.userId !== user.id && (
+                <RevokeCompanyMemberButton
+                  memberName={entry.user.name || entry.user.email || "this member"}
+                  membershipId={entry.id}
+                />
+              )}
+            </div>
           </li>
         ))}
       </ul>

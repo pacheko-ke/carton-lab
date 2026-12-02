@@ -38,6 +38,10 @@ function redirectCompanyInvitationCreated(): never {
   redirect("/production/admin?view=access-control&invited=1");
 }
 
+function redirectCompanyMembershipRevoked(): never {
+  redirect("/production/admin?view=access-control&membershipRevoked=1");
+}
+
 function companyFields(formData: FormData) {
   const name = readText(formData, "name", 120);
   const country = readText(formData, "country", 100);
@@ -325,6 +329,63 @@ export async function inviteCompanyMember(formData: FormData) {
     redirectCompanyMemberNotice("invite-url-missing");
   }
   redirectCompanyInvitationCreated();
+}
+
+export async function revokeCompanyMember(formData: FormData) {
+  const user = await requireVerifiedUser();
+  const membershipId = readText(formData, "membershipId", 100);
+  if (!membershipId) throw new Error("A company membership is required.");
+
+  await prisma.$transaction(async (transaction) => {
+    const ownerMembership = await transaction.companyMembership.findUnique({
+      where: { userId: user.id },
+      select: {
+        companyId: true,
+        role: true,
+        company: { select: { name: true } },
+      },
+    });
+    if (!ownerMembership || ownerMembership.role !== "OWNER") {
+      throw new Error("Only the company owner can revoke memberships.");
+    }
+
+    const targetMembership = await transaction.companyMembership.findFirst({
+      where: {
+        id: membershipId,
+        companyId: ownerMembership.companyId,
+      },
+      select: { id: true, userId: true },
+    });
+    if (!targetMembership) {
+      throw new Error("The selected membership does not belong to your company.");
+    }
+    if (targetMembership.userId === user.id) {
+      throw new Error("You cannot revoke your own company membership.");
+    }
+
+    const deleted = await transaction.companyMembership.deleteMany({
+      where: {
+        id: targetMembership.id,
+        companyId: ownerMembership.companyId,
+      },
+    });
+    if (deleted.count !== 1) {
+      throw new Error("The company membership could not be revoked.");
+    }
+
+    await transaction.user.updateMany({
+      where: {
+        id: targetMembership.userId,
+        companyName: ownerMembership.company.name,
+      },
+      data: { companyName: null },
+    });
+  });
+
+  revalidatePath("/app");
+  revalidatePath("/company");
+  revalidatePath("/production/admin");
+  redirectCompanyMembershipRevoked();
 }
 
 export async function acceptCompanyInvitation(token: string) {
