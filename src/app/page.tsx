@@ -6,7 +6,7 @@ import BrandLogo from "./brand-logo";
 export const metadata: Metadata = {
   title: "PackStudio | Packaging Studio & Manufacturing ERP",
   description:
-    "Design production-ready carton keylines and coordinate manufacturing in one workspace. Try the complete Studio and ERP suite free for 7 days.",
+    "Design carton keylines, digitize artwork and job sheets, and turn machine data into immediate production insights. Try Studio + ERP free for 7 days.",
   keywords: [
     "carton keyline generator",
     "box dieline generator",
@@ -23,7 +23,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "PackStudio | Packaging Studio & Manufacturing ERP",
     description:
-      "Connect packaging design and factory operations. Get 7 days of full Studio and ERP access, then continue on Free or choose the Company plan.",
+      "Skip paper job sheets. Capture production data at the machine and see immediate insights, alongside carton design and factory ERP. Try free for 7 days.",
     type: "website",
   },
 };
@@ -43,9 +43,9 @@ const features = [
   },
   {
     number: "03",
-    title: "Create production-ready artwork",
+    title: "Keep artwork and job sheets digital",
     description:
-      "Add image and text artwork, technical details, and QR information. Export a clean PDF, SVG, or DXF your team can put to work.",
+      "Keep artwork with its job and share the right digital information with the floor. No carrying printed artwork or paper job sheets between teams.",
   },
   {
     number: "04",
@@ -55,9 +55,9 @@ const features = [
   },
   {
     number: "05",
-    title: "Keep production moving",
+    title: "Capture it at the machine",
     description:
-      "Plan jobs and schedules, track machine activity, and keep teams aligned from order booking through production and dispatch.",
+      "Log production activity and downtime where work happens. As soon as data is recorded, see run totals, stoppages, and plan-attainment insights.",
   },
   {
     number: "06",
@@ -147,9 +147,9 @@ export default function Home() {
           <h1>Design the box.<br /><span>Run the operation.</span></h1>
           <p className="hero-description">
             Create accurate carton keylines in Studio, then connect them to
-            production planning, jobs, quality, inventory, maintenance,
-            warehouse, and HR in ERP. Bring the design desk and factory floor
-            into one company workspace.
+            planning, jobs, quality, inventory, and more in ERP. No chasing
+            printed artwork or paper job sheets: capture updates at the machine
+            and turn them into immediate production insights.
           </p>
           <div className="hero-actions">
             <Link href="/signup" className="button button-large">
@@ -167,9 +167,9 @@ export default function Home() {
 
       <section className="proof-strip" aria-label="Product highlights">
         <div><span className="proof-icon">⌗</span><span><b>Studio for packaging design</b><small>Build and export production-ready keylines</small></span></div>
-        <div><span className="proof-icon">⌁</span><span><b>ERP for factory operations</b><small>Connect planning, production, and teams</small></span></div>
-        <div><span className="proof-icon">↗</span><span><b>Try the complete suite</b><small>7 days of Studio + ERP, no card required</small></span></div>
-        <div><span className="proof-icon">◉</span><span><b>Free stays available</b><small>Your current Free Studio access remains</small></span></div>
+        <div><span className="proof-icon">⌁</span><span><b>No paper chase</b><small>Digital artwork and job sheets, ready for the floor</small></span></div>
+        <div><span className="proof-icon">↗</span><span><b>Machine-first insights</b><small>Capture at source. Analyze immediately.</small></span></div>
+        <div><span className="proof-icon">◉</span><span><b>Studio + ERP, fully unlocked</b><small>Try every feature free for 7 days</small></span></div>
       </section>
 
       <section className="steps-section" id="how-it-works">
@@ -179,8 +179,8 @@ export default function Home() {
             <h2>From the first dieline to <span>finished dispatch.</span></h2>
           </div>
           <p>
-            Connect packaging design with the people, materials, machines, and
-            work that bring every order to life.
+            Replace paper handoffs with connected work: digital job information,
+            machine-side capture, and insights as soon as production data lands.
           </p>
         </div>
         <div className="feature-grid">
@@ -194,8 +194,8 @@ export default function Home() {
         </div>
         <div className="feature-cta">
           <div>
-            <h3>One workspace. <span>Less friction from design to delivery.</span></h3>
-            <p>Try every Studio and ERP feature for 7 days, then choose whether the Company plan is right for your team.</p>
+            <h3>Less paper. <span>More production in motion.</span></h3>
+            <p>Try digital artwork, machine-side data capture, instant production insights, and the complete Studio + ERP suite free for 7 days.</p>
           </div>
           <Link href="/signup" className="button button-large">
             Start your free trial <span>→</span>
@@ -222,6 +222,7 @@ export default function Home() {
               <li>Every Studio tool, the complete keyline library, and production-ready exports</li>
               <li>Bulk-generate up to 500 keylines from Excel, CSV, or TXT</li>
               <li>ERP for production, planning, inventory, quality, maintenance, warehouse, purchasing, invoicing, and HR</li>
+              <li>Digital artwork and job sheets, plus machine-side data capture and immediate insights</li>
               <li>Company-specific feature customizations and workspace settings</li>
               <li>One shared company workspace, with role-based access and owner-managed billing</li>
             </ul>
