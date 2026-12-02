@@ -2,7 +2,7 @@
 
 import { randomUUID } from "node:crypto";
 import { requireVerifiedUser } from "@/lib/account";
-import { canManageCompany } from "@/lib/company";
+import { canManageCompanyPlan } from "@/lib/company";
 import {
   getApplicationUrl,
   getPaystackPlanCode,
@@ -34,8 +34,8 @@ export async function startPremiumCheckout(formData: FormData) {
   const user = await requireVerifiedUser();
   const membership = user.companyMembership;
   if (!membership) redirect("/production/admin?view=account");
-  if (!canManageCompany(membership.role)) {
-    redirect("/production/admin?view=account&billing=company-admin-required");
+  if (!canManageCompanyPlan(membership.role)) {
+    redirect("/production/admin?view=account&billing=company-owner-required");
   }
   if (
     hasPremiumSubscriptionAccess(
@@ -120,7 +120,7 @@ export async function cancelPremiumSubscription() {
   const user = await requireVerifiedUser();
   const membership = user.companyMembership;
   const planId = getPaystackPlanCode();
-  const companySubscription = membership && canManageCompany(membership.role)
+  const companySubscription = membership && canManageCompanyPlan(membership.role)
     ? membership.company.subscriptions.find(
         (item) =>
           item.providerPlanId === planId &&
@@ -132,6 +132,7 @@ export async function cancelPremiumSubscription() {
     : undefined;
   const personalSubscription = user.subscriptions.find(
     (item) =>
+      item.companyId === null &&
       item.providerPlanId === planId &&
       item.status === "active" &&
       !item.cancelAtPeriodEnd &&

@@ -23,6 +23,6 @@ export async function getCompanyMembership(userId: string) {
   });
 }
 
-export function canManageCompany(role: string) {
-  return role === "OWNER" || role === "ADMIN";
+export function canManageCompanyPlan(role: string) {
+  return role === "OWNER";
 }

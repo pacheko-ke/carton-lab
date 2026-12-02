@@ -5,7 +5,7 @@ import {
   startPremiumCheckout,
 } from "../billing-actions";
 import { requireVerifiedUser } from "@/lib/account";
-import { canManageCompany } from "@/lib/company";
+import { canManageCompanyPlan } from "@/lib/company";
 import { getEffectiveBillingSource } from "@/lib/company-billing";
 import {
   hasPremiumAccess,
@@ -41,8 +41,8 @@ const billingMessages: Record<string, string> = {
     "Your subscription was cancelled. Premium access remains until the paid period ends.",
   "not-active": "No active Premium subscription was found.",
   "already-premium": "Your Premium subscription is already active.",
-  "company-admin-required":
-    "Only a company owner or admin can manage the shared Premium plan.",
+  "company-owner-required":
+    "Only the company owner can manage the shared Premium plan.",
   "plan-mismatch":
     "Paystack's selected plan must match $5 USD per month. Check that PAYSTACK_PLAN_CODE points to a USD 5 monthly plan in the same Live Paystack account as your API key.",
   "marketing-enabled": "You are subscribed to PackStudio product emails.",
@@ -76,6 +76,8 @@ async function AccountContentView({ searchParams, embedded }: AccountPageProps) 
   const timeZoneGroups = getCompanyTimeZoneGroups();
   const isSuperAdmin = await isSuperAdminUser(user.id);
   const now = new Date();
+  const canViewPlanDetails = !user.companyMembership ||
+    canManageCompanyPlan(user.companyMembership.role);
   const billing = getEffectiveBillingSource(user);
   const company = user.companyMembership?.company;
   const companySubscriptions = company?.subscriptions ?? [];
@@ -151,7 +153,7 @@ async function AccountContentView({ searchParams, embedded }: AccountPageProps) 
       ? user.trialEndsAt
       : billing.trialEndsAt;
   const companyBillingManager = Boolean(
-    user.companyMembership && canManageCompany(user.companyMembership.role),
+    user.companyMembership && canManageCompanyPlan(user.companyMembership.role),
   );
   const canStartCompanySubscription = Boolean(
     companyBillingManager &&
@@ -163,9 +165,9 @@ async function AccountContentView({ searchParams, embedded }: AccountPageProps) 
       ),
   );
   const message =
-    (Array.isArray(params.billing)
-      ? undefined
-      : billingMessages[params.billing ?? ""]) ??
+    (canViewPlanDetails && !Array.isArray(params.billing)
+      ? billingMessages[params.billing ?? ""]
+      : undefined) ??
     (Array.isArray(params.marketing)
       ? undefined
       : billingMessages[`marketing-${params.marketing ?? ""}`]);
@@ -193,8 +195,8 @@ async function AccountContentView({ searchParams, embedded }: AccountPageProps) 
 
       <section className="account-content">
         <div className="account-intro">
-          <span className="eyebrow"><span /> ACCOUNT &amp; PLAN</span>
-          <h1>Your workspace plan</h1>
+          <span className="eyebrow"><span /> {canViewPlanDetails ? "ACCOUNT & PLAN" : "ACCOUNT"}</span>
+          <h1>{canViewPlanDetails ? "Your workspace plan" : "Your account"}</h1>
           <p>
             {user.name || user.email
               ? `Signed in as ${user.name || user.email}.`
@@ -414,10 +416,11 @@ async function AccountContentView({ searchParams, embedded }: AccountPageProps) 
           </section>
         )}
 
-        <section
-          className={`account-plan-card${premium ? "" : " is-upgrade"}`}
-          aria-labelledby="plan-heading"
-        >
+        {canViewPlanDetails ? (
+          <section
+            className={`account-plan-card${premium ? "" : " is-upgrade"}`}
+            aria-labelledby="plan-heading"
+          >
           <div className="account-plan-heading">
             <div>
               <span className="account-plan-kicker">
@@ -552,7 +555,16 @@ async function AccountContentView({ searchParams, embedded }: AccountPageProps) 
               <Link href="/production/admin?view=account"> Set up company details</Link>
             </p>
           )}
-        </section>
+          </section>
+        ) : (
+          <section className="account-profile-card" aria-label="Company plan">
+            <div>
+              <span className="account-plan-kicker">COMPANY WORKSPACE</span>
+              <h2>Plan managed by the company owner</h2>
+              <p>Contact your company owner with questions about plan access or billing.</p>
+            </div>
+          </section>
+        )}
 
         <section
           className="account-profile-card email-preference-card"

@@ -90,6 +90,23 @@ async function assignCompanyAccessRoles(
   await assignDefaultAccessRole(transaction, userId);
 }
 
+async function updateCompanyForOwner(
+  userId: string,
+  companyId: string,
+  data: Prisma.CompanyUpdateManyMutationInput,
+) {
+  const result = await prisma.company.updateMany({
+    where: {
+      id: companyId,
+      memberships: { some: { userId, role: "OWNER" } },
+    },
+    data,
+  });
+  if (result.count !== 1) {
+    throw new Error("Only the company owner can update company details.");
+  }
+}
+
 async function createCompanyInvitation({
   companyId,
   companyName,
@@ -200,10 +217,7 @@ export async function updateCompanyDetails(formData: FormData) {
   }
 
   const details = companyFields(formData);
-  await prisma.company.update({
-    where: { id: membership.companyId },
-    data: details,
-  });
+  await updateCompanyForOwner(user.id, membership.companyId, details);
   await prisma.user.updateMany({
     where: { companyMembership: { is: { companyId: membership.companyId } } },
     data: { companyName: details.name },
@@ -243,14 +257,11 @@ export async function updateCompanyHrSettings(formData: FormData) {
     throw new Error("Check the next employee number and HR option lists. Lists allow up to 100 unique items of 80 characters each.");
   }
 
-  await prisma.company.update({
-    where: { id: membership.companyId },
-    data: {
-      employeeNumberNext,
-      hrDepartments,
-      hrJobTitles,
-      hrWorkAreas,
-    },
+  await updateCompanyForOwner(user.id, membership.companyId, {
+    employeeNumberNext,
+    hrDepartments,
+    hrJobTitles,
+    hrWorkAreas,
   });
 
   revalidatePath("/company");
