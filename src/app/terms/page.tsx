@@ -68,7 +68,7 @@ export default function TermsPage() {
         </section>
 
         <section>
-          <h2>3. Free access, trials, and the Company plan</h2>
+          <h2>3. Free access, trials, and subscriptions</h2>
           <p>
             Eligible new accounts receive a seven-day trial of the full Studio
             and ERP feature set. No payment method is required to begin the
@@ -76,19 +76,22 @@ export default function TermsPage() {
             subscription. To use company ERP features, create a company
             workspace during your eligible trial or join a workspace with an
             active trial or Company plan. When the trial ends, Free Studio
-            access remains available; advanced Studio tools and
-            company ERP access require an active Company plan. Trial
-            availability may be limited for accounts that existed before this
-            offer.
+            access remains available; advanced Studio tools require an active
+            Designer or Company plan, and company ERP access requires an
+            active Company plan. Trial availability may be limited for
+            accounts that existed before this offer.
           </p>
           <p>
-            The Company plan is shared by a company workspace and currently
-            costs $5 USD per company per month, unless checkout states
-            otherwise. It includes the full Studio and ERP suite and available
-            company-specific feature and workspace customizations. The company
-            owner manages the subscription and billing. Each member’s access
-            within the workspace remains subject to the permissions assigned
-            to that member.
+            The prices currently advertised are Free at $0 USD per month,
+            Designer at $10 USD per month, and Company at $150 USD per company
+            per month. Designer includes advanced Studio tools. Company is
+            shared by a company workspace and includes the full Studio and ERP
+            suite and available company-specific feature and workspace
+            customizations. The company owner manages Company plan billing.
+            Each member’s workspace access remains subject to their assigned
+            permissions. The plan, price, billing period, and payment terms
+            presented at checkout apply to your purchase; review them before
+            confirming.
           </p>
           <p>
             If the owner subscribes during a trial, the paid subscription

@@ -903,7 +903,7 @@ const WORKSPACE_GROUPS: Array<{ id: WorkspaceNavGroup; label: string }> = [
 ];
 
 const WORKSPACE_ITEMS: Array<{
-  id: "overview" | "jobs" | "Order Booking" | "origination" | "quotes" | "planning" | "stations" | "execution" | "quality" | "Printing" | "customers" | "products" | "procurement" | "inventory" | "reels" | "warehouse" | "invoicing" | "tooling" | "maintenance" | "hr";
+  id: "overview" | "jobs" | "Order Booking" | "origination" | "quotes" | "planning" | "execution" | "quality" | "Printing" | "customers" | "products" | "procurement" | "inventory" | "reels" | "warehouse" | "invoicing" | "tooling" | "maintenance" | "hr";
   label: string;
   icon: IconType;
   group: WorkspaceNavGroup;
@@ -916,7 +916,6 @@ const WORKSPACE_ITEMS: Array<{
   { id: "customers", label: "Customers", icon: FiUsers, group: "customers" },
   { id: "products", label: "Products", icon: FiPackage, group: "products" },
   { id: "planning", label: "Planning & scheduling", icon: FiCalendar, group: "production" },
-  { id: "stations", label: "Machine stations", icon: FiMonitor, group: "production" },
   { id: "execution", label: "Shop floor execution", icon: FiActivity, group: "production" },
   { id: "quality", label: "Quality management", icon: FiCheckSquare, group: "production" },
   { id: "Printing", label: "Printing", icon: FiPrinter, group: "production" },
@@ -12298,6 +12297,7 @@ export default function ProductionDashboard({
   const [view, setView] = useState<DashboardView>(() =>
     canAccessDashboardView(requestedInitialView) ? requestedInitialView : defaultView,
   );
+  const [overviewDashboard, setOverviewDashboard] = useState<"sales" | "production">("sales");
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [expandedNavGroup, setExpandedNavGroup] = useState<WorkspaceNavGroup | null>(
     hasDesignerRole ? "production" : "orders",
@@ -12758,7 +12758,10 @@ export default function ProductionDashboard({
     view === "access-control" ? "Roles and permissions"
       : view === "company" ? "Company workspace"
       : view === "account" ? "Account"
-      : view === "overview" ? "Production overview"
+      : view === "overview"
+        ? overviewDashboard === "production"
+          ? "Machine Performance"
+          : "Sales and Production"
       : view === "jobs" ? "All production jobs"
         : view === "customers" ? "Customers"
         : view === "products" ? "Products"
@@ -12788,7 +12791,9 @@ export default function ProductionDashboard({
       : view === "account"
       ? "Manage your profile, company workspace, and Premium plan."
       : view === "overview"
-      ? "Live snapshot of your shared production work."
+      ? overviewDashboard === "production"
+        ? "Machine output, plan attainment, and downtime across selected workspaces."
+        : "Live snapshot of customer orders and work across selected workspaces."
       : view === "jobs"
         ? "Track and open jobs across your production workspaces."
         : view === "customers"
@@ -13870,9 +13875,30 @@ export default function ProductionDashboard({
             </div>
           ) : (
             <div className="production-page-content">
+              {view === "overview" &&
+                canAccessDashboardView("overview") &&
+                canAccessDashboardView("stations") &&
+                (
+                <label className="production-dashboard-picker">
+                  <span className="production-dashboard-picker-label">Dashboard</span>
+                  <span className="production-dashboard-picker-control">
+                    <select
+                      value={overviewDashboard}
+                      onChange={(event) =>
+                        setOverviewDashboard(
+                          event.currentTarget.value === "production" ? "production" : "sales",
+                        )
+                      }
+                    >
+                      <option value="sales">Sales</option>
+                      <option value="production">Machine Performance</option>
+                    </select>
+                  </span>
+                </label>
+                )}
               <div className="production-page-intro">
                 <p>{pageDescription}</p>
-                {view === "overview" && canBookOrders ? (
+                {view === "overview" && overviewDashboard === "sales" && canBookOrders ? (
                   <div className="production-dashboard-creation-actions">
                     <button
                       className="production-primary-button"
@@ -13905,20 +13931,42 @@ export default function ProductionDashboard({
                   </button>
                 ) : null}
               </div>
-              {view === "overview" && productCreationStatus && (
+              {view === "overview" && overviewDashboard === "sales" && productCreationStatus && (
                 <p className="production-order-booking-status" role="status">
                   {productCreationStatus}
                 </p>
               )}
-              {view === "overview" && customerCreationStatus && (
+              {view === "overview" && overviewDashboard === "sales" && customerCreationStatus && (
                 <p className="production-order-booking-status" role="status">
                   {customerCreationStatus}
                 </p>
               )}
 
-              {view === "overview" ? (
+              {view === "overview" ? overviewDashboard === "production" ? (
+                planningWorkspaceIds.size ? (
+                  <MachinePerformanceDashboard
+                    machines={stationMachines}
+                    schedules={stationSchedules}
+                    analysisDays={stationAnalysisDays}
+                    stoppages={stationStoppageRecords}
+                    runTotals={stationRunTotals}
+                  />
+                ) : (
+                  <section className="production-panel production-list-panel">
+                    <div className="production-panel-heading">
+                      <div>
+                        <span className="production-panel-kicker">CAPACITY & SEQUENCING</span>
+                        <h2>Planning access required</h2>
+                      </div>
+                    </div>
+                    <p className="production-chart-empty">
+                      Ask your workspace administrator for planning view or edit access.
+                    </p>
+                  </section>
+                )
+              ) : (
                 <>
-                  <section className="production-kpi-grid" aria-label="Production key performance indicators">
+                  <section className="production-kpi-grid" aria-label="Sales key performance indicators">
                     <article className="production-kpi-card">
                       <span className="production-kpi-icon kpi-blue" aria-hidden="true"><FiBriefcase /></span>
                       <p>Jobs in register</p>
@@ -13945,7 +13993,7 @@ export default function ProductionDashboard({
                     </article>
                   </section>
 
-                  <section className="production-chart-grid" aria-label="Production visualizations">
+                  <section className="production-chart-grid" aria-label="Sales and order visualizations">
                     <article className="production-panel">
                       <div className="production-panel-heading">
                         <div>

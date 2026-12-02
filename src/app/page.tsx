@@ -144,7 +144,17 @@ export default function Home() {
       <section className="hero-section">
         <div className="hero-copy">
           <div className="eyebrow"><span /> PACKAGING STUDIO + MANUFACTURING ERP</div>
-          <h1>Design the box.<br /><span>Run the operation.</span></h1>
+          <h1>
+            Design the box.
+            <br />
+            <span>
+              Run the
+              <br />
+              operation.
+              <br />
+              Paperless.
+            </span>
+          </h1>
           <p className="hero-description">
             Create accurate carton keylines in Studio, then connect them to
             planning, jobs, quality, inventory, and more in ERP. No chasing
@@ -194,7 +204,7 @@ export default function Home() {
         </div>
         <div className="feature-cta">
           <div>
-            <h3>Less paper. <span>More production in motion.</span></h3>
+            <h3>Less paper work. <span>More production in motion.</span></h3>
             <p>Try digital artwork, machine-side data capture, instant production insights, and the complete Studio + ERP suite free for 7 days.</p>
           </div>
           <Link href="/signup" className="button button-large">
@@ -214,31 +224,68 @@ export default function Home() {
             with its current Studio tools.
           </p>
         </div>
-        <article className="pricing-card" aria-labelledby="company-plan-heading">
-          <div className="pricing-card-copy">
-            <span className="pricing-plan-label">PACKSTUDIO COMPANY PLAN</span>
-            <h3 id="company-plan-heading">Studio precision. ERP control. One connected team.</h3>
+        <div className="pricing-plan-grid">
+          <article className="pricing-plan-card" aria-labelledby="free-plan-heading">
+            <span className="pricing-plan-label">PACKSTUDIO FREE</span>
+            <h3 id="free-plan-heading">The essentials to get started.</h3>
+            <p className="pricing-plan-description">
+              Keep using the core Studio tools in your Free account.
+            </p>
+            <p className="pricing-price">$0<span> / month</span></p>
             <ul className="pricing-feature-list">
-              <li>Every Studio tool, the complete keyline library, and production-ready exports</li>
-              <li>Bulk-generate up to 500 keylines from Excel, CSV, or TXT</li>
-              <li>ERP for production, planning, inventory, quality, maintenance, warehouse, purchasing, invoicing, and HR</li>
-              <li>Digital artwork and job sheets, plus machine-side data capture and immediate insights</li>
-              <li>Company-specific feature customizations and workspace settings</li>
-              <li>One shared company workspace, with role-based access and owner-managed billing</li>
+              <li>Core packaging design and keyline tools</li>
+              <li>Keep your Free account after the 7-day trial</li>
+              <li>No payment details required</li>
             </ul>
-          </div>
-          <div className="pricing-card-action">
-            <p className="pricing-price">$5<span> / company / month</span></p>
-            <p className="pricing-price-note">Start with 7 days of full access. No card required; subscribe when you’re ready.</p>
             <Link href="/signup" className="button button-large">
-              Start your free trial <span>→</span>
+              Create a free account <span>→</span>
             </Link>
-          </div>
-        </article>
+          </article>
+
+          <article className="pricing-plan-card" aria-labelledby="designer-plan-heading">
+            <span className="pricing-plan-label">PACKSTUDIO DESIGNER</span>
+            <h3 id="designer-plan-heading">More creative control.</h3>
+            <p className="pricing-plan-description">
+              Advanced Studio tools for packaging design, without the ERP.
+            </p>
+            <p className="pricing-price">$10<span> / month</span></p>
+            <ul className="pricing-feature-list">
+              <li>Every packaging keyline and export format</li>
+              <li>Batch-generate up to 500 keylines from Excel, CSV, or TXT</li>
+              <li>Dimension markings, export details, QR codes, and carton colour options</li>
+              <li>Digital artwork keyline and ready to share</li>
+            </ul>
+            <Link href="/signup" className="button button-large">
+              Try it free for 7 days <span>→</span>
+            </Link>
+          </article>
+
+          <article
+            className="pricing-plan-card is-featured"
+            aria-labelledby="company-plan-heading"
+          >
+            <span className="pricing-plan-label">PACKSTUDIO COMPANY</span>
+            <h3 id="company-plan-heading">Studio precision. ERP control.</h3>
+            <p className="pricing-plan-description">
+              Connect design, production, and your whole team in one workspace.
+            </p>
+            <p className="pricing-price">$150<span> / company / month</span></p>
+            <ul className="pricing-feature-list">
+              <li>Everything in Designer, for the full team</li>
+              <li>ERP for production, planning, inventory, quality, maintenance, warehouse, purchasing, invoicing, and HR</li>
+              <li>Machine-side data capture and immediate production insights</li>
+              <li>Company-specific feature customizations and workspace settings</li>
+              <li>Shared company workspace, with role-based access and owner-managed billing</li>
+            </ul>
+            <Link href="/signup" className="button button-large">
+              Try it free for 7 days <span>→</span>
+            </Link>
+          </article>
+        </div>
         <p className="pricing-price-note">
           After the trial, keep using your Free account with its current Studio
-          tools. Selected advanced Studio features and ERP require the Company
-          plan.
+          tools. Advanced Studio features are available on Designer and
+          Company; ERP requires the Company plan.
         </p>
       </section>
 
