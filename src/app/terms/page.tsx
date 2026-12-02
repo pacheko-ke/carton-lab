@@ -16,12 +16,14 @@ export default function TermsPage() {
       <article className="terms-content">
         <div className="eyebrow"><span /> PACKSTUDIO POLICIES</div>
         <h1>Terms of Use</h1>
-        <p className="terms-effective-date">Effective date: November 13, 2026</p>
+        <p className="terms-effective-date">Effective date: December 2, 2026</p>
         <p>
           These Terms of Use (“Terms”) apply to PackStudio,
-          including its website, keyline Studio, packaging templates, and
-          exported files (the “Service”). By accessing or using the Service, you
-          agree to these Terms. If you do not agree, do not use the Service.
+          including its website, packaging design Studio, manufacturing ERP,
+          company workspace, templates, digital job records, machine data
+          capture, insights, and exported files (the “Service”). By accessing
+          or using the Service, you agree to these Terms. If you do not agree,
+          do not use the Service.
         </p>
 
         <section>
@@ -38,9 +40,13 @@ export default function TermsPage() {
         <section>
           <h2>2. The Service and acceptable use</h2>
           <p>
-            PackStudio provides tools to select packaging keylines, enter
-            dimensions, arrange artwork, and export or print design files. You
-            may use the Service for lawful personal or business work.
+            PackStudio provides digital packaging design and manufacturing
+            tools. Depending on your plan and permissions, the Service may let
+            you create carton keylines, manage digital artwork and job sheets,
+            plan production, record activity at machine stations, and review
+            operational insights. Physical artwork or paper job sheets are not
+            required to use these digital workflows. You may use the Service
+            for lawful personal or business work.
           </p>
           <p>You must not use the Service to:</p>
           <ul>
@@ -62,38 +68,51 @@ export default function TermsPage() {
         </section>
 
         <section>
-          <h2>3. Free access, trials, and subscriptions</h2>
+          <h2>3. Free access, trials, and the Company plan</h2>
           <p>
-            New accounts receive seven days of Premium access starting when the
-            account is created. No payment method is required to begin the
-            trial. When the trial expires, the account returns to the Free plan
-            unless you start a paid subscription. Trial availability may be
-            limited for accounts that already existed when the trial offer was
-            introduced.
+            Eligible new accounts receive a seven-day trial of the full Studio
+            and ERP feature set. No payment method is required to begin the
+            trial, and the trial does not automatically convert to a paid
+            subscription. To use company ERP features, create a company
+            workspace during your eligible trial or join a workspace with an
+            active trial or Company plan. When the trial ends, Free Studio
+            access remains available; advanced Studio tools and
+            company ERP access require an active Company plan. Trial
+            availability may be limited for accounts that existed before this
+            offer.
           </p>
           <p>
-            Premium currently costs $5 USD per month. If you choose to subscribe
-            during a free trial, the paid subscription starts immediately and
-            the first charge is made at that time. Otherwise, a subscription
-            renews monthly until canceled. You can cancel through your account;
-            cancellation stops future renewals, while access already paid for
-            remains available until the end of the current billing period.
+            The Company plan is shared by a company workspace and currently
+            costs $5 USD per company per month, unless checkout states
+            otherwise. It includes the full Studio and ERP suite and available
+            company-specific feature and workspace customizations. The company
+            owner manages the subscription and billing. Each member’s access
+            within the workspace remains subject to the permissions assigned
+            to that member.
           </p>
           <p>
-            Paystack processes card payments and may have separate terms that
-            apply to your payment. Refunds and other billing rights are subject
-            to applicable law and any terms shown at checkout.
+            If the owner subscribes during a trial, the paid subscription
+            starts immediately and the first charge is made then. Card
+            subscriptions renew monthly until canceled. The owner can cancel
+            through the account; cancellation stops future renewals, while
+            access already paid for remains until the end of the current
+            billing period. Any non-recurring payment option will be described
+            at checkout and does not renew unless checkout expressly says
+            otherwise. Paystack processes card payments and may have separate
+            terms that apply. Refunds and other billing rights are subject to
+            applicable law and terms shown at checkout.
           </p>
         </section>
 
         <section>
           <h2>4. Your content and generated files</h2>
           <p>
-            You retain your rights to artwork and other content you provide.
-            You are responsible for having the rights needed to use that
-            content. If you submit or transmit content through the Service, you
-            allow PackStudio to use it only as needed to provide, secure, and
-            support the features you request.
+            You retain your rights to artwork, job information, machine
+            entries, and other content you provide. You are responsible for
+            having the rights needed to use that content and for the accuracy
+            of information you enter. If you submit or transmit content through
+            the Service, you allow PackStudio to use it only as needed to
+            provide, secure, and support the features you request.
           </p>
           <p>
             You may use the files you create or export for your own projects,
@@ -113,6 +132,13 @@ export default function TermsPage() {
             an output. PackStudio does not certify that a design complies with a
             particular packaging standard or is suitable for a specific
             production process.
+          </p>
+          <p>
+            Production insights are based on information recorded in the
+            Service. Their accuracy and timing depend on the data entered,
+            machine connectivity, and other operational conditions. Verify
+            important production decisions against your records and on-site
+            conditions.
           </p>
         </section>
 
