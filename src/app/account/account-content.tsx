@@ -35,12 +35,12 @@ type AccountPageProps = {
 
 const billingMessages: Record<string, string> = {
   "checkout-complete":
-    "Checkout completed. Premium access will appear after Paystack verifies your payment.",
+    "Checkout completed. Company plan access will appear after Paystack verifies your payment.",
   "mpesa-unavailable": "M-Pesa checkout is temporarily unavailable.",
   cancelled:
-    "Your subscription was cancelled. Premium access remains until the paid period ends.",
-  "not-active": "No active Premium subscription was found.",
-  "already-premium": "Your Premium subscription is already active.",
+    "Your Company plan was cancelled. Full access remains until the paid period ends.",
+  "not-active": "No active Company plan subscription was found.",
+  "already-premium": "Your Company plan is already active.",
   "company-owner-required":
     "Only the company owner can manage the shared Premium plan.",
   "plan-mismatch":
@@ -152,6 +152,10 @@ async function AccountContentView({ searchParams, embedded }: AccountPageProps) 
     : personalTrialActive
       ? user.trialEndsAt
       : billing.trialEndsAt;
+  const displayedPlanName =
+    company && (companyPremium || !personalPremium)
+      ? "Company plan"
+      : "Studio Premium";
   const companyBillingManager = Boolean(
     user.companyMembership && canManageCompanyPlan(user.companyMembership.role),
   );
@@ -424,9 +428,9 @@ async function AccountContentView({ searchParams, embedded }: AccountPageProps) 
           <div className="account-plan-heading">
             <div>
               <span className="account-plan-kicker">
-                {premium ? "CURRENT PLAN" : "PREMIUM PLAN"}
+                {premium ? "CURRENT PLAN" : company ? "COMPANY PLAN" : "STUDIO PREMIUM"}
               </span>
-              <h2 id="plan-heading">Premium</h2>
+              <h2 id="plan-heading">{displayedPlanName}</h2>
             </div>
             <span
               className={`account-plan-status${premium ? " is-premium" : ""}`}
@@ -452,36 +456,47 @@ async function AccountContentView({ searchParams, embedded }: AccountPageProps) 
           </p>
 
           <ul className="account-feature-list">
-            <li>Access to every packaging keyline</li>
-            <li>PDF, SVG, and DXF exports for every keyline</li>
-            <li>Bulk-generate up to 500 keylines from Excel, CSV, or TXT as one PDF or a ZIP of individual PDFs</li>
-            <li>Choose whether keyline exports include the details table and QR code</li>
-            <li>Dimension markings and carton colour options</li>
+            {company ? (
+              <>
+                <li>Every Studio keyline and export format, with bulk generation from Excel, CSV, or TXT</li>
+                <li>ERP for production, planning, quality, inventory, maintenance, warehouse, purchasing, invoicing, and HR</li>
+                <li>Company-specific feature customizations and workspace settings</li>
+                <li>One shared company plan with owner-managed billing</li>
+              </>
+            ) : (
+              <>
+                <li>Access to every packaging keyline</li>
+                <li>PDF, SVG, and DXF exports for every keyline</li>
+                <li>Bulk-generate up to 500 keylines from Excel, CSV, or TXT as one PDF or a ZIP of individual PDFs</li>
+                <li>Choose whether keyline exports include the details table and QR code</li>
+                <li>Dimension markings and carton colour options</li>
+              </>
+            )}
           </ul>
 
           {premium ? (
             <>
               {trialActive && trialEndDate && (
                 <p className="account-subscription-note">
-                  Your 7-day Premium trial ends on{" "}
+                  Your 7-day full-access trial ends on{" "}
                   {trialEndDate.toLocaleDateString()}.{" "}
                   {companyBillingManager
-                    ? "If you subscribe now, your company will be charged $5/month immediately."
-                    : user.companyMembership
+                    ? "Subscribe to keep your company’s full Studio and ERP access for $5/month."
+                    : company
                       ? "Ask your company owner or admin about the shared Premium plan."
-                      : "Set up your company workspace to start a shared Premium plan."}
-                  {" "}Otherwise, your account returns to Free after the trial.
+                      : "Create a company workspace during your trial to explore ERP, or keep using Free afterward."}
                 </p>
               )}
               {complimentaryPremium && (
                 <p className="account-subscription-note">
-                  Premium access is granted to this account or company; no paid
-                  subscription is required.
+                  {companyPremium
+                    ? "Full Company plan access is granted to this workspace; no paid subscription is required."
+                    : "Studio Premium access is granted to this account; no paid subscription is required."}
                 </p>
               )}
               {company && companyPremium && (
                 <p className="account-subscription-note">
-                  The company Premium plan is shared with all company members.
+                  The Company plan is shared across your workspace; ERP access follows your company role.
                 </p>
               )}
               {company && !companyPremium && personalPremium && (
@@ -520,10 +535,10 @@ async function AccountContentView({ searchParams, embedded }: AccountPageProps) 
             <>
               <p className="account-subscription-note">
                 {billing.trialEndsAt && billing.trialEndsAt <= now
-                  ? "Your 7-day free trial has ended. "
+                  ? "Your 7-day trial has ended. "
                   : ""}
-                Your current plan is Free. Upgrade to unlock the complete
-                Premium library.
+                Your Free account remains available. Selected advanced Studio
+                tools and the ERP suite require an active Company plan.
               </p>
             </>
           )}
@@ -532,7 +547,7 @@ async function AccountContentView({ searchParams, embedded }: AccountPageProps) 
               <form action={startPremiumCheckout}>
                 <input type="hidden" name="paymentMethod" value="card" />
                 <button className="button button-large" type="submit">
-                  Subscribe company to Premium — $5/month <span>→</span>
+                  Start Company plan — $5/month <span>→</span>
                 </button>
               </form>
             ) : (

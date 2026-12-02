@@ -9,7 +9,7 @@ import {
   hasAccessPermission,
   isSuperAdminUser,
 } from "@/lib/access-control";
-import { hasPremiumAccess } from "@/lib/billing";
+import { hasCompanyPlanAccess, hasPremiumAccess } from "@/lib/billing";
 import { getEffectiveBillingSource } from "@/lib/company-billing";
 import { createKeylineCatalog } from "@/lib/keyline-catalog";
 import { respondToCompanyInvitation } from "@/app/company/actions";
@@ -224,6 +224,9 @@ async function AuthenticatedProductionAdminPage({
     requireVerifiedUser(),
     searchParams,
   ]);
+  const companyPlanActive = user.companyMembership
+    ? hasCompanyPlanAccess(user.companyMembership.company)
+    : false;
   const isCompanyOwner = user.companyMembership?.role === "OWNER";
   const openAccountOnLoad = params.view === "account";
   const openCompanyOnLoad = params.view === "company" && isCompanyOwner;
@@ -272,6 +275,19 @@ async function AuthenticatedProductionAdminPage({
     email: user.email,
     isSuperAdmin: isAdmin,
   });
+  if (user.companyMembership && !isAdmin && !companyPlanActive) {
+    if (params.view === "account") {
+      return (
+        <AccountContent
+          searchParams={Promise.resolve({
+            billing: params.billing,
+            marketing: params.marketing,
+          })}
+        />
+      );
+    }
+    redirect("/production/admin?view=account");
+  }
   if (params.view === "access-control" && !isAdmin && !isCompanyOwner) {
     redirect("/production/admin");
   }

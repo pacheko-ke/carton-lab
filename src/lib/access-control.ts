@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { getConfiguredAdminEmails, isAdminEmail } from "@/lib/admin-email";
+import { hasCompanyPlanAccess } from "@/lib/billing";
 import { prisma } from "@/lib/prisma";
 
 type AccessPermissionGroup = {
@@ -51,6 +52,20 @@ const accessSnapshotSelection = {
     select: {
       role: true,
       companyId: true,
+      company: {
+        select: {
+          premiumAccessGranted: true,
+          trialEndsAt: true,
+          subscriptions: {
+            select: {
+              providerPlanId: true,
+              status: true,
+              currentPeriodEnd: true,
+              cancelAtPeriodEnd: true,
+            },
+          },
+        },
+      },
     },
   },
   accessRoles: {
@@ -80,10 +95,16 @@ export async function getUserAccessSnapshot(userId: string) {
   const isCompanyOwner = user.companyMembership?.role === "OWNER";
   const isCompanyAdmin =
     isCompanyOwner || user.companyMembership?.role === "ADMIN";
+  const companyPlanActive = Boolean(
+    user.companyMembership &&
+      hasCompanyPlanAccess(user.companyMembership.company),
+  );
   const isSuperAdmin =
     isAdminEmail(user.email) || roles.some((role) => role.isSuperAdmin);
   const permissions = new Set(roles.flatMap((role) => role.permissions));
-  if (isSuperAdmin || isCompanyAdmin) permissions.add("*");
+  if (isSuperAdmin || (isCompanyAdmin && companyPlanActive)) {
+    permissions.add("*");
+  }
 
   return {
     user,
@@ -92,6 +113,7 @@ export async function getUserAccessSnapshot(userId: string) {
     isSuperAdmin,
     isCompanyOwner,
     isCompanyAdmin,
+    companyPlanActive,
   };
 }
 
@@ -100,6 +122,14 @@ export async function hasAccessPermission(
   permission: string,
 ): Promise<boolean> {
   const access = await getUserAccessSnapshot(userId);
+  if (
+    access?.user.companyMembership &&
+    !access.companyPlanActive &&
+    permission.startsWith("production.") &&
+    !access.isSuperAdmin
+  ) {
+    return false;
+  }
   return Boolean(
     access?.isSuperAdmin ||
       access?.permissions.includes("*") ||
@@ -119,7 +149,12 @@ export async function getProductionRoleCapabilities(userId: string) {
     return ["VIEWER", "PRODUCTION", "DESIGNER", "ORDER_BOOKER"];
   }
   if (access.isCompanyAdmin) {
-    return ["VIEWER", "PRODUCTION", "DESIGNER", "ORDER_BOOKER"];
+    return access.companyPlanActive
+      ? ["VIEWER", "PRODUCTION", "DESIGNER", "ORDER_BOOKER"]
+      : [];
+  }
+  if (access.user.companyMembership && !access.companyPlanActive) {
+    return [];
   }
 
   const permissions = access.permissions;

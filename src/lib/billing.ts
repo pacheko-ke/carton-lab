@@ -61,6 +61,22 @@ export function hasPremiumAccess(
   );
 }
 
+export function hasCompanyPlanAccess(
+  company: {
+    subscriptions: readonly PremiumSubscription[];
+    premiumAccessGranted: boolean;
+    trialEndsAt: Date | null;
+  },
+  now = new Date(),
+) {
+  return hasPremiumAccess(
+    company.subscriptions,
+    company.premiumAccessGranted,
+    company.trialEndsAt,
+    now,
+  );
+}
+
 export async function getCurrentUsdToKesRate() {
   const response = await fetch("https://api.frankfurter.dev/v2/rate/usd/kes", {
     cache: "no-store",
