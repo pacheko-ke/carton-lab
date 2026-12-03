@@ -84,6 +84,12 @@ test("validates machine records and preventive maintenance cadence", () => {
     location: "",
   }), false);
   assert.equal(validateProductionMachine({
+    name: "Strapping machine",
+    machineType: "Strapping",
+    workCenter: "Packing",
+    location: "Plant A",
+  }), true);
+  assert.equal(validateProductionMachine({
     name: "Flexo printer",
     machineType: "Flexo",
     workCenter: "Printing",
@@ -95,7 +101,7 @@ test("validates machine records and preventive maintenance cadence", () => {
     workCenter: "Finishing",
     location: "Plant A",
   }), false);
-  assert.deepEqual(PRODUCTION_MACHINE_TYPES, ["Printing", "Corrugator", "Stitching Machine"]);
+  assert.deepEqual(PRODUCTION_MACHINE_TYPES, ["Printing", "Corrugator", "Stitching Machine", "Strapping"]);
   assert.deepEqual(PRODUCTION_MACHINE_WORK_CENTERS, PRODUCTION_OPERATIONS);
 
   const plan = {
@@ -132,6 +138,7 @@ test("matches planned operations to their machine type and work center", () => {
   assert.equal(isProductionMachineCompatibleWithOperation("Corrugator", "Corrugating", "Printing"), false);
   assert.equal(isProductionMachineCompatibleWithOperation("Printing", "Die Cutting", "Printing"), false);
   assert.equal(isProductionMachineCompatibleWithOperation("Any", "Packing", "Packing"), true);
+  assert.equal(isProductionMachineCompatibleWithOperation("Strapping", "Packing", "Packing"), true);
 });
 
 test("requires preventive plans and valid job-linked maintenance tickets", () => {

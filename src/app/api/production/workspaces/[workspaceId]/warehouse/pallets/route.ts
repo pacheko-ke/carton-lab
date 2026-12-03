@@ -7,7 +7,9 @@ import {
 } from "@/lib/production-access";
 import { canEditProductionDispatch, isRecord } from "@/lib/production-data";
 import {
+  MAX_WAREHOUSE_PALLETS_PER_RECEIPT,
   receivableFinishedGoodsQuantity,
+  splitWarehouseReceiptIntoPallets,
   validateProductionWarehousePallet,
 } from "@/lib/production-warehouse-data";
 import { prisma } from "@/lib/prisma";
@@ -50,6 +52,20 @@ export async function POST(request: Request, { params }: RouteContext) {
   }
   if (!validateProductionWarehousePallet(body)) {
     return NextResponse.json({ error: "Invalid pallet receipt details" }, { status: 400 });
+  }
+  const quantity = Number(body.quantity);
+  const unitsPerBundle = Number(body.unitsPerBundle);
+  const bundlesPerPallet = Number(body.bundlesPerPallet);
+  const palletQuantities = splitWarehouseReceiptIntoPallets(
+    quantity,
+    unitsPerBundle,
+    bundlesPerPallet,
+  );
+  if (!palletQuantities) {
+    return NextResponse.json(
+      { error: `A receipt can create at most ${MAX_WAREHOUSE_PALLETS_PER_RECEIPT} pallets. Increase bundle or pallet capacity, or receive in smaller batches.` },
+      { status: 400 },
+    );
   }
 
   try {
@@ -101,38 +117,43 @@ export async function POST(request: Request, { params }: RouteContext) {
         packedQuantity,
         received._sum.quantityReceived ?? 0,
       );
-      const quantity = Number(body.quantity);
       if (quantity > remainingOrderQuantity) {
         return { error: "Pallet quantity exceeds the packed and unreceived finished-goods quantity", status: 409 as const };
       }
 
-      const pallet = await transaction.productionWarehousePallet.create({
-        data: {
-          workspaceId,
-          jobId: job.id,
-          createdByUserId: user.id,
-          palletNo: createPalletNumber(),
-          quantityReceived: quantity,
-          quantityAvailable: quantity,
-          location: body.location.trim(),
-          notes: body.notes.trim(),
-        },
-        select: {
-          id: true,
-          palletNo: true,
-          quantityReceived: true,
-          quantityAvailable: true,
-          location: true,
-          receivedAt: true,
-        },
-      });
-      return { pallet };
+      const pallets = await Promise.all(palletQuantities.map((allocation) =>
+        transaction.productionWarehousePallet.create({
+          data: {
+            workspaceId,
+            jobId: job.id,
+            createdByUserId: user.id,
+            palletNo: createPalletNumber(),
+            quantityReceived: allocation.quantity,
+            quantityAvailable: allocation.quantity,
+            unitsPerBundle,
+            bundlesPerPallet,
+            bundleCount: allocation.bundleCount,
+            location: body.location.trim(),
+            notes: body.notes.trim(),
+          },
+          select: {
+            id: true,
+            palletNo: true,
+            quantityReceived: true,
+            quantityAvailable: true,
+            bundleCount: true,
+            unitsPerBundle: true,
+            bundlesPerPallet: true,
+          },
+        }),
+      ));
+      return { pallets };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
     if ("error" in result) {
       return NextResponse.json({ error: result.error }, { status: result.status });
     }
-    return NextResponse.json({ pallet: result.pallet }, { status: 201 });
+    return NextResponse.json({ pallets: result.pallets }, { status: 201 });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034") {
       return NextResponse.json(

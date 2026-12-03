@@ -104,7 +104,11 @@ import {
   PRODUCTION_INVOICE_CURRENCIES,
   PRODUCTION_PAYMENT_METHODS,
 } from "@/lib/production-invoice-data";
-import { receivableFinishedGoodsQuantity } from "@/lib/production-warehouse-data";
+import {
+  MAX_WAREHOUSE_PALLETS_PER_RECEIPT,
+  MAX_WAREHOUSE_PACKING_SIZE,
+  receivableFinishedGoodsQuantity,
+} from "@/lib/production-warehouse-data";
 import {
   calculateProductionQuoteLineCosts,
   type ProductionQuoteLineInput,
@@ -499,6 +503,9 @@ export type ProductionDashboardWarehousePallet = {
   palletNo: string;
   quantityReceived: number;
   quantityAvailable: number;
+  unitsPerBundle: number | null;
+  bundlesPerPallet: number | null;
+  bundleCount: number | null;
   location: string;
   notes: string;
   receivedAt: string;
@@ -506,6 +513,37 @@ export type ProductionDashboardWarehousePallet = {
   jobName: string;
   customer: string;
 };
+
+type RecentWarehouseReceiptPallet = {
+  palletNo: string;
+  quantityReceived: number;
+  bundleCount: number;
+  unitsPerBundle: number;
+};
+
+function getWarehousePalletBundleSummary(
+  pallet: Pick<
+    ProductionDashboardWarehousePallet,
+    "quantityReceived" | "unitsPerBundle" | "bundlesPerPallet" | "bundleCount"
+  >,
+): string | null {
+  const { unitsPerBundle, bundlesPerPallet, bundleCount, quantityReceived } = pallet;
+  if (
+    unitsPerBundle === null ||
+    bundlesPerPallet === null ||
+    bundleCount === null ||
+    unitsPerBundle < 1 ||
+    bundlesPerPallet < 1 ||
+    bundleCount < 1
+  ) {
+    return null;
+  }
+  const lastBundleQuantity = quantityReceived % unitsPerBundle || unitsPerBundle;
+  const partialBundle = lastBundleQuantity < unitsPerBundle
+    ? ` · final bundle ${lastBundleQuantity} cartons`
+    : "";
+  return `${bundleCount} bundle${bundleCount === 1 ? "" : "s"} · ${unitsPerBundle} cartons/bundle${partialBundle} · up to ${bundlesPerPallet} bundles/pallet`;
+}
 
 export type ProductionDashboardDispatch = {
   id: string;
@@ -9286,7 +9324,14 @@ function WarehouseDispatchBoard({
   onSaved: () => void;
 }) {
   const [workspaceId, setWorkspaceId] = useState(preferredWorkspaceId);
-  const [receipt, setReceipt] = useState({ jobId: "", quantity: "", location: "", notes: "" });
+  const [receipt, setReceipt] = useState({
+    jobId: "",
+    quantity: "",
+    unitsPerBundle: "20",
+    bundlesPerPallet: "30",
+    location: "",
+    notes: "",
+  });
   const [dispatchJobId, setDispatchJobId] = useState("");
   const [dispatchQuantities, setDispatchQuantities] = useState<Record<string, string>>({});
   const [dispatchForm, setDispatchForm] = useState({
@@ -9295,10 +9340,13 @@ function WarehouseDispatchBoard({
     route: "",
     notes: "",
   });
+  const [recentReceiptBreakdown, setRecentReceiptBreakdown] =
+    useState<RecentWarehouseReceiptPallet[] | null>(null);
   const [deliveryDispatchId, setDeliveryDispatchId] = useState("");
   const [deliveryForm, setDeliveryForm] = useState({ receivedBy: "", deliveryNotes: "" });
   const [selectedNoteId, setSelectedNoteId] = useState("");
   const [selectedLabelId, setSelectedLabelId] = useState("");
+  const palletLabelDialogRef = useRef<HTMLDialogElement>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [status, setStatus] = useState("");
   const [hasError, setHasError] = useState(false);
@@ -9334,27 +9382,59 @@ function WarehouseDispatchBoard({
       receivedForSelectedJob,
     )
     : undefined;
+  const receiptQuantity = Number(receipt.quantity);
+  const unitsPerBundle = Number(receipt.unitsPerBundle);
+  const bundlesPerPallet = Number(receipt.bundlesPerPallet);
+  const palletCapacity = unitsPerBundle * bundlesPerPallet;
+  const palletCountPreview = Number.isSafeInteger(receiptQuantity) &&
+    receiptQuantity > 0 &&
+    Number.isSafeInteger(palletCapacity) &&
+    palletCapacity > 0
+    ? Math.ceil(receiptQuantity / palletCapacity)
+    : null;
+  const exceedsPalletLimit = palletCountPreview !== null &&
+    palletCountPreview > MAX_WAREHOUSE_PALLETS_PER_RECEIPT;
+  const isSelectedJobAtReceiptLimit = Boolean(
+    selectedReceiptJob && remainingForSelectedJob === 0,
+  );
   const dispatchPallets = workspacePallets.filter(
     (pallet) => pallet.jobId === dispatchJobId && pallet.quantityAvailable > 0,
   );
   const selectedNote = workspaceDispatches.find((dispatch) => dispatch.id === selectedNoteId);
   const selectedLabel = workspacePallets.find((pallet) => pallet.id === selectedLabelId);
 
+  useEffect(() => {
+    const dialog = palletLabelDialogRef.current;
+    if (!dialog) return;
+    if (selectedLabel && !dialog.open) dialog.showModal();
+    if (!selectedLabel && dialog.open) dialog.close();
+  }, [selectedLabel]);
+
   const changeWorkspace = (nextWorkspaceId: string) => {
     setWorkspaceId(nextWorkspaceId);
-    setReceipt({ jobId: "", quantity: "", location: "", notes: "" });
+    setReceipt({
+      jobId: "",
+      quantity: "",
+      unitsPerBundle: "20",
+      bundlesPerPallet: "30",
+      location: "",
+      notes: "",
+    });
     setDispatchJobId("");
     setDispatchQuantities({});
     setDeliveryDispatchId("");
     setSelectedNoteId("");
     setSelectedLabelId("");
+    setRecentReceiptBreakdown(null);
     setStatus("");
     setHasError(false);
   };
 
   const receivePallet = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (isSelectedJobAtReceiptLimit) return;
     setIsSaving(true);
+    setRecentReceiptBreakdown(null);
     setStatus("");
     setHasError(false);
     try {
@@ -9362,12 +9442,38 @@ function WarehouseDispatchBoard({
         `/api/production/workspaces/${encodeURIComponent(workspaceId)}/warehouse/pallets`,
         { method: "POST", body: JSON.stringify(receipt) },
       );
-      const pallet = isRecord(result.pallet) ? result.pallet : null;
+      if (!isRecord(result) || !Array.isArray(result.pallets) || !result.pallets.length) {
+        throw new Error("The server returned an invalid warehouse receipt.");
+      }
+      const palletBreakdown = result.pallets.map((pallet) => {
+        if (
+          !isRecord(pallet) ||
+          typeof pallet.palletNo !== "string" ||
+          typeof pallet.quantityReceived !== "number" ||
+          !Number.isSafeInteger(pallet.quantityReceived) ||
+          typeof pallet.bundleCount !== "number" ||
+          !Number.isSafeInteger(pallet.bundleCount) ||
+          typeof pallet.unitsPerBundle !== "number" ||
+          !Number.isSafeInteger(pallet.unitsPerBundle) ||
+          pallet.quantityReceived < 1 ||
+          pallet.bundleCount < 1 ||
+          pallet.unitsPerBundle < 1
+        ) {
+          throw new Error("The server returned an invalid pallet bundle breakdown.");
+        }
+        return {
+          palletNo: pallet.palletNo,
+          quantityReceived: pallet.quantityReceived,
+          bundleCount: pallet.bundleCount,
+          unitsPerBundle: pallet.unitsPerBundle,
+        };
+      });
       notifyToast(
-        typeof pallet?.palletNo === "string"
-          ? `Pallet ${pallet.palletNo} received into the warehouse.`
-          : "Finished goods received into the warehouse.",
+        palletBreakdown.length === 1
+          ? `Pallet ${palletBreakdown[0].palletNo} received into the warehouse.`
+          : `${palletBreakdown.length} pallets received into the warehouse.`,
       );
+      setRecentReceiptBreakdown(palletBreakdown);
       setReceipt((current) => ({ ...current, quantity: "", notes: "" }));
       onSaved();
     } catch (error) {
@@ -9464,14 +9570,44 @@ function WarehouseDispatchBoard({
           )}
         </div>
         <p className="production-reel-explainer">
-          Receiving requires a completed Packing report, a passing final inspection, and no open nonconformances. Each receipt creates a traceable pallet label.
+          Receiving requires a completed Packing report, a passing final inspection, and no open nonconformances. Set bundle and pallet sizes below; each pallet gets a traceable label.
         </p>
         {canEdit ? <form className="production-reel-form" onSubmit={receivePallet}>
           <div className="production-reel-form-grid">
             <label className="production-order-booking-field">
               <span>Production job</span>
               <select
-                onChange={(event) => setReceipt((current) => ({ ...current, jobId: event.target.value }))}
+                onChange={(event) => {
+                  const jobId = event.currentTarget.value;
+                  const job = workspaceJobs.find((candidate) => candidate.id === jobId);
+                  const packingSchedule = job && schedules.find((schedule) =>
+                    schedule.workspaceId === workspaceId &&
+                    schedule.jobId === job.id &&
+                    schedule.operation === "Packing" &&
+                    schedule.status === "COMPLETED",
+                  );
+                  const packedQuantity = packingSchedule?.actualGoodQty ?? 0;
+                  const alreadyReceived = job
+                    ? workspacePallets
+                      .filter((pallet) => pallet.jobId === job.id)
+                      .reduce((total, pallet) => total + pallet.quantityReceived, 0)
+                    : 0;
+                  const remainingQuantity = job?.orderQty !== null &&
+                    job?.orderQty !== undefined
+                    ? receivableFinishedGoodsQuantity(
+                      job.orderQty,
+                      packedQuantity,
+                      alreadyReceived,
+                    )
+                    : 0;
+                  setReceipt((current) => ({
+                    ...current,
+                    jobId,
+                    quantity: remainingQuantity > 0
+                      ? String(remainingQuantity)
+                      : "",
+                  }));
+                }}
                 required
                 value={receipt.jobId}
               >
@@ -9485,14 +9621,48 @@ function WarehouseDispatchBoard({
             </label>
             <label className="production-order-booking-field">
               <span>Finished quantity</span>
+              <small>Defaults to the unreceived quantity reported by Packing.</small>
               <input
-                max={remainingForSelectedJob}
+                disabled={isSelectedJobAtReceiptLimit}
+                max={remainingForSelectedJob && remainingForSelectedJob > 0
+                  ? Math.min(remainingForSelectedJob, 100_000_000)
+                  : 100_000_000}
                 min="1"
                 onChange={(event) => setReceipt((current) => ({ ...current, quantity: event.target.value }))}
                 required
                 step="1"
                 type="number"
                 value={receipt.quantity}
+              />
+            </label>
+            <label className="production-order-booking-field">
+              <span>Cartons per bundle</span>
+              <input
+                max={MAX_WAREHOUSE_PACKING_SIZE}
+                min="1"
+                onChange={(event) => setReceipt((current) => ({
+                  ...current,
+                  unitsPerBundle: event.target.value,
+                }))}
+                required
+                step="1"
+                type="number"
+                value={receipt.unitsPerBundle}
+              />
+            </label>
+            <label className="production-order-booking-field">
+              <span>Bundles per pallet</span>
+              <input
+                max={MAX_WAREHOUSE_PACKING_SIZE}
+                min="1"
+                onChange={(event) => setReceipt((current) => ({
+                  ...current,
+                  bundlesPerPallet: event.target.value,
+                }))}
+                required
+                step="1"
+                type="number"
+                value={receipt.bundlesPerPallet}
               />
             </label>
             <label className="production-order-booking-field">
@@ -9515,16 +9685,78 @@ function WarehouseDispatchBoard({
           </div>
           <div className="production-supply-form-actions">
             <span>
+              {exceedsPalletLimit
+                ? `A receipt can create at most ${MAX_WAREHOUSE_PALLETS_PER_RECEIPT} pallets. Increase capacity or split the receipt.`
+                : palletCountPreview !== null
+                  ? `This receipt will create ${palletCountPreview} pallet${palletCountPreview === 1 ? "" : "s"}. Final bundles and pallets may be partial.`
+                  : "Final bundles and pallets may be partial."}
+            </span>
+            <button
+              className="production-text-action"
+              onClick={() => setReceipt((current) => ({
+                ...current,
+                unitsPerBundle: "20",
+                bundlesPerPallet: "30",
+              }))}
+              type="button"
+            >
+              Reset packing defaults
+            </button>
+          </div>
+          <div className="production-supply-form-actions">
+            <span>
               {selectedReceiptJob && !selectedPackingSchedule
                 ? "Complete and report the Packing operation before warehouse receipt."
+                : isSelectedJobAtReceiptLimit
+                  ? "No packed quantity remains available for warehouse receipt."
                 : "Receipt quantity is limited to reported packed output and the remaining order quantity."}
             </span>
-            <button className="production-primary-button" disabled={isSaving || !workspaceJobs.length} type="submit">
+            <button
+              className="production-primary-button"
+              disabled={
+                isSaving ||
+                !workspaceJobs.length ||
+                isSelectedJobAtReceiptLimit ||
+                exceedsPalletLimit
+              }
+              type="submit"
+            >
               {isSaving ? "Receiving…" : "Receive finished goods"}
             </button>
           </div>
         </form> : (
           <p className="production-chart-empty">Read-only dispatch access. You can review warehouse stock and shipment records.</p>
+        )}
+        {recentReceiptBreakdown && (
+          <div
+            aria-live="polite"
+            className="production-warehouse-receipt-breakdown"
+            role="status"
+          >
+            <h3>Latest receipt bundle breakdown</h3>
+            <ul className="production-supply-compact-list">
+              {recentReceiptBreakdown.map((pallet) => {
+                const fullBundles = Math.floor(
+                  pallet.quantityReceived / pallet.unitsPerBundle,
+                );
+                const partialBundleQuantity =
+                  pallet.quantityReceived % pallet.unitsPerBundle;
+                return (
+                  <li key={pallet.palletNo}>
+                    <span>
+                      <strong>{pallet.palletNo}</strong> · {pallet.quantityReceived.toLocaleString("en-KE")} cartons · {pallet.bundleCount} bundle{pallet.bundleCount === 1 ? "" : "s"}
+                    </span>
+                    <small>
+                      {fullBundles > 0 && `${fullBundles} full × ${pallet.unitsPerBundle} cartons`}
+                      {fullBundles > 0 && partialBundleQuantity > 0 && " + "}
+                      {partialBundleQuantity > 0 &&
+                        `1 partial × ${partialBundleQuantity} cartons`}
+                    </small>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
         )}
         {status && <p className="production-quote-message" role={hasError ? "alert" : "status"}>{status}</p>}
       </section>
@@ -9544,7 +9776,7 @@ function WarehouseDispatchBoard({
             <table className="production-jobs-table production-warehouse-table">
               <thead>
                 <tr>
-                  <th>Pallet label</th>
+                  <th>Pallet label / bundles</th>
                   <th>Job / Customer</th>
                   <th>Bay / location</th>
                   <th className="production-number-cell">Available / received</th>
@@ -9553,22 +9785,28 @@ function WarehouseDispatchBoard({
                 </tr>
               </thead>
               <tbody>
-                {workspacePallets.map((pallet) => (
-                  <tr key={pallet.id}>
-                    <td><strong>{pallet.palletNo}</strong></td>
-                    <td>{pallet.jobNo} · {pallet.jobName}<small>{pallet.customer}</small></td>
-                    <td>{pallet.location}</td>
-                    <td className="production-number-cell">
-                      {pallet.quantityAvailable.toLocaleString("en-KE")} / {pallet.quantityReceived.toLocaleString("en-KE")} units
-                    </td>
-                    <td>{new Date(pallet.receivedAt).toLocaleDateString("en-KE")}</td>
-                    <td>
-                      <button className="production-table-action" onClick={() => setSelectedLabelId(pallet.id)} type="button">
-                        Print pallet label
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                {workspacePallets.map((pallet) => {
+                  const bundleSummary = getWarehousePalletBundleSummary(pallet);
+                  return (
+                    <tr key={pallet.id}>
+                      <td>
+                        <strong>{pallet.palletNo}</strong>
+                        {bundleSummary && <small>{bundleSummary}</small>}
+                      </td>
+                      <td>{pallet.jobNo} · {pallet.jobName}<small>{pallet.customer}</small></td>
+                      <td>{pallet.location}</td>
+                      <td className="production-number-cell">
+                        {pallet.quantityAvailable.toLocaleString("en-KE")} / {pallet.quantityReceived.toLocaleString("en-KE")} units
+                      </td>
+                      <td>{new Date(pallet.receivedAt).toLocaleDateString("en-KE")}</td>
+                      <td>
+                        <button className="production-table-action" onClick={() => setSelectedLabelId(pallet.id)} type="button">
+                          Print pallet label
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -9812,24 +10050,55 @@ function WarehouseDispatchBoard({
           )}
         </section>
       )}
-      {selectedLabel && (
-        <section className="production-pallet-label">
+      <dialog
+        aria-labelledby="production-pallet-label-dialog-title"
+        className="production-artwork-history-dialog production-pallet-label-dialog"
+        onCancel={(event) => {
+          event.preventDefault();
+          setSelectedLabelId("");
+        }}
+        ref={palletLabelDialogRef}
+      >
+        {selectedLabel && (
           <div>
-            <span>PACKSTUDIO · FINISHED GOODS</span>
-            <h2>{selectedLabel.palletNo}</h2>
+            <header className="production-artwork-history-heading production-no-print">
+              <div>
+                <span className="production-panel-kicker">PALLET LABEL</span>
+                <h2 id="production-pallet-label-dialog-title">Label preview</h2>
+              </div>
+              <div className="production-artwork-history-actions">
+                <button
+                  aria-label="Close pallet label preview"
+                  className="production-table-action"
+                  onClick={() => setSelectedLabelId("")}
+                  type="button"
+                >
+                  Close
+                </button>
+              </div>
+            </header>
+            <section className="production-pallet-label">
+              <div>
+                <span>PACKSTUDIO · FINISHED GOODS</span>
+                <h2>{selectedLabel.palletNo}</h2>
+              </div>
+              <dl>
+                <div><dt>Job</dt><dd>{selectedLabel.jobNo} · {selectedLabel.jobName}</dd></div>
+                <div><dt>Customer</dt><dd>{selectedLabel.customer}</dd></div>
+                <div><dt>Location</dt><dd>{selectedLabel.location}</dd></div>
+                <div><dt>Available / received</dt><dd>{selectedLabel.quantityAvailable.toLocaleString("en-KE")} / {selectedLabel.quantityReceived.toLocaleString("en-KE")} units</dd></div>
+                {getWarehousePalletBundleSummary(selectedLabel) && (
+                  <div><dt>Bundle breakdown</dt><dd>{getWarehousePalletBundleSummary(selectedLabel)}</dd></div>
+                )}
+                <div><dt>Received</dt><dd>{new Date(selectedLabel.receivedAt).toLocaleDateString("en-KE")}</dd></div>
+              </dl>
+              <button className="production-primary-button production-no-print" onClick={() => printDocument("pallet-label")} type="button">
+                Print pallet label
+              </button>
+            </section>
           </div>
-          <dl>
-            <div><dt>Job</dt><dd>{selectedLabel.jobNo} · {selectedLabel.jobName}</dd></div>
-            <div><dt>Customer</dt><dd>{selectedLabel.customer}</dd></div>
-            <div><dt>Location</dt><dd>{selectedLabel.location}</dd></div>
-            <div><dt>Available / received</dt><dd>{selectedLabel.quantityAvailable.toLocaleString("en-KE")} / {selectedLabel.quantityReceived.toLocaleString("en-KE")} units</dd></div>
-            <div><dt>Received</dt><dd>{new Date(selectedLabel.receivedAt).toLocaleDateString("en-KE")}</dd></div>
-          </dl>
-          <button className="production-primary-button production-no-print" onClick={() => printDocument("pallet-label")} type="button">
-            Print pallet label
-          </button>
-        </section>
-      )}
+        )}
+      </dialog>
     </div>
   );
 }
@@ -10944,7 +11213,7 @@ function ProductionInvoiceBoard({
           )}
         </div>
         <p className="production-invoice-disclaimer">
-          Invoices are created from delivered dispatches and approved quote prices. Tax and eTIMS handling are not configured; verify requirements before using these as statutory tax invoices.
+          Invoices are created from delivered dispatches and approved quote prices. Tax and eTIMS configurations are in development;
         </p>
         <form className="production-reel-form" onSubmit={createInvoice}>
           <div className="production-invoice-form-grid">

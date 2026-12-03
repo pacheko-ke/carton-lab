@@ -41,6 +41,7 @@ export const PRODUCTION_MACHINE_TYPES = [
   "Printing",
   "Corrugator",
   "Stitching Machine",
+  "Strapping",
 ] as const;
 export const PRODUCTION_MACHINE_WORK_CENTERS = [
   "Corrugating",

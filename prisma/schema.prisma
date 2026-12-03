@@ -1021,6 +1021,9 @@ model ProductionWarehousePallet {
   palletNo          String
   quantityReceived  Int
   quantityAvailable Int
+  unitsPerBundle    Int?
+  bundlesPerPallet  Int?
+  bundleCount       Int?
   location          String
   notes             String                   @default("")
   receivedAt        DateTime                 @default(now())

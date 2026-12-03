@@ -4723,6 +4723,16 @@ input {
   font-size: 12px;
 }
 
+.production-warehouse-receipt-breakdown {
+  margin-top: 14px;
+}
+
+.production-warehouse-receipt-breakdown h3 {
+  margin: 0 0 9px;
+  color: #c9d7e3;
+  font-size: 12px;
+}
+
 .production-supply-compact-list {
   display: grid;
   gap: 7px;
@@ -9072,6 +9082,11 @@ input {
     margin: 8mm;
   }
 
+  @page pallet-label {
+    size: A4 portrait;
+    margin: 10mm;
+  }
+
   body[data-print-target] * {
     visibility: hidden !important;
   }
@@ -9106,6 +9121,72 @@ input {
     max-width: none;
     border-radius: 0;
     box-shadow: none;
+  }
+
+  body[data-print-target="pallet-label"] .production-pallet-label-dialog {
+    display: block !important;
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    height: auto !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    visibility: visible !important;
+    page: pallet-label;
+  }
+
+  body[data-print-target="pallet-label"] .production-pallet-label-dialog > div {
+    display: block !important;
+    height: auto !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+
+  body[data-print-target="pallet-label"] .production-pallet-label {
+    position: static !important;
+    inset: auto !important;
+    width: 100% !important;
+    height: auto !important;
+    max-width: none !important;
+    box-sizing: border-box !important;
+    margin: 0 !important;
+    padding: 14mm !important;
+    border-radius: 0 !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  body[data-print-target="pallet-label"] .production-pallet-label > div > span {
+    font-size: 14pt;
+  }
+
+  body[data-print-target="pallet-label"] .production-pallet-label h2 {
+    margin-top: 4mm;
+    font-size: 32pt;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+  }
+
+  body[data-print-target="pallet-label"] .production-pallet-label dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8mm 7mm;
+    margin: 12mm 0;
+  }
+
+  body[data-print-target="pallet-label"] .production-pallet-label dt {
+    font-size: 11pt;
+  }
+
+  body[data-print-target="pallet-label"] .production-pallet-label dd {
+    font-size: 17pt;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
   }
 
   body[data-print-target="job-sheet"] .production-job-sheet {
