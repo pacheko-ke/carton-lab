@@ -594,6 +594,9 @@ export type ProductionDashboardInvoice = {
   currency: string;
   quantity: number;
   unitPrice: string;
+  subtotalAmount: string;
+  vatRate: string;
+  vatAmount: string;
   totalAmount: string;
   amountPaid: string;
   amountCredited: string;
@@ -914,7 +917,8 @@ type WorkspaceNavGroup =
   | "products"
   | "production"
   | "supply"
-  | "fulfillment"
+  | "delivery"
+  | "finance"
   | "assets"
   | "people";
 
@@ -946,7 +950,8 @@ const WORKSPACE_GROUPS: Array<{ id: WorkspaceNavGroup; label: string }> = [
   { id: "products", label: "Products" },
   { id: "production", label: "Production" },
   { id: "supply", label: "Inventory & supply" },
-  { id: "fulfillment", label: "Delivery & finance" },
+  { id: "delivery", label: "Delivery" },
+  { id: "finance", label: "Finance" },
   { id: "assets", label: "Assets & maintenance" },
   { id: "people", label: "People & safety" },
 ];
@@ -971,8 +976,8 @@ const WORKSPACE_ITEMS: Array<{
   { id: "procurement", label: "Procurement", icon: FiShoppingCart, group: "supply" },
   { id: "inventory", label: "Inventory & WIP", icon: FiPackage, group: "supply" },
   { id: "reels", label: "Paper reel traceability", icon: FiLayers, group: "supply" },
-  { id: "warehouse", label: "Warehouse & dispatch", icon: FiTruck, group: "fulfillment" },
-  { id: "invoicing", label: "Invoicing & collections", icon: FiDollarSign, group: "fulfillment" },
+  { id: "warehouse", label: "Warehouse & dispatch", icon: FiTruck, group: "delivery" },
+  { id: "invoicing", label: "Invoicing & collections", icon: FiDollarSign, group: "finance" },
   { id: "tooling", label: "Tooling management", icon: FiTool, group: "assets" },
   { id: "maintenance", label: "Maintenance (CMMS)", icon: FiSettings, group: "assets" },
   { id: "hr", label: "HR & safety", icon: FiUsers, group: "people" },
@@ -11208,6 +11213,7 @@ function ProductionInvoiceBoard({
   });
   const [creditForm, setCreditForm] = useState({ amount: "", reason: "", notes: "" });
   const [selectedInvoiceId, setSelectedInvoiceId] = useState("");
+  const invoiceDialogRef = useRef<HTMLDialogElement>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [status, setStatus] = useState("");
   const [hasError, setHasError] = useState(false);
@@ -11234,6 +11240,16 @@ function ProductionInvoiceBoard({
   const selectedWorkspace = selectedInvoice
     ? workspaces.find((workspace) => workspace.id === selectedInvoice.workspaceId)
     : undefined;
+  const selectedInvoiceVatRate = selectedInvoice
+    ? Number(selectedInvoice.vatRate).toLocaleString("en-KE", { maximumFractionDigits: 2 })
+    : "";
+
+  useEffect(() => {
+    const dialog = invoiceDialogRef.current;
+    if (!dialog) return;
+    if (selectedInvoice && !dialog.open) dialog.showModal();
+    if (!selectedInvoice && dialog.open) dialog.close();
+  }, [selectedInvoice]);
 
   const changeWorkspace = (nextWorkspaceId: string) => {
     setWorkspaceId(nextWorkspaceId);
@@ -11404,7 +11420,7 @@ function ProductionInvoiceBoard({
           )}
         </div>
         <p className="production-invoice-disclaimer">
-          Invoices are created from delivered dispatches and approved quote prices. Tax and eTIMS configurations are in development;
+          Invoices use a default 16% VAT rate for taxable customers; VAT-exempt customers are not charged VAT. KRA eTIMS configuration is still in development.
         </p>
         <form className="production-reel-form" onSubmit={createInvoice}>
           <div className="production-invoice-form-grid">
@@ -11659,55 +11675,79 @@ function ProductionInvoiceBoard({
       </section>
 
       {selectedInvoice && (
-        <section className="production-print-invoice">
-          <header className="production-invoice-header">
-            <div className={`production-invoice-brand${selectedWorkspace?.logoUrl ? "" : " is-packstudio"}`}>
-              <Image
-                alt={selectedWorkspace?.logoUrl ? `${selectedWorkspace.name} logo` : "PackStudio"}
-                height={64}
-                src={selectedWorkspace?.logoUrl || "/packstudio-wordmark.png"}
-                unoptimized
-                width={220}
-              />
-              <span>{selectedWorkspace?.name || "PackStudio"}</span>
-            </div>
-            <div className="production-invoice-title">
-              <span>INVOICE</span>
-              <h2>{selectedInvoice.invoiceNo}</h2>
-              <button className="production-primary-button production-no-print" onClick={printInvoice} type="button">
-                Print invoice
-              </button>
-            </div>
-          </header>
-          <dl className="production-delivery-note-details">
-            <div><dt>Customer</dt><dd>{selectedInvoice.customerName}</dd></div>
-            <div><dt>Job</dt><dd>{selectedInvoice.jobNo} · {selectedInvoice.jobName}</dd></div>
-            <div><dt>Customer PO</dt><dd>{selectedInvoice.customerPO || "—"}</dd></div>
-            <div><dt>Issue date</dt><dd>{new Date(selectedInvoice.issuedAt).toLocaleDateString("en-KE")}</dd></div>
-            <div><dt>Due date</dt><dd>{new Date(selectedInvoice.dueAt).toLocaleDateString("en-KE")}</dd></div>
-            <div><dt>Delivery note</dt><dd>{selectedInvoice.deliveryNoteNo}</dd></div>
-            <div><dt>VAT treatment</dt><dd>{selectedInvoice.vatExempt ? "VAT exempt" : "Taxable · VAT not included"}</dd></div>
-          </dl>
-          <table className="production-delivery-note-table">
-            <thead><tr><th>Description</th><th>Qty</th><th>Unit price</th><th>Amount</th></tr></thead>
-            <tbody>
-              <tr>
-                <td>Carton order · {selectedInvoice.jobName}</td>
-                <td>{selectedInvoice.quantity.toLocaleString("en-KE")}</td>
-                <td>{formatInvoiceUnitPrice(selectedInvoice.unitPrice, selectedInvoice.currency)}</td>
-                <td>{formatQuoteAmount(selectedInvoice.totalAmount, selectedInvoice.currency)}</td>
-              </tr>
-            </tbody>
-            <tfoot>
-              <tr><th colSpan={3}>Invoice total</th><th>{formatQuoteAmount(selectedInvoice.totalAmount, selectedInvoice.currency)}</th></tr>
-              <tr><th colSpan={3}>Payments / credits</th><th>{formatQuoteAmount(String(Number(selectedInvoice.amountPaid) + Number(selectedInvoice.amountCredited)), selectedInvoice.currency)}</th></tr>
-              <tr><th colSpan={3}>Balance due</th><th>{formatQuoteAmount(String(Number(selectedInvoice.totalAmount) - Number(selectedInvoice.amountPaid) - Number(selectedInvoice.amountCredited)), selectedInvoice.currency)}</th></tr>
-            </tfoot>
-          </table>
-          <p className="production-invoice-disclaimer">
-            Operational invoice record only. VAT has not been added to the total; KRA eTIMS requirements have not been configured or verified.
-          </p>
-        </section>
+        <dialog
+          aria-labelledby="production-invoice-preview-title"
+          className="production-artwork-history-dialog production-invoice-dialog"
+          onCancel={(event) => {
+            event.preventDefault();
+            setSelectedInvoiceId("");
+          }}
+          ref={invoiceDialogRef}
+        >
+          <div>
+            <section className="production-print-invoice">
+              <header className="production-invoice-header">
+                <div className={`production-invoice-brand${selectedWorkspace?.logoUrl ? "" : " is-packstudio"}`}>
+                  <Image
+                    alt={selectedWorkspace?.logoUrl ? `${selectedWorkspace.name} logo` : "PackStudio"}
+                    height={64}
+                    src={selectedWorkspace?.logoUrl || "/packstudio-wordmark.png"}
+                    unoptimized
+                    width={220}
+                  />
+                  <span>{selectedWorkspace?.name || "PackStudio"}</span>
+                </div>
+                <div className="production-invoice-title">
+                  <span>INVOICE</span>
+                  <h2 id="production-invoice-preview-title">{selectedInvoice.invoiceNo}</h2>
+                  <div className="production-invoice-actions production-no-print">
+                    <button className="production-primary-button" onClick={printInvoice} type="button">
+                      Print invoice
+                    </button>
+                    <button
+                      aria-label="Close invoice preview"
+                      className="production-table-action"
+                      onClick={() => setSelectedInvoiceId("")}
+                      type="button"
+                    >
+                      <FiX aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              </header>
+              <dl className="production-delivery-note-details">
+                <div><dt>Customer</dt><dd>{selectedInvoice.customerName}</dd></div>
+                <div><dt>Job</dt><dd>{selectedInvoice.jobNo} · {selectedInvoice.jobName}</dd></div>
+                <div><dt>Customer PO</dt><dd>{selectedInvoice.customerPO || "—"}</dd></div>
+                <div><dt>Issue date</dt><dd>{new Date(selectedInvoice.issuedAt).toLocaleDateString("en-KE")}</dd></div>
+                <div><dt>Due date</dt><dd>{new Date(selectedInvoice.dueAt).toLocaleDateString("en-KE")}</dd></div>
+                <div><dt>Delivery note</dt><dd>{selectedInvoice.deliveryNoteNo}</dd></div>
+                <div><dt>VAT treatment</dt><dd>{selectedInvoice.vatExempt ? "VAT exempt" : `Taxable · ${selectedInvoiceVatRate}% VAT`}</dd></div>
+              </dl>
+              <table className="production-delivery-note-table">
+                <thead><tr><th>Description</th><th>Qty</th><th>Unit price</th><th>Amount</th></tr></thead>
+                <tbody>
+                  <tr>
+                    <td>Carton order · {selectedInvoice.jobName}</td>
+                    <td>{selectedInvoice.quantity.toLocaleString("en-KE")}</td>
+                    <td>{formatInvoiceUnitPrice(selectedInvoice.unitPrice, selectedInvoice.currency)}</td>
+                    <td>{formatQuoteAmount(selectedInvoice.subtotalAmount, selectedInvoice.currency)}</td>
+                  </tr>
+                </tbody>
+                <tfoot>
+                  <tr><th colSpan={3}>Subtotal</th><th>{formatQuoteAmount(selectedInvoice.subtotalAmount, selectedInvoice.currency)}</th></tr>
+                  <tr><th colSpan={3}>{selectedInvoice.vatExempt ? "VAT exempt" : `VAT (${selectedInvoiceVatRate}%)`}</th><th>{formatQuoteAmount(selectedInvoice.vatAmount, selectedInvoice.currency)}</th></tr>
+                  <tr><th colSpan={3}>Invoice total</th><th>{formatQuoteAmount(selectedInvoice.totalAmount, selectedInvoice.currency)}</th></tr>
+                  <tr><th colSpan={3}>Payments / credits</th><th>{formatQuoteAmount(String(Number(selectedInvoice.amountPaid) + Number(selectedInvoice.amountCredited)), selectedInvoice.currency)}</th></tr>
+                  <tr><th colSpan={3}>Balance due</th><th>{formatQuoteAmount(String(Number(selectedInvoice.totalAmount) - Number(selectedInvoice.amountPaid) - Number(selectedInvoice.amountCredited)), selectedInvoice.currency)}</th></tr>
+                </tfoot>
+              </table>
+              <p className="production-invoice-disclaimer">
+                VAT is included in the invoice total according to the customer’s recorded tax treatment. This operational invoice is not eTIMS-verified.
+              </p>
+            </section>
+          </div>
+        </dialog>
       )}
     </div>
   );

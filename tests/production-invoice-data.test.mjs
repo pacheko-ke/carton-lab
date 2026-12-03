@@ -1,11 +1,32 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  calculateProductionInvoiceTax,
+  DEFAULT_PRODUCTION_VAT_RATE,
   getProductionInvoiceStatus,
   validateProductionCreditNote,
   validateProductionInvoice,
   validateProductionInvoicePayment,
 } from "../src/lib/production-invoice-data.ts";
+
+test("applies default VAT to taxable invoices and none to exempt invoices", () => {
+  assert.equal(DEFAULT_PRODUCTION_VAT_RATE, 16);
+  assert.deepEqual(calculateProductionInvoiceTax("100.00", false), {
+    vatRate: "16.00",
+    vatAmount: "16.00",
+    totalAmount: "116.00",
+  });
+  assert.deepEqual(calculateProductionInvoiceTax("100.00", true), {
+    vatRate: "0.00",
+    vatAmount: "0.00",
+    totalAmount: "100.00",
+  });
+  assert.deepEqual(calculateProductionInvoiceTax("0.05", false), {
+    vatRate: "16.00",
+    vatAmount: "0.01",
+    totalAmount: "0.06",
+  });
+});
 
 test("validates invoice dispatch, due date, currency, and unit price", () => {
   const invoice = {

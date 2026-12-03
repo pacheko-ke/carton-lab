@@ -1,4 +1,5 @@
 export const PRODUCTION_INVOICE_CURRENCIES = ["KES", "USD", "EUR"] as const;
+export const DEFAULT_PRODUCTION_VAT_RATE = 16;
 export const PRODUCTION_INVOICE_STATUSES = [
   "OPEN",
   "PARTIALLY_PAID",
@@ -56,6 +57,25 @@ function moneyInCents(value: string): bigint {
   }
   const [whole, fraction = ""] = value.split(".");
   return BigInt(whole) * BigInt("100") + BigInt(fraction.padEnd(2, "0"));
+}
+
+function formatMoneyInCents(value: bigint): string {
+  return `${value / BigInt("100")}.${String(value % BigInt("100")).padStart(2, "0")}`;
+}
+
+export function calculateProductionInvoiceTax(subtotalAmount: string, vatExempt: boolean) {
+  const subtotalCents = moneyInCents(subtotalAmount);
+  if (subtotalCents <= BigInt("0")) {
+    throw new Error("Invoice subtotal must be greater than zero.");
+  }
+  const vatRate = vatExempt ? 0 : DEFAULT_PRODUCTION_VAT_RATE;
+  const vatCents = (subtotalCents * BigInt(vatRate) + BigInt("50")) / BigInt("100");
+
+  return {
+    vatRate: `${vatRate}.00`,
+    vatAmount: formatMoneyInCents(vatCents),
+    totalAmount: formatMoneyInCents(subtotalCents + vatCents),
+  };
 }
 
 export function getProductionInvoiceStatus(

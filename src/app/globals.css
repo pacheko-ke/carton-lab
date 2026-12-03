@@ -7114,6 +7114,22 @@ input {
   box-shadow: 0 16px 42px rgba(0, 0, 0, 0.18);
 }
 
+.production-invoice-dialog {
+  width: min(960px, 85vw);
+  min-width: min(560px, 85vw);
+}
+
+.production-invoice-dialog > div {
+  align-content: start;
+}
+
+.production-invoice-dialog .production-print-invoice {
+  width: 100%;
+  padding: 28px 32px;
+  border-radius: 6px;
+  box-shadow: none;
+}
+
 .production-invoice-header {
   display: flex;
   align-items: flex-start;
@@ -7141,9 +7157,13 @@ input {
 
 .production-invoice-brand.is-packstudio {
   align-content: center;
-  padding: 4px 10px;
-  border-radius: 6px;
-  background: #142a3b;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.production-invoice-brand.is-packstudio img {
+  filter: brightness(0);
 }
 
 .production-invoice-brand span {
@@ -7154,7 +7174,7 @@ input {
 }
 
 .production-invoice-brand.is-packstudio span {
-  color: #fff;
+  color: #526170;
 }
 
 .production-invoice-title {
@@ -7176,6 +7196,12 @@ input {
   color: #17212b;
   font-size: 22px;
   letter-spacing: 0.02em;
+}
+
+.production-invoice-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .production-print-invoice h2 {
@@ -8988,6 +9014,11 @@ input {
     min-width: 0;
   }
 
+  .production-invoice-dialog {
+    width: 100vw;
+    min-width: 0;
+  }
+
   .production-artwork-history-dialog > div {
     gap: 10px;
     padding: 14px;
@@ -9419,6 +9450,11 @@ input {
 }
 
 @media print {
+  @page invoice {
+    size: A4 portrait;
+    margin: 5mm;
+  }
+
   @page job-sheet {
     size: A4 portrait;
     margin: 8mm;
@@ -9448,9 +9484,102 @@ input {
     visibility: visible !important;
   }
 
-  body[data-print-target="invoice"] .production-invoice-brand.is-packstudio {
+  body[data-print-target="invoice"] .production-print-invoice,
+  body[data-print-target="invoice"] .production-print-invoice * {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
+  }
+
+  body[data-print-target="invoice"] .production-dashboard-shell {
+    position: fixed !important;
+    inset: 0 auto auto 0 !important;
+    width: 0 !important;
+    height: 0 !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+  }
+
+  body[data-print-target="invoice"] .production-invoice-dialog {
+    display: block !important;
+    position: fixed !important;
+    inset: 0 0 auto 0 !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    height: auto !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    color: #17212b !important;
+    box-shadow: none !important;
+    visibility: visible !important;
+  }
+
+  body[data-print-target="invoice"] .production-invoice-dialog::backdrop {
+    display: none !important;
+    background: transparent !important;
+  }
+
+  body[data-print-target="invoice"] .production-invoice-dialog > div {
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+
+  body[data-print-target="invoice"] .production-print-invoice {
+    position: static !important;
+    inset: auto !important;
+    width: 100% !important;
+    max-width: 200mm !important;
+    box-sizing: border-box !important;
+    margin: 0 auto !important;
+    padding: 5mm !important;
+    border-radius: 0 !important;
+    background: #fff !important;
+    color: #17212b !important;
+    box-shadow: none !important;
+    page: invoice;
+    break-inside: avoid-page;
+    break-after: avoid-page;
+    page-break-inside: avoid;
+    page-break-after: avoid;
+  }
+
+  body[data-print-target="invoice"] .production-print-invoice .production-delivery-note-details {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 3mm 5mm;
+    margin: 4mm 0;
+  }
+
+  body[data-print-target="invoice"] .production-invoice-header {
+    gap: 5mm;
+    padding-bottom: 3mm;
+  }
+
+  body[data-print-target="invoice"] .production-print-invoice .production-delivery-note-table {
+    margin-top: 3mm;
+  }
+
+  body[data-print-target="invoice"] .production-print-invoice .production-delivery-note-table thead th {
+    border-color: #183247 !important;
+    background-color: #183247 !important;
+    color: #fff !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  body[data-print-target="invoice"] .production-print-invoice .production-invoice-disclaimer {
+    margin-top: 4mm;
+  }
+
+  body[data-print-target="invoice"] .production-print-invoice .production-delivery-note-details > div {
+    min-width: 0;
   }
 
   body[data-print-target="job-sheet"] .production-job-sheet,
@@ -9460,7 +9589,6 @@ input {
 
   body[data-print-target="delivery-note"] .production-delivery-note,
   body[data-print-target="pallet-label"] .production-pallet-label,
-  body[data-print-target="invoice"] .production-print-invoice,
   body[data-print-target="job-sheet"] .production-job-sheet {
     position: absolute;
     inset: 0;
@@ -11437,6 +11565,12 @@ input {
   color: #203449;
   color-scheme: light;
   box-shadow: 0 24px 64px rgba(36, 61, 86, 0.22);
+}
+
+:root[data-theme="light"] .production-dashboard-shell .production-invoice-dialog .production-delivery-note-table thead th {
+  border-color: #183247;
+  background-color: #183247;
+  color: #fff;
 }
 
 :root[data-theme="light"] .production-dashboard-shell .production-artwork-history-dialog::backdrop,

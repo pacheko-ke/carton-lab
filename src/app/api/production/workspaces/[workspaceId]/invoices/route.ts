@@ -6,7 +6,10 @@ import {
   getVerifiedProductionUser,
   isProductionAdmin,
 } from "@/lib/production-access";
-import { validateProductionInvoice } from "@/lib/production-invoice-data";
+import {
+  calculateProductionInvoiceTax,
+  validateProductionInvoice,
+} from "@/lib/production-invoice-data";
 import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
 
@@ -87,10 +90,7 @@ export async function POST(request: Request, { params }: RouteContext) {
       const unitPrice = quoteLine
         ? quoteLine.unitPrice
         : new Prisma.Decimal(body.unitPrice);
-      const totalAmount = unitPrice.mul(quantity).toDecimalPlaces(2);
-      if (totalAmount.gt("999999999999.99")) {
-        return { error: "Invoice total exceeds the supported amount", status: 400 as const };
-      }
+      const subtotalAmount = unitPrice.mul(quantity).toDecimalPlaces(2);
       const customerId = dispatch.job.quote?.customerId ?? null;
       const customer = customerId
         ? await transaction.productionCustomer.findFirst({
@@ -100,6 +100,16 @@ export async function POST(request: Request, { params }: RouteContext) {
         : null;
       if (customerId && !customer) {
         return { error: "The customer record for this invoice could not be found", status: 409 as const };
+      }
+      const tax = calculateProductionInvoiceTax(
+        subtotalAmount.toFixed(2),
+        customer?.vatExempt ?? false,
+      );
+      const vatRate = new Prisma.Decimal(tax.vatRate);
+      const vatAmount = new Prisma.Decimal(tax.vatAmount);
+      const totalAmount = new Prisma.Decimal(tax.totalAmount);
+      if (totalAmount.gt("999999999999.99")) {
+        return { error: "Invoice total exceeds the supported amount", status: 400 as const };
       }
 
       const now = new Date();
@@ -119,6 +129,9 @@ export async function POST(request: Request, { params }: RouteContext) {
           currency,
           quantity,
           unitPrice,
+          subtotalAmount,
+          vatRate,
+          vatAmount,
           totalAmount,
           issuedAt: now,
           dueAt: new Date(`${body.dueDate}T00:00:00.000Z`),
