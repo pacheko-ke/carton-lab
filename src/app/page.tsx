@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import BrandLogo from "./brand-logo";
 
 export const metadata: Metadata = {
-  title: "PackStudio | Packaging Studio & Manufacturing ERP",
+  title: "Carton Keyline Design & Manufacturing ERP | PackStudio",
   description:
     "Design carton keylines, digitize artwork and job sheets, and turn machine data into immediate production insights. Try Studio + ERP free for 7 days.",
   keywords: [
@@ -21,7 +21,7 @@ export const metadata: Metadata = {
     "packaging dieline export",
   ],
   openGraph: {
-    title: "PackStudio | Packaging Studio & Manufacturing ERP",
+    title: "Carton Keyline Design & Manufacturing ERP | PackStudio",
     description:
       "Skip paper job sheets. Capture production data at the machine and see immediate insights, alongside carton design and factory ERP. Try free for 7 days.",
     type: "website",
@@ -148,9 +148,7 @@ export default function Home() {
             Design the box.
             <br />
             <span>
-              Run the
-              <br />
-              operation.
+              Run the operation.
               <br />
               Paperless.
             </span>
