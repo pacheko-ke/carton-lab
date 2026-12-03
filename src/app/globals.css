@@ -1070,12 +1070,12 @@ input {
   background: rgba(12, 28, 46, 0.55);
 }
 
-.account-page-embedded-company .company-member-list li > span:first-child {
+.account-page-embedded-company .company-member-list li .company-member-identity > span:first-child {
   color: #e7f0f8;
   font-weight: 650;
 }
 
-.account-page-embedded-company .company-member-list li > span:nth-child(2) {
+.account-page-embedded-company .company-member-list li .company-member-identity > span:nth-child(2) {
   color: #9aacc0;
   font-size: 11px;
   overflow-wrap: anywhere;
@@ -1129,7 +1129,7 @@ input {
 
 .company-team-access-panel .company-member-list li {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1.1fr) minmax(220px, 1fr) auto;
   align-items: center;
   padding: 12px;
   border: 1px solid rgba(165, 190, 214, 0.12);
@@ -1137,15 +1137,56 @@ input {
   background: rgba(12, 28, 46, 0.55);
 }
 
-.company-team-access-panel .company-member-list li > span:first-child {
+.company-team-access-panel .company-member-identity {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.company-team-access-panel .company-member-identity > span:first-child {
   color: #e7f0f8;
   font-weight: 650;
 }
 
+.company-team-access-panel .company-member-identity > span:nth-child(2),
 .company-team-access-panel .company-member-list li > span:nth-child(2) {
   color: #9aacc0;
   font-size: 11px;
   overflow-wrap: anywhere;
+}
+
+.company-member-title-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+  margin: 0;
+}
+
+.company-member-title-form label {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+  color: #a9bdcf;
+  font-size: 10px;
+}
+
+.company-member-title-form select {
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  padding: 7px 9px;
+  border: 1px solid rgba(163, 194, 220, 0.24);
+  border-radius: 7px;
+  background: #0c1d30;
+  color: #eff6fc;
+  font: inherit;
+}
+
+.company-member-title-submit {
+  min-height: 36px;
+  padding: 0 11px;
+  font-size: 10px;
 }
 
 .company-team-access-panel .company-member-list li > strong {
@@ -1322,6 +1363,180 @@ input {
   display: flex;
   align-items: center;
   gap: 20px;
+}
+
+.account-page-company-workspace .account-header,
+.account-page-company-workspace .account-content {
+  width: min(100% - 48px, 1120px);
+}
+
+.account-page-company-workspace .account-content {
+  display: grid;
+  gap: 18px;
+  padding: 44px 0 80px;
+}
+
+.account-page-company-workspace .company-workspace-intro {
+  margin: 0;
+  padding: 26px 30px;
+  border: 1px solid rgba(163, 194, 220, 0.16);
+  border-radius: 16px;
+  background:
+    radial-gradient(ellipse at 100% 0, rgba(57, 169, 237, 0.1), transparent 25rem),
+    linear-gradient(145deg, rgba(16, 34, 56, 0.92), rgba(12, 28, 46, 0.94));
+}
+
+.account-page-company-workspace .company-workspace-intro h1 {
+  margin: 12px 0 8px;
+  color: #eff6fc;
+  font-size: clamp(26px, 3vw, 34px);
+  letter-spacing: -0.045em;
+  line-height: 1.15;
+}
+
+.account-page-company-workspace .company-workspace-intro p {
+  max-width: 650px;
+  margin: 0;
+  color: #a4b8ca;
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.account-page-company-workspace .account-profile-card {
+  align-items: start;
+  grid-template-columns: minmax(190px, 0.34fr) minmax(0, 1fr);
+  gap: 26px;
+  margin: 0;
+  padding: 25px;
+  border-color: rgba(163, 194, 220, 0.14);
+  border-radius: 15px;
+  background: linear-gradient(145deg, rgba(16, 34, 56, 0.94), rgba(12, 28, 46, 0.96));
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14);
+}
+
+.account-page-company-workspace .company-workspace-section-heading {
+  align-self: stretch;
+  padding: 3px 22px 3px 0;
+  border-right: 1px solid rgba(165, 190, 214, 0.13);
+}
+
+.account-page-company-workspace .company-workspace-section-heading .account-plan-kicker {
+  color: #72cde5;
+  font-size: 9px;
+  letter-spacing: 0.12em;
+}
+
+.account-page-company-workspace .company-workspace-section-heading h2 {
+  margin-top: 9px;
+  color: #eff6fc;
+  font-size: 18px;
+  letter-spacing: -0.035em;
+}
+
+.account-page-company-workspace .company-workspace-section-heading p {
+  margin-top: 9px;
+  color: #9aacc0;
+  font-size: 11px;
+  line-height: 1.65;
+}
+
+.account-page-company-workspace .company-details-form,
+.account-page-company-workspace .company-hr-settings-form {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px 16px;
+}
+
+.account-page-company-workspace .company-address-field,
+.account-page-company-workspace .company-save-button,
+.account-page-company-workspace .company-hr-settings-form .company-save-button {
+  grid-column: 1 / -1;
+}
+
+.account-page-company-workspace .company-save-button {
+  justify-self: start;
+  width: auto;
+  min-width: 220px;
+}
+
+.account-page-company-workspace .company-hr-settings-form .company-employee-number-setting {
+  align-content: center;
+  min-height: 80px;
+  padding: 13px;
+  border: 1px solid rgba(102, 211, 232, 0.16);
+  border-radius: 9px;
+  background: rgba(39, 111, 145, 0.08);
+}
+
+.account-page-company-workspace .company-delivery-setup-groups {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.account-page-company-workspace .company-delivery-setup-group {
+  display: grid;
+  align-content: start;
+  gap: 11px;
+  min-width: 0;
+  padding: 13px;
+  border: 1px solid rgba(165, 190, 214, 0.13);
+  border-radius: 10px;
+  background: rgba(9, 24, 39, 0.48);
+}
+
+.account-page-company-workspace .company-delivery-setup-group h3 {
+  margin: 0;
+  color: #e7f0f8;
+  font-size: 13px;
+}
+
+.account-page-company-workspace .company-delivery-setup-form {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+
+.account-page-company-workspace .company-delivery-setup-submit {
+  width: 100%;
+  min-height: 36px;
+  font-size: 10px;
+}
+
+.account-page-company-workspace .company-delivery-record-list {
+  display: grid;
+  gap: 7px;
+  max-height: 190px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.account-page-company-workspace .company-delivery-record-list li {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  padding: 8px 9px;
+  border: 1px solid rgba(165, 190, 214, 0.1);
+  border-radius: 7px;
+  background: rgba(12, 28, 46, 0.55);
+}
+
+.account-page-company-workspace .company-delivery-record-list strong {
+  color: #e7f0f8;
+  font-size: 10px;
+  overflow-wrap: anywhere;
+}
+
+.account-page-company-workspace .company-delivery-record-list span,
+.account-page-company-workspace .company-delivery-empty {
+  margin: 0;
+  color: #9aacc0;
+  font-size: 10px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .admin-header {
@@ -6611,6 +6826,24 @@ input {
 
 .production-warehouse-pallet-option input {
   width: 110px;
+  min-width: 110px;
+  min-height: 42px;
+  padding: 8px 10px;
+  border: 1px solid rgba(151, 185, 212, 0.58);
+  border-radius: 7px;
+  background: #0b1a2a;
+  color: #f4f8fc;
+  color-scheme: dark;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.production-warehouse-pallet-option input:focus-visible {
+  border-color: #66d3e8;
+  outline: 2px solid #66d3e8;
+  outline-offset: 2px;
 }
 
 .production-warehouse-dispatch-list {
@@ -6872,18 +7105,117 @@ input {
 }
 
 .production-print-invoice {
+  max-width: 900px;
+  margin: 0 auto;
   color: #17212b;
   background: #fff;
   border-radius: 8px;
-  padding: 28px;
+  padding: 36px 40px;
+  box-shadow: 0 16px 42px rgba(0, 0, 0, 0.18);
+}
+
+.production-invoice-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  padding-bottom: 20px;
+  border-bottom: 2px solid #183247;
+}
+
+.production-invoice-brand {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  width: 220px;
+  min-height: 64px;
+}
+
+.production-invoice-brand img {
+  display: block;
+  width: 220px;
+  height: 64px;
+  object-fit: contain;
+  object-position: left center;
+}
+
+.production-invoice-brand.is-packstudio {
+  align-content: center;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: #142a3b;
+}
+
+.production-invoice-brand span {
+  color: #526170;
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+}
+
+.production-invoice-brand.is-packstudio span {
+  color: #fff;
+}
+
+.production-invoice-title {
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+  text-align: right;
+}
+
+.production-invoice-title > span {
+  color: #526170;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.14em;
+}
+
+.production-invoice-title h2 {
+  margin: 0;
+  color: #17212b;
+  font-size: 22px;
+  letter-spacing: 0.02em;
 }
 
 .production-print-invoice h2 {
-  margin: 7px 0 0;
   color: #17212b;
 }
 
+.production-print-invoice .production-delivery-note-details {
+  margin: 22px 0;
+}
+
+.production-print-invoice .production-delivery-note-table {
+  margin-top: 20px;
+}
+
+.production-print-invoice .production-delivery-note-table thead th {
+  color: #fff;
+  border-color: #183247;
+  background: #183247;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.production-print-invoice .production-delivery-note-table tfoot th {
+  text-align: right;
+}
+
+.production-print-invoice .production-delivery-note-table tfoot tr:first-child th {
+  padding-top: 14px;
+  border-top: 2px solid #183247;
+  color: #17212b;
+  font-size: 13px;
+}
+
+.production-print-invoice .production-delivery-note-table tfoot tr:first-child th:last-child {
+  font-size: 16px;
+}
+
 .production-print-invoice .production-invoice-disclaimer {
+  margin-top: 22px;
   color: #526170;
   border-color: #d5dde5;
   background: #f7f9fb;
@@ -8792,6 +9124,16 @@ input {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .production-invoice-header {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .production-invoice-title {
+    justify-items: start;
+    text-align: left;
+  }
+
   .production-sidebar-backdrop {
     position: fixed;
     z-index: 40;
@@ -9104,6 +9446,11 @@ input {
   body[data-print-target="invoice"] .production-print-invoice,
   body[data-print-target="invoice"] .production-print-invoice * {
     visibility: visible !important;
+  }
+
+  body[data-print-target="invoice"] .production-invoice-brand.is-packstudio {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 
   body[data-print-target="job-sheet"] .production-job-sheet,
@@ -9881,6 +10228,14 @@ input {
   color: #203449;
 }
 
+:root[data-theme="light"] .production-dashboard-shell .production-warehouse-pallet-option input {
+  border-color: #71869a;
+  background: #ffffff;
+  color: #172f46;
+  color-scheme: light;
+  box-shadow: inset 0 1px 2px rgba(27, 48, 69, 0.08);
+}
+
 :root[data-theme="light"] .production-dashboard-shell :is(input, textarea)::placeholder,
 :root[data-theme="light"] .auth-page :is(input, textarea)::placeholder,
 :root[data-theme="light"] .account-page :is(input, textarea)::placeholder,
@@ -10546,6 +10901,16 @@ input {
   color: #526579;
 }
 
+:root[data-theme="light"] .production-dashboard-shell .production-quality-check-row {
+  border-color: #d8e2ec;
+  background: transparent;
+}
+
+:root[data-theme="light"] .production-dashboard-shell .production-quality-inspection-form {
+  border-color: transparent;
+  background: transparent;
+}
+
 :root[data-theme="light"] .production-order-booking-field input,
 :root[data-theme="light"] .production-order-booking-field select,
 :root[data-theme="light"] .production-order-booking-field textarea {
@@ -10722,6 +11087,54 @@ input {
 }
 
 @media (max-width: 720px) {
+  .account-page-company-workspace .account-header,
+  .account-page-company-workspace .account-content {
+    width: min(100% - 32px, 1120px);
+  }
+
+  .account-page-company-workspace .account-content {
+    gap: 14px;
+    padding: 28px 0 56px;
+  }
+
+  .account-page-company-workspace .company-workspace-intro {
+    padding: 21px;
+  }
+
+  .account-page-company-workspace .account-profile-card {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    padding: 19px;
+  }
+
+  .account-page-company-workspace .company-workspace-section-heading {
+    padding: 0 0 13px;
+    border-right: 0;
+    border-bottom: 1px solid rgba(165, 190, 214, 0.13);
+  }
+
+  .account-page-company-workspace .company-details-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .account-page-company-workspace .company-delivery-setup-groups {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .account-page-company-workspace .company-address-field,
+  .account-page-company-workspace .company-save-button,
+  .account-page-company-workspace .company-hr-settings-form .company-save-button {
+    grid-column: auto;
+  }
+
+  .account-page-company-workspace .company-save-button {
+    width: 100%;
+  }
+
+  .account-page-company-workspace .account-header-links {
+    gap: 10px;
+  }
+
   .account-page-embedded .account-profile-form {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -10837,6 +11250,70 @@ input {
   color: #60758a;
 }
 
+:root[data-theme="light"] .account-page-company-workspace .company-workspace-intro {
+  border-color: #d7e3ed;
+  background:
+    radial-gradient(ellipse at 100% 0, rgba(52, 150, 195, 0.09), transparent 25rem),
+    linear-gradient(145deg, #ffffff, #f5f9fc);
+  box-shadow: 0 8px 24px rgba(36, 61, 86, 0.05);
+}
+
+:root[data-theme="light"] .account-page-company-workspace .company-workspace-intro h1 {
+  color: #20384f;
+}
+
+:root[data-theme="light"] .account-page-company-workspace .company-workspace-intro p {
+  color: #60758a;
+}
+
+:root[data-theme="light"] .account-page-company-workspace .account-profile-card {
+  border-color: #d8e2ec;
+  background: #ffffff;
+  color: #344b61;
+  box-shadow: 0 5px 16px rgba(36, 61, 86, 0.06);
+}
+
+:root[data-theme="light"] .account-page-company-workspace .company-workspace-section-heading {
+  border-color: #e0e8ef;
+}
+
+:root[data-theme="light"] .account-page-company-workspace .company-workspace-section-heading .account-plan-kicker {
+  color: #126b99;
+}
+
+:root[data-theme="light"] .account-page-company-workspace .company-workspace-section-heading :is(h2, p) {
+  color: #20384f;
+}
+
+:root[data-theme="light"] .account-page-company-workspace .company-workspace-section-heading p {
+  color: #60758a;
+}
+
+:root[data-theme="light"] .account-page-company-workspace .company-hr-settings-form .company-employee-number-setting {
+  border-color: #d4e5ef;
+  background: #f5fafc;
+}
+
+:root[data-theme="light"] .account-page-company-workspace .company-delivery-setup-group {
+  border-color: #d8e2ec;
+  background: #f7fafc;
+}
+
+:root[data-theme="light"] .account-page-company-workspace .company-delivery-setup-group h3,
+:root[data-theme="light"] .account-page-company-workspace .company-delivery-record-list strong {
+  color: #20384f;
+}
+
+:root[data-theme="light"] .account-page-company-workspace .company-delivery-record-list li {
+  border-color: #d8e2ec;
+  background: #ffffff;
+}
+
+:root[data-theme="light"] .account-page-company-workspace .company-delivery-record-list span,
+:root[data-theme="light"] .account-page-company-workspace .company-delivery-empty {
+  color: #60758a;
+}
+
 :root[data-theme="light"] .production-dashboard-shell .account-page-embedded-company .account-company-details div,
 :root[data-theme="light"] .production-dashboard-shell .account-page-embedded-company .company-member-list li,
 :root[data-theme="light"] .production-dashboard-shell .company-team-access-panel .company-member-list li {
@@ -10860,15 +11337,27 @@ input {
   color: #203449;
 }
 
-:root[data-theme="light"] .production-dashboard-shell .account-page-embedded-company .company-member-list li > span:first-child,
+:root[data-theme="light"] .production-dashboard-shell .account-page-embedded-company .company-member-list li .company-member-identity > span:first-child,
 :root[data-theme="light"] .production-dashboard-shell .account-page-embedded-company .company-pending-invitations h3,
-:root[data-theme="light"] .production-dashboard-shell .company-team-access-panel .company-member-list li > span:first-child,
+:root[data-theme="light"] .production-dashboard-shell .company-team-access-panel .company-member-identity > span:first-child,
 :root[data-theme="light"] .production-dashboard-shell .company-team-access-panel .company-pending-invitations h3 {
   color: #20384f;
 }
 
-:root[data-theme="light"] .production-dashboard-shell .account-page-embedded-company .company-member-list li > span:nth-child(2) {
+:root[data-theme="light"] .production-dashboard-shell .account-page-embedded-company .company-member-list li .company-member-identity > span:nth-child(2),
+:root[data-theme="light"] .production-dashboard-shell .company-team-access-panel .company-member-identity > span:nth-child(2),
+:root[data-theme="light"] .production-dashboard-shell .company-team-access-panel .company-member-list li > span:nth-child(2) {
   color: #60758a;
+}
+
+:root[data-theme="light"] .production-dashboard-shell .company-member-title-form label {
+  color: #60758a;
+}
+
+:root[data-theme="light"] .production-dashboard-shell .company-member-title-form select {
+  border-color: #cbd8e4;
+  background: #ffffff;
+  color: #203449;
 }
 
 :root[data-theme="light"] .production-dashboard-shell .account-page-embedded-company .company-member-list li > strong,

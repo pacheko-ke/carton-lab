@@ -51,6 +51,29 @@ export async function POST(request: Request, { params }: RouteContext) {
       });
       if (!job) return { error: "Select a job from this workspace", status: 404 as const };
 
+      const [vehicle, driver, route] = await Promise.all([
+        transaction.productionDeliveryVehicle.findFirst({
+          where: { id: body.vehicleId, workspaceId },
+          select: { registration: true },
+        }),
+        transaction.productionDeliveryDriver.findFirst({
+          where: { id: body.driverId, workspaceId },
+          select: { name: true },
+        }),
+        body.routeId
+          ? transaction.productionDeliveryRoute.findFirst({
+              where: { id: body.routeId, workspaceId },
+              select: { name: true, destination: true },
+            })
+          : Promise.resolve(null),
+      ]);
+      if (!vehicle || !driver || (body.routeId && !route)) {
+        return {
+          error: "Choose a registered vehicle and driver, and a route from this workspace",
+          status: 400 as const,
+        };
+      }
+
       const latestFinalInspection = await transaction.productionQualityInspection.findFirst({
         where: { workspaceId, jobId: job.id, inspectionType: "FINAL" },
         orderBy: { inspectedAt: "desc" },
@@ -93,9 +116,9 @@ export async function POST(request: Request, { params }: RouteContext) {
           dispatchNo: createDocumentNumber("DSP"),
           deliveryNoteNo: createDocumentNumber("DN"),
           status: "DISPATCHED",
-          vehicleRegistration: body.vehicleRegistration.trim(),
-          driverName: body.driverName.trim(),
-          route: body.route.trim(),
+          vehicleRegistration: vehicle.registration,
+          driverName: driver.name,
+          route: route ? `${route.name} - ${route.destination}` : "",
           notes: body.notes.trim(),
           lines: {
             create: body.lines.map((line) => ({

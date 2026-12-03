@@ -1,8 +1,11 @@
-import { randomUUID } from "node:crypto";
 import {
   canBookProductionOrders,
   canEditProductionJobs,
 } from "@/lib/production-data";
+import {
+  createProductionJobSheetNumber,
+  getProductionJobSheetSeriesPrefix,
+} from "@/lib/production-job-number";
 import { validateProductionQuoteConversion } from "@/lib/production-quote-data";
 import {
   getProductionWorkspaceMembership,
@@ -14,12 +17,6 @@ import { notifyOriginationOfNewJob } from "@/lib/production-notifications";
 import { NextResponse } from "next/server";
 
 type RouteContext = { params: Promise<{ workspaceId: string; quoteId: string }> };
-
-function createJobSheetNumber(): string {
-  const date = new Date().toISOString().slice(0, 10).replaceAll("-", "");
-  const suffix = randomUUID().replaceAll("-", "").slice(0, 6).toUpperCase();
-  return `JS-${date}-${suffix}`;
-}
 
 export async function POST(request: Request, { params }: RouteContext) {
   const user = await getVerifiedProductionUser();
@@ -95,6 +92,7 @@ export async function POST(request: Request, { params }: RouteContext) {
     );
   }
 
+  const jobSheetSeriesPrefix = await getProductionJobSheetSeriesPrefix(workspaceId);
   const jobs = await prisma.$transaction(async (transaction) => {
     const updated = await transaction.productionQuote.updateMany({
       where: {
@@ -120,7 +118,7 @@ export async function POST(request: Request, { params }: RouteContext) {
           quoteId: quote.id,
           createdByUserId: user.id,
           data: {
-            jobNo: createJobSheetNumber(),
+            jobNo: createProductionJobSheetNumber(jobSheetSeriesPrefix),
             workflowStage: "Order Booking",
             issueDate: now.toISOString().slice(0, 10),
             documentType: "JOB",

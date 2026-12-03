@@ -1,5 +1,7 @@
 import { prisma } from "@/lib/prisma";
 
+export const DEFAULT_COMPANY_TRIAL_TAX_PIN = "A000000000";
+
 export const companyDetailsSelect = {
   id: true,
   name: true,
@@ -10,10 +12,23 @@ export const companyDetailsSelect = {
   timezone: true,
   currency: true,
   logoUrl: true,
+  taxPin: true,
   employeeNumberNext: true,
   hrDepartments: true,
   hrJobTitles: true,
   hrWorkAreas: true,
+  artworkVersionFormat: true,
+  jobSheetSeriesPrefix: true,
+  warehouseUnitsPerBundle: true,
+  warehouseBundlesPerPallet: true,
+  subscriptions: {
+    select: {
+      providerPlanId: true,
+      status: true,
+      currentPeriodEnd: true,
+      cancelAtPeriodEnd: true,
+    },
+  },
 } as const;
 
 export async function getCompanyMembership(userId: string) {

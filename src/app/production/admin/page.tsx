@@ -43,6 +43,10 @@ import {
   normalizeProductionMachineSlug,
 } from "@/lib/production-machine-viewer-shared";
 import { isValidMachineViewerSessionToken } from "@/lib/production-machine-viewer-security";
+import {
+  DEFAULT_WAREHOUSE_BUNDLES_PER_PALLET,
+  DEFAULT_WAREHOUSE_UNITS_PER_BUNDLE,
+} from "@/lib/production-warehouse-data";
 import { Prisma } from "@prisma/client";
 import ProductionDashboard, {
   MachineViewerPinGate,
@@ -196,8 +200,12 @@ type ProductionAdminPageProps = {
     invited?: string | string[];
     inviteNotice?: string | string[];
     membershipRevoked?: string | string[];
+    memberTitleUpdated?: string | string[];
     companyInvitation?: string | string[];
     hrSettingsUpdated?: string | string[];
+    productionSettingsUpdated?: string | string[];
+    taxPinRequired?: string | string[];
+    deliverySetupUpdated?: string | string[];
   }>;
 };
 
@@ -377,6 +385,7 @@ async function AuthenticatedProductionAdminPage({
         select: {
           id: true,
           name: true,
+          logoUrl: true,
           employeeNumberNext: true,
           hrDepartments: true,
           hrJobTitles: true,
@@ -387,6 +396,7 @@ async function AuthenticatedProductionAdminPage({
   const workspaces: ProductionDashboardWorkspace[] = companies.map((company) => ({
     id: company.id,
     name: company.name,
+    logoUrl: company.logoUrl,
     role,
     employeeNumberNext: company.employeeNumberNext,
     hrDepartments: company.hrDepartments,
@@ -1080,6 +1090,7 @@ async function AuthenticatedProductionAdminPage({
             phone: true,
             email: true,
             address: true,
+            vatExempt: true,
           },
         }),
       ])
@@ -1560,6 +1571,7 @@ async function AuthenticatedProductionAdminPage({
           dispatchId: true,
           invoiceNo: true,
           customerName: true,
+          vatExempt: true,
           jobNo: true,
           customerPO: true,
           status: true,
@@ -1767,6 +1779,9 @@ async function AuthenticatedProductionAdminPage({
               searchParams={Promise.resolve({
                 updated: params.updated,
                 hrSettingsUpdated: params.hrSettingsUpdated,
+                productionSettingsUpdated: params.productionSettingsUpdated,
+                taxPinRequired: params.taxPinRequired,
+                deliverySetupUpdated: params.deliverySetupUpdated,
               })}
             />
           )
@@ -1779,6 +1794,7 @@ async function AuthenticatedProductionAdminPage({
             <CompanyTeamAccessContent
               invited={params.invited === "1"}
               membershipRevoked={params.membershipRevoked === "1"}
+              memberTitleUpdated={params.memberTitleUpdated === "1"}
               inviteNotice={
                 typeof params.inviteNotice === "string" ? params.inviteNotice : ""
               }
@@ -1797,6 +1813,10 @@ async function AuthenticatedProductionAdminPage({
       canManageMachineViewerPins={canManageMachineViewerPins}
       companyDetailsUpdated={params.updated === "1"}
       companyHrSettingsUpdated={params.hrSettingsUpdated === "1"}
+      productionSettingsUpdated={params.productionSettingsUpdated === "1"}
+      artworkVersionFormat={user.companyMembership?.company.artworkVersionFormat ?? "V{number}"}
+      defaultWarehouseUnitsPerBundle={user.companyMembership?.company.warehouseUnitsPerBundle ?? DEFAULT_WAREHOUSE_UNITS_PER_BUNDLE}
+      defaultWarehouseBundlesPerPallet={user.companyMembership?.company.warehouseBundlesPerPallet ?? DEFAULT_WAREHOUSE_BUNDLES_PER_PALLET}
       companyInvitationAccepted={companyInvitationNotice === "accepted"}
       openAccessControlOnLoad={openAccessControlOnLoad}
       accountName={

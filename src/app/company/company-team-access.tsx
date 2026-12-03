@@ -2,17 +2,22 @@ import { redirect } from "next/navigation";
 import { requireVerifiedUser } from "@/lib/account";
 import { getCompanyMembership } from "@/lib/company";
 import { prisma } from "@/lib/prisma";
-import { inviteCompanyMember } from "./actions";
+import {
+  inviteCompanyMember,
+  updateCompanyMemberTitle,
+} from "./actions";
 import RevokeCompanyMemberButton from "./revoke-company-member-button";
 
 export default async function CompanyTeamAccessContent({
   invited = false,
   inviteNotice = "",
   membershipRevoked = false,
+  memberTitleUpdated = false,
 }: {
   invited?: boolean;
   inviteNotice?: string;
   membershipRevoked?: boolean;
+  memberTitleUpdated?: boolean;
 }) {
   const user = await requireVerifiedUser();
   const membership = await getCompanyMembership(user.id);
@@ -35,6 +40,7 @@ export default async function CompanyTeamAccessContent({
         expiresAt: true,
         acceptedAt: true,
         declinedAt: true,
+        title: true,
       },
       orderBy: { createdAt: "desc" },
       take: 50,
@@ -75,11 +81,38 @@ export default async function CompanyTeamAccessContent({
       {membershipRevoked && (
         <p className="account-notice" role="status">Company membership revoked. That member no longer has access to this workspace.</p>
       )}
+      {memberTitleUpdated && (
+        <p className="account-notice" role="status">Company member title updated.</p>
+      )}
       <ul className="account-company-member-list company-member-list">
         {members.map((entry) => (
           <li key={entry.id}>
-            <span>{entry.user.name || entry.user.email || "Company member"}</span>
-            <span>{entry.user.email || ""}</span>
+            <div className="company-member-identity">
+              <span>{entry.user.name || entry.user.email || "Company member"}</span>
+              <span>{entry.user.email || ""}</span>
+            </div>
+            <form action={updateCompanyMemberTitle} className="company-member-title-form">
+              <input name="membershipId" type="hidden" value={entry.id} />
+              <label htmlFor={`company-member-title-${entry.id}`}>
+                Member title
+                <select
+                  defaultValue={entry.title}
+                  id={`company-member-title-${entry.id}`}
+                  name="title"
+                >
+                  <option value="">No title</option>
+                  {entry.title && !membership.company.hrJobTitles.includes(entry.title) && (
+                    <option value={entry.title}>{entry.title} (not in title list)</option>
+                  )}
+                  {membership.company.hrJobTitles.map((title) => (
+                    <option key={title} value={title}>{title}</option>
+                  ))}
+                </select>
+              </label>
+              <button className="button company-member-title-submit" type="submit">
+                Save
+              </button>
+            </form>
             <div className="company-member-actions">
               <strong>{entry.role}</strong>
               {entry.userId !== user.id && (
@@ -106,6 +139,16 @@ export default async function CompanyTeamAccessContent({
             <option value="OWNER">Owner</option>
           </select>
         </label>
+        <label className="account-profile-field" htmlFor="invite-title">
+          Member title
+          <span>Manage available titles in Company Workspace &gt; Employee setup.</span>
+          <select defaultValue="" id="invite-title" name="title">
+            <option value="">No title</option>
+            {membership.company.hrJobTitles.map((title) => (
+              <option key={title} value={title}>{title}</option>
+            ))}
+          </select>
+        </label>
         <button className="button button-large company-invite-submit" type="submit">Send invitation</button>
       </form>
 
@@ -115,7 +158,10 @@ export default async function CompanyTeamAccessContent({
           <ul className="account-company-member-list company-member-list">
             {invitations.map((invitation) => (
               <li key={invitation.id}>
-                <span>{invitation.email}</span>
+                <div className="company-member-identity">
+                  <span>{invitation.email}</span>
+                  <span>{invitation.title || "No title"}</span>
+                </div>
                 <span>
                   {invitation.acceptedAt
                     ? `Accepted ${invitation.acceptedAt.toLocaleDateString()}`

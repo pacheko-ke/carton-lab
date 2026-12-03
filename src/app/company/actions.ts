@@ -6,11 +6,21 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireVerifiedUser } from "@/lib/account";
-import { getCompanyMembership } from "@/lib/company";
+import {
+  DEFAULT_COMPANY_TRIAL_TAX_PIN,
+  getCompanyMembership,
+} from "@/lib/company";
 import { assignDefaultAccessRole } from "@/lib/access-control";
 import { isValidEmail, normalizeEmail } from "@/lib/email-otp";
 import { sendResendEmail } from "@/lib/resend-email";
+import { hasPremiumSubscriptionAccess } from "@/lib/billing";
 import { parseProductionHrOptionList } from "@/lib/production-hr-data";
+import {
+  isValidProductionJobSheetSeriesPrefix,
+  MAX_PRODUCTION_JOB_SHEET_SERIES_PREFIX_LENGTH,
+  PRODUCTION_ARTWORK_VERSION_FORMATS,
+} from "@/lib/production-data";
+import { MAX_WAREHOUSE_PACKING_SIZE } from "@/lib/production-warehouse-data";
 
 function readText(formData: FormData, key: string, maxLength: number) {
   const value = formData.get(key);
@@ -22,6 +32,25 @@ function readText(formData: FormData, key: string, maxLength: number) {
     throw new Error(`${key} must be ${maxLength} characters or fewer.`);
   }
   return trimmed;
+}
+
+function readCompanyMemberTitle(
+  formData: FormData,
+  allowedTitles: string[],
+  currentTitle = "",
+) {
+  const value = formData.get("title");
+  if (typeof value !== "string") {
+    throw new Error("Choose a company member title.");
+  }
+  const title = value.trim();
+  if (
+    title.length > 80 ||
+    (title && !allowedTitles.includes(title) && title !== currentTitle)
+  ) {
+    throw new Error("Choose a title configured for this company.");
+  }
+  return title;
 }
 
 function redirectCompanyMemberNotice(
@@ -42,6 +71,24 @@ function redirectCompanyMembershipRevoked(): never {
   redirect("/production/admin?view=access-control&membershipRevoked=1");
 }
 
+function finishCompanyDeliverySetup(formData: FormData): never {
+  revalidatePath("/company");
+  revalidatePath("/production/admin");
+  if (formData.get("embeddedDashboard") === "true") {
+    redirect("/production/admin?view=company&deliverySetupUpdated=1");
+  }
+  redirect("/company?deliverySetupUpdated=1");
+}
+
+async function requireCompanyOwnerForDeliverySetup() {
+  const user = await requireVerifiedUser();
+  const membership = await getCompanyMembership(user.id);
+  if (!membership || membership.role !== "OWNER") {
+    throw new Error("Only the company owner can manage delivery records.");
+  }
+  return membership;
+}
+
 function companyFields(formData: FormData) {
   const name = readText(formData, "name", 120);
   const country = readText(formData, "country", 100);
@@ -51,9 +98,17 @@ function companyFields(formData: FormData) {
   const timezone = readText(formData, "timezone", 100);
   const currency = readText(formData, "currency", 3).toUpperCase();
   const logoUrl = readText(formData, "logoUrl", 2048);
+  const taxPinValue = formData.get("taxPin");
+  if (taxPinValue !== null && typeof taxPinValue !== "string") {
+    throw new Error("Company tax PIN must be text.");
+  }
+  const taxPin = (taxPinValue ?? DEFAULT_COMPANY_TRIAL_TAX_PIN)
+    .trim()
+    .replace(/\s+/g, " ")
+    .toUpperCase();
 
-  if (!name || !country || !isValidEmail(contactEmail)) {
-    throw new Error("Company name, country, and a valid contact email are required.");
+  if (!name || !country || !isValidEmail(contactEmail) || !taxPin || taxPin.length > 40) {
+    throw new Error("Company name, country, contact email, and a tax PIN of 40 characters or fewer are required.");
   }
   if (!/^[A-Z]{3}$/.test(currency)) {
     throw new Error("Currency must be a three-letter ISO currency code.");
@@ -84,6 +139,7 @@ function companyFields(formData: FormData) {
     timezone,
     currency,
     logoUrl: logoUrl || null,
+    taxPin,
   };
 }
 
@@ -116,12 +172,14 @@ async function createCompanyInvitation({
   companyName,
   email,
   role,
+  title,
   createdByUserId,
 }: {
   companyId: string;
   companyName: string;
   email: string;
   role: string;
+  title: string;
   createdByUserId: string;
 }) {
   const baseUrl = process.env.AUTH_URL ??
@@ -134,6 +192,7 @@ async function createCompanyInvitation({
       companyId,
       email,
       role,
+      title,
       tokenHash,
       createdByUserId,
       expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
@@ -221,6 +280,15 @@ export async function updateCompanyDetails(formData: FormData) {
   }
 
   const details = companyFields(formData);
+  if (
+    hasPremiumSubscriptionAccess(membership.company.subscriptions) &&
+    details.taxPin === DEFAULT_COMPANY_TRIAL_TAX_PIN
+  ) {
+    if (formData.get("embeddedDashboard") === "true") {
+      redirect("/production/admin?view=company&taxPinRequired=1");
+    }
+    redirect("/company?taxPinRequired=1");
+  }
   await updateCompanyForOwner(user.id, membership.companyId, details);
   await prisma.user.updateMany({
     where: { companyMembership: { is: { companyId: membership.companyId } } },
@@ -276,6 +344,119 @@ export async function updateCompanyHrSettings(formData: FormData) {
   redirect("/company?hr-settings-updated=1");
 }
 
+export async function updateCompanyProductionSettings(formData: FormData) {
+  const user = await requireVerifiedUser();
+  const membership = await getCompanyMembership(user.id);
+  if (!membership || membership.role !== "OWNER") {
+    throw new Error("Only the company owner can update production settings.");
+  }
+
+  const artworkVersionFormat = formData.get("artworkVersionFormat");
+  const jobSheetSeriesPrefix = readText(
+    formData,
+    "jobSheetSeriesPrefix",
+    MAX_PRODUCTION_JOB_SHEET_SERIES_PREFIX_LENGTH,
+  ).toUpperCase();
+  const warehouseUnitsPerBundleValue = formData.get("warehouseUnitsPerBundle");
+  const warehouseBundlesPerPalletValue = formData.get("warehouseBundlesPerPallet");
+  const warehouseUnitsPerBundle =
+    typeof warehouseUnitsPerBundleValue === "string" &&
+      /^[1-9]\d*$/.test(warehouseUnitsPerBundleValue)
+      ? Number(warehouseUnitsPerBundleValue)
+      : Number.NaN;
+  const warehouseBundlesPerPallet =
+    typeof warehouseBundlesPerPalletValue === "string" &&
+      /^[1-9]\d*$/.test(warehouseBundlesPerPalletValue)
+      ? Number(warehouseBundlesPerPalletValue)
+      : Number.NaN;
+  if (
+    typeof artworkVersionFormat !== "string" ||
+    !PRODUCTION_ARTWORK_VERSION_FORMATS.some(
+      (format) => format.value === artworkVersionFormat,
+    ) ||
+    !isValidProductionJobSheetSeriesPrefix(jobSheetSeriesPrefix) ||
+    !Number.isSafeInteger(warehouseUnitsPerBundle) ||
+    warehouseUnitsPerBundle > MAX_WAREHOUSE_PACKING_SIZE ||
+    !Number.isSafeInteger(warehouseBundlesPerPallet) ||
+    warehouseBundlesPerPallet > MAX_WAREHOUSE_PACKING_SIZE
+  ) {
+    throw new Error("Choose a supported artwork format, a valid job sheet prefix, and packing values from 1 to 100,000.");
+  }
+
+  await updateCompanyForOwner(user.id, membership.companyId, {
+    artworkVersionFormat,
+    jobSheetSeriesPrefix,
+    warehouseUnitsPerBundle,
+    warehouseBundlesPerPallet,
+  });
+
+  revalidatePath("/company");
+  revalidatePath("/production/admin");
+  if (formData.get("embeddedDashboard") === "true") {
+    redirect("/production/admin?view=company&productionSettingsUpdated=1");
+  }
+  redirect("/company?production-settings-updated=1");
+}
+
+export async function createCompanyDeliveryRoute(formData: FormData) {
+  const membership = await requireCompanyOwnerForDeliverySetup();
+  const name = readText(formData, "routeName", 100);
+  const destination = readText(formData, "routeDestination", 200);
+  if (!name || !destination) {
+    throw new Error("A route name and destination or area are required.");
+  }
+  const existing = await prisma.productionDeliveryRoute.findFirst({
+    where: { workspaceId: membership.companyId, name, destination },
+    select: { id: true },
+  });
+  if (existing) throw new Error("This delivery route is already registered.");
+
+  await prisma.productionDeliveryRoute.create({
+    data: { workspaceId: membership.companyId, name, destination },
+  });
+  finishCompanyDeliverySetup(formData);
+}
+
+export async function createCompanyDeliveryDriver(formData: FormData) {
+  const membership = await requireCompanyOwnerForDeliverySetup();
+  const name = readText(formData, "driverName", 120);
+  const phone = readText(formData, "driverPhone", 40);
+  const licenseNumber = readText(formData, "driverLicenseNumber", 60).toUpperCase();
+  if (!name || !phone || !licenseNumber) {
+    throw new Error("Driver name, phone, and license number are required.");
+  }
+  const existing = await prisma.productionDeliveryDriver.findFirst({
+    where: { workspaceId: membership.companyId, licenseNumber },
+    select: { id: true },
+  });
+  if (existing) throw new Error("This driver license is already registered.");
+
+  await prisma.productionDeliveryDriver.create({
+    data: { workspaceId: membership.companyId, name, phone, licenseNumber },
+  });
+  finishCompanyDeliverySetup(formData);
+}
+
+export async function createCompanyDeliveryVehicle(formData: FormData) {
+  const membership = await requireCompanyOwnerForDeliverySetup();
+  const registration = readText(formData, "vehicleRegistration", 40).toUpperCase();
+  const makeModel = readText(formData, "vehicleMakeModel", 100);
+  const capacity = readText(formData, "vehicleCapacity", 80);
+  if (!registration || !makeModel || !capacity) {
+    throw new Error("Vehicle registration, make/model, and capacity are required.");
+  }
+  const existing = await prisma.productionDeliveryVehicle.findFirst({
+    where: { workspaceId: membership.companyId, registration },
+    select: { id: true },
+  });
+  if (existing) throw new Error("This vehicle registration is already registered.");
+
+  await prisma.productionDeliveryVehicle.create({
+    data: { workspaceId: membership.companyId, registration, makeModel, capacity },
+  });
+  finishCompanyDeliverySetup(formData);
+}
+
 export async function inviteCompanyMember(formData: FormData) {
   const user = await requireVerifiedUser();
   const membership = await getCompanyMembership(user.id);
@@ -285,6 +466,7 @@ export async function inviteCompanyMember(formData: FormData) {
 
   const email = normalizeEmail(readText(formData, "email", 254));
   const role = readText(formData, "role", 10);
+  const title = readCompanyMemberTitle(formData, membership.company.hrJobTitles);
   if (!isValidEmail(email)) throw new Error("Enter a valid email address.");
   if (role !== "OWNER" && role !== "ADMIN" && role !== "MEMBER") {
     throw new Error("Choose a valid company role.");
@@ -320,6 +502,7 @@ export async function inviteCompanyMember(formData: FormData) {
     companyName: membership.company.name,
     email,
     role,
+    title,
     createdByUserId: user.id,
   });
 
@@ -329,6 +512,40 @@ export async function inviteCompanyMember(formData: FormData) {
     redirectCompanyMemberNotice("invite-url-missing");
   }
   redirectCompanyInvitationCreated();
+}
+
+export async function updateCompanyMemberTitle(formData: FormData) {
+  const user = await requireVerifiedUser();
+  const ownerMembership = await getCompanyMembership(user.id);
+  if (!ownerMembership || ownerMembership.role !== "OWNER") {
+    throw new Error("Only the company owner can update member titles.");
+  }
+
+  const membershipId = readText(formData, "membershipId", 100);
+  if (!membershipId) throw new Error("A company membership is required.");
+  const currentMembership = await prisma.companyMembership.findFirst({
+    where: { id: membershipId, companyId: ownerMembership.companyId },
+    select: { title: true },
+  });
+  if (!currentMembership) {
+    throw new Error("The selected membership does not belong to your company.");
+  }
+  const title = readCompanyMemberTitle(
+    formData,
+    ownerMembership.company.hrJobTitles,
+    currentMembership.title,
+  );
+  const updated = await prisma.companyMembership.updateMany({
+    where: { id: membershipId, companyId: ownerMembership.companyId },
+    data: { title },
+  });
+  if (updated.count !== 1) {
+    throw new Error("The company member title could not be updated.");
+  }
+
+  revalidatePath("/company");
+  revalidatePath("/production/admin");
+  redirect("/production/admin?view=access-control&memberTitleUpdated=1");
 }
 
 export async function revokeCompanyMember(formData: FormData) {
@@ -427,6 +644,7 @@ export async function acceptCompanyInvitation(token: string) {
         companyId: invitation.company.id,
         userId: user.id,
         role: invitation.role,
+        title: invitation.title,
       },
     });
     await assignCompanyAccessRoles(transaction, user.id);
@@ -473,6 +691,7 @@ export async function respondToCompanyInvitation(formData: FormData) {
       id: true,
       companyId: true,
       role: true,
+      title: true,
       company: { select: { name: true } },
     },
   });
@@ -505,6 +724,7 @@ export async function respondToCompanyInvitation(formData: FormData) {
         companyId: invitation.companyId,
         userId: user.id,
         role: invitation.role,
+        title: invitation.title,
       },
     });
     await assignCompanyAccessRoles(transaction, user.id);

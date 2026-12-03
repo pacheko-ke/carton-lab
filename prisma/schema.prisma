@@ -82,29 +82,34 @@ model User {
 }
 
 model Company {
-  id                   String              @id @default(cuid())
-  name                 String
-  country              String
-  contactEmail         String
-  contactPhone         String              @default("")
-  address              String              @default("")
-  timezone             String              @default("Africa/Nairobi")
-  currency             String              @default("KES")
-  logoUrl              String?
-  employeeNumberNext   Int                 @default(1)
-  hrDepartments        String[]            @default([])
-  hrJobTitles          String[]            @default([])
-  hrWorkAreas          String[]            @default([])
-  premiumAccessGranted Boolean             @default(false)
-  trialEndsAt          DateTime?
-  createdAt            DateTime            @default(now())
-  updatedAt            DateTime            @updatedAt
-  memberships          CompanyMembership[]
-  invitations          CompanyInvitation[]
-  keylineBookmarks     KeylineBookmark[]
-  subscriptions        Subscription[]
-  billingCheckouts     BillingCheckout[]
-  billingPayments      BillingPayment[]
+  id                        String              @id @default(cuid())
+  name                      String
+  country                   String
+  contactEmail              String
+  contactPhone              String              @default("")
+  address                   String              @default("")
+  timezone                  String              @default("Africa/Nairobi")
+  currency                  String              @default("KES")
+  logoUrl                   String?
+  taxPin                    String              @default("A000000000")
+  employeeNumberNext        Int                 @default(1)
+  hrDepartments             String[]            @default([])
+  hrJobTitles               String[]            @default([])
+  hrWorkAreas               String[]            @default([])
+  artworkVersionFormat      String              @default("V{number}")
+  jobSheetSeriesPrefix      String              @default("JS")
+  warehouseUnitsPerBundle   Int                 @default(20)
+  warehouseBundlesPerPallet Int                 @default(30)
+  premiumAccessGranted      Boolean             @default(false)
+  trialEndsAt               DateTime?
+  createdAt                 DateTime            @default(now())
+  updatedAt                 DateTime            @updatedAt
+  memberships               CompanyMembership[]
+  invitations               CompanyInvitation[]
+  keylineBookmarks          KeylineBookmark[]
+  subscriptions             Subscription[]
+  billingCheckouts          BillingCheckout[]
+  billingPayments           BillingPayment[]
 
   @@index([name])
 }
@@ -114,6 +119,7 @@ model CompanyMembership {
   companyId String
   userId    String   @unique
   role      String   @default("MEMBER")
+  title     String   @default("")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
@@ -127,6 +133,7 @@ model CompanyInvitation {
   companyId       String
   email           String
   role            String    @default("MEMBER")
+  title           String    @default("")
   tokenHash       String    @unique
   createdByUserId String
   expiresAt       DateTime
@@ -1063,6 +1070,44 @@ model ProductionDispatch {
   @@index([jobId, dispatchedAt])
 }
 
+model ProductionDeliveryRoute {
+  id          String   @id @default(cuid())
+  workspaceId String
+  name        String
+  destination String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([workspaceId, name, destination])
+  @@index([workspaceId, name])
+}
+
+model ProductionDeliveryDriver {
+  id            String   @id @default(cuid())
+  workspaceId   String
+  name          String
+  phone         String
+  licenseNumber String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([workspaceId, licenseNumber])
+  @@index([workspaceId, name])
+}
+
+model ProductionDeliveryVehicle {
+  id          String   @id @default(cuid())
+  workspaceId String
+  registration String
+  makeModel   String
+  capacity    String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([workspaceId, registration])
+  @@index([workspaceId, registration])
+}
+
 model ProductionDispatchLine {
   id         String                    @id @default(cuid())
   dispatchId String
@@ -1084,6 +1129,7 @@ model ProductionInvoice {
   createdByUserId String?
   invoiceNo       String
   customerName    String
+  vatExempt       Boolean                    @default(false)
   jobNo           String
   customerPO      String                     @default("")
   status          String                     @default("OPEN")
@@ -1178,6 +1224,7 @@ model ProductionCustomer {
   createdByUserId String?
   name            String
   kraPin          String?
+  vatExempt       Boolean             @default(false)
   contactPerson   String?
   phone           String?
   email           String?

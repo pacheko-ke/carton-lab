@@ -1,6 +1,57 @@
 export const MAX_ARTWORK_FILE_BYTES = 5 * 1024 * 1024;
 export const MAX_ARTWORK_REVISION_COMMENT_LENGTH = 500;
 export const MAX_PRODUCTION_JOB_FLAG_REASON_LENGTH = 1000;
+export const DEFAULT_PRODUCTION_JOB_SHEET_SERIES_PREFIX = "JS";
+export const MAX_PRODUCTION_JOB_SHEET_SERIES_PREFIX_LENGTH = 12;
+
+export function isValidProductionJobSheetSeriesPrefix(
+  value: unknown,
+): value is string {
+  return typeof value === "string" &&
+    value.length > 0 &&
+    value.length <= MAX_PRODUCTION_JOB_SHEET_SERIES_PREFIX_LENGTH &&
+    /^[A-Z0-9]+(?:-[A-Z0-9]+)*$/.test(value);
+}
+
+export function formatProductionJobSheetNumber(
+  seriesPrefix: string,
+  date: string,
+  suffix: string,
+): string {
+  if (!isValidProductionJobSheetSeriesPrefix(seriesPrefix)) {
+    throw new RangeError("Invalid job sheet series prefix.");
+  }
+  if (!/^\d{8}$/.test(date) || !/^[A-F0-9]{6}$/i.test(suffix)) {
+    throw new RangeError("Invalid job sheet date or random suffix.");
+  }
+  return `${seriesPrefix}-${date}-${suffix.toUpperCase()}`;
+}
+
+export const PRODUCTION_ARTWORK_VERSION_FORMATS = [
+  { value: "V{number}", label: "V1, V2, V3" },
+  { value: "V{number:02}", label: "V01, V02, V03" },
+  { value: "REV-{number}", label: "REV-1, REV-2, REV-3" },
+  { value: "REV-{number:02}", label: "REV-01, REV-02, REV-03" },
+] as const;
+
+export function formatProductionArtworkVersion(
+  version: number,
+  format: string,
+): string {
+  const number = String(version);
+  switch (format) {
+    case "V{number:02}":
+      return `V${number.padStart(2, "0")}`;
+    case "REV-{number}":
+      return `REV-${number}`;
+    case "REV-{number:02}":
+      return `REV-${number.padStart(2, "0")}`;
+    case "V{number}":
+    default:
+      return `V${number}`;
+  }
+}
+
 export const PRODUCTION_WORKFLOW_STAGES = [
   "Order Booking",
   "Origination",
@@ -435,6 +486,7 @@ export function validateProductionOperationSchedule(
 export type ProductionCustomerInput = {
   name: string;
   kraPin?: string;
+  vatExempt?: boolean;
   contactPerson: string;
   phone: string;
   email: string;
@@ -450,6 +502,7 @@ export function validateProductionCustomer(value: unknown): value is ProductionC
   return (
     isNonEmptyString(value.name, 120) &&
     (value.kraPin === undefined || isBoundedString(value.kraPin, 20)) &&
+    (value.vatExempt === undefined || typeof value.vatExempt === "boolean") &&
     isBoundedString(value.contactPerson, 120) &&
     isBoundedString(value.phone, 40) &&
     isBoundedString(value.email, 254) &&

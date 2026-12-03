@@ -1,0 +1,5 @@
+ALTER TABLE "CompanyMembership"
+ADD COLUMN "title" TEXT NOT NULL DEFAULT '';
+
+ALTER TABLE "CompanyInvitation"
+ADD COLUMN "title" TEXT NOT NULL DEFAULT '';

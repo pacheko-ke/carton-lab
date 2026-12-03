@@ -19,6 +19,7 @@ const customerSelection = {
   id: true,
   name: true,
   kraPin: true,
+  vatExempt: true,
   contactPerson: true,
   phone: true,
   email: true,
@@ -78,6 +79,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
       phone: body.phone.trim() || null,
       email: body.email.trim().toLowerCase() || null,
       address: body.address.trim() || null,
+      ...(body.vatExempt === undefined ? {} : { vatExempt: body.vatExempt }),
     },
     select: customerSelection,
   });

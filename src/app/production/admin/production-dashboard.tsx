@@ -50,6 +50,7 @@ import {
   FiUsers,
   FiX,
 } from "react-icons/fi";
+import Image from "next/image";
 import BrandLogo from "@/app/brand-logo";
 import {
   getProductionOperationBalance,
@@ -72,6 +73,7 @@ import {
   canViewProductionDispatch,
   canViewProductionPlanning,
   hasProductionRole,
+  formatProductionArtworkVersion,
   isProductionOriginationQueueStage,
   isProductionOperation,
   isProductionOperationStatus,
@@ -105,6 +107,8 @@ import {
   PRODUCTION_PAYMENT_METHODS,
 } from "@/lib/production-invoice-data";
 import {
+  DEFAULT_WAREHOUSE_BUNDLES_PER_PALLET,
+  DEFAULT_WAREHOUSE_UNITS_PER_BUNDLE,
   MAX_WAREHOUSE_PALLETS_PER_RECEIPT,
   MAX_WAREHOUSE_PACKING_SIZE,
   receivableFinishedGoodsQuantity,
@@ -153,6 +157,7 @@ import {
 export type ProductionDashboardWorkspace = {
   id: string;
   name: string;
+  logoUrl: string | null;
   role: string;
   employeeNumberNext: number;
   hrDepartments: string[];
@@ -437,6 +442,7 @@ export type ProductionDashboardCustomer = {
   id: string;
   name: string;
   kraPin: string | null;
+  vatExempt: boolean;
   contactPerson: string | null;
   phone: string | null;
   email: string | null;
@@ -580,6 +586,7 @@ export type ProductionDashboardInvoice = {
   dispatchId: string;
   invoiceNo: string;
   customerName: string;
+  vatExempt: boolean;
   jobNo: string;
   jobName: string;
   customerPO: string;
@@ -820,7 +827,11 @@ type Props = {
   canManageMachineViewerPins: boolean;
   companyDetailsUpdated: boolean;
   companyHrSettingsUpdated: boolean;
+  productionSettingsUpdated: boolean;
   companyInvitationAccepted: boolean;
+  artworkVersionFormat: string;
+  defaultWarehouseUnitsPerBundle: number;
+  defaultWarehouseBundlesPerPallet: number;
   openAccessControlOnLoad: boolean;
   accountName: string;
   profile: {
@@ -1005,6 +1016,7 @@ function JobTable({
   showWorkspace = true,
   showPrintingMachine = false,
   printingMachineForJob,
+  artworkVersionFormat = "V{number}",
   canOpenJobSheet = true,
   canOpenJobSheetForJob,
   jobNameOpensArtworkHistory = false,
@@ -1029,6 +1041,7 @@ function JobTable({
   showWorkspace?: boolean;
   showPrintingMachine?: boolean;
   printingMachineForJob?: (job: ProductionDashboardJob) => string;
+  artworkVersionFormat?: string;
   onArtworkUploaded?: () => void;
   onArtworkHistory?: (job: ProductionDashboardJob) => void;
   onRegisterArtworkUploadTrigger?: (
@@ -1130,7 +1143,13 @@ function JobTable({
                 />
               </td>
               {showArtwork && (
-                <td>{job.plainArtwork ? "Plain" : job.latestArtworkVersion ? `V${job.latestArtworkVersion}` : "—"}</td>
+                <td>
+                  {job.plainArtwork
+                    ? "Plain"
+                    : job.latestArtworkVersion
+                      ? formatProductionArtworkVersion(job.latestArtworkVersion, artworkVersionFormat)
+                      : "—"}
+                </td>
               )}
               {showDelivery && <td>{formatDate(job.deliveryDate)}</td>}
               <td className="production-number-cell">
@@ -1502,6 +1521,7 @@ function isProductionDashboardCustomer(value: unknown): value is ProductionDashb
     typeof value.id === "string" &&
     typeof value.name === "string" &&
     (value.kraPin === null || typeof value.kraPin === "string") &&
+    typeof value.vatExempt === "boolean" &&
     (value.contactPerson === null || typeof value.contactPerson === "string") &&
     (value.phone === null || typeof value.phone === "string") &&
     (value.email === null || typeof value.email === "string") &&
@@ -1517,12 +1537,14 @@ function ProductionProductCatalog({
   customers,
   cartonTypes,
   canEdit,
+  artworkVersionFormat,
   routerRefresh,
 }: {
   workspaceId: string;
   customers: ProductionDashboardCustomer[];
   cartonTypes: string[];
   canEdit: boolean;
+  artworkVersionFormat: string;
   routerRefresh: () => void;
 }) {
   const [items, setItems] = useState<ProductionDashboardItem[]>([]);
@@ -1659,6 +1681,7 @@ function ProductionProductCatalog({
                   <td>{item.length} × {item.width} × {item.height} {item.unit}</td>
                   <td>
                     <ProductArtworkHistory
+                      artworkVersionFormat={artworkVersionFormat}
                       itemId={item.id}
                       workspaceId={workspaceId}
                     />
@@ -3756,6 +3779,7 @@ function MachineStationsViewer({
   initialMachineName,
   initialPinVerified,
   isAdmin,
+  artworkVersionFormat,
   onSaved,
 }: {
   workspaces: ProductionDashboardWorkspace[];
@@ -3767,6 +3791,7 @@ function MachineStationsViewer({
   initialMachineName: string;
   initialPinVerified: boolean;
   isAdmin: boolean;
+  artworkVersionFormat: string;
   onSaved: () => void;
 }) {
   const accessibleWorkspaceIds = new Set(workspaces.map((workspace) => workspace.id));
@@ -4174,6 +4199,7 @@ function MachineStationsViewer({
                         <p className="production-station-error" role="alert">{artworkError}</p>
                       ) : artworkAttachments.length ? (
                         <ProductionJobSheetArtworkPreviews
+                          artworkVersionFormat={artworkVersionFormat}
                           attachments={artworkAttachments}
                           stationView
                         />
@@ -5504,7 +5530,7 @@ function QualityManagementBoard({
             </label>
           )}
         </div>
-        <form className="production-planning-form" onSubmit={submitInspection}>
+        <form className="production-planning-form production-quality-inspection-form" onSubmit={submitInspection}>
           <div className="production-order-booking-row">
             <label className="production-order-booking-field">
               Job sheet
@@ -7570,9 +7596,11 @@ function JobFlagControl({
 function ProductArtworkHistory({
   workspaceId,
   itemId,
+  artworkVersionFormat,
 }: {
   workspaceId: string;
   itemId: string;
+  artworkVersionFormat: string;
 }) {
   const [versions, setVersions] = useState<ProductionDashboardAttachment[] | null>(null);
   const [showVersions, setShowVersions] = useState(false);
@@ -7632,7 +7660,7 @@ function ProductArtworkHistory({
                 <li key={attachment.id}>
                   <span>
                     <strong>Artwork name: {attachment.originalName}</strong>
-                    <small>Version: {attachment.version}</small>
+                    <small>Version: {formatProductionArtworkVersion(attachment.version, artworkVersionFormat)}</small>
                     <small>Date: {new Date(attachment.createdAt).toLocaleString()}</small>
                     <small className="production-artwork-revision-comment">
                       Revision comments: {attachment.revisionComment || "—"}
@@ -7659,10 +7687,12 @@ function ProductArtworkHistory({
 
 function ArtworkHistoryDialog({
   job,
+  artworkVersionFormat,
   onClose,
   onUploadRevision,
 }: {
   job: ProductionDashboardJob | null;
+  artworkVersionFormat: string;
   onClose: () => void;
   onUploadRevision: (job: ProductionDashboardJob) => void;
 }) {
@@ -7779,7 +7809,7 @@ function ArtworkHistoryDialog({
                 </div>
                 <div>
                   <dt>Version</dt>
-                  <dd>{currentArtwork.version}</dd>
+                  <dd>{formatProductionArtworkVersion(currentArtwork.version, artworkVersionFormat)}</dd>
                 </div>
                 <div>
                   <dt>Date</dt>
@@ -7818,7 +7848,7 @@ function ArtworkHistoryDialog({
                       <li key={attachment.id}>
                         <span>
                           <strong>Artwork name: {attachment.originalName}</strong>
-                          <small>Version: {attachment.version}</small>
+                          <small>Version: {formatProductionArtworkVersion(attachment.version, artworkVersionFormat)}</small>
                           <small>Date: {new Date(attachment.createdAt).toLocaleString()}</small>
                           <small className="production-artwork-revision-comment">
                             Revision comments: {attachment.revisionComment || "—"}
@@ -8251,6 +8281,7 @@ function CreateProductionCustomerForm({
 }) {
   const [name, setName] = useState(customer?.name ?? "");
   const [kraPin, setKraPin] = useState(customer?.kraPin ?? "");
+  const [vatExempt, setVatExempt] = useState(customer?.vatExempt ?? false);
   const [contactPerson, setContactPerson] = useState(customer?.contactPerson ?? "");
   const [phone, setPhone] = useState(customer?.phone ?? "");
   const [email, setEmail] = useState(customer?.email ?? "");
@@ -8269,7 +8300,7 @@ function CreateProductionCustomerForm({
           : `/api/production/workspaces/${encodeURIComponent(workspaceId)}/customers`,
         {
           method: customer ? "PATCH" : "POST",
-          body: JSON.stringify({ name, kraPin, contactPerson, phone, email, address }),
+          body: JSON.stringify({ name, kraPin, vatExempt, contactPerson, phone, email, address }),
         },
       );
       if (!isProductionDashboardCustomer(result.customer)) {
@@ -8310,6 +8341,16 @@ function CreateProductionCustomerForm({
           required={!customer}
           value={kraPin}
         />
+      </label>
+      <label className="production-order-booking-field">
+        VAT treatment
+        <select
+          onChange={(event) => setVatExempt(event.currentTarget.value === "exempt")}
+          value={vatExempt ? "exempt" : "taxable"}
+        >
+          <option value="taxable">Taxable (default)</option>
+          <option value="exempt">VAT exempt</option>
+        </select>
       </label>
       <label className="production-order-booking-field">
         Contact person{customer ? " (optional)" : ""}
@@ -9304,6 +9345,49 @@ function quoteLineSpec(line: ProductionDashboardQuoteLine): string {
     .join(" · ");
 }
 
+type ProductionDeliveryRouteOption = {
+  id: string;
+  name: string;
+  destination: string;
+};
+
+type ProductionDeliveryDriverOption = {
+  id: string;
+  name: string;
+  phone: string;
+  licenseNumber: string;
+};
+
+type ProductionDeliveryVehicleOption = {
+  id: string;
+  registration: string;
+  makeModel: string;
+  capacity: string;
+};
+
+function isProductionDeliveryRouteOption(value: unknown): value is ProductionDeliveryRouteOption {
+  return isRecord(value) &&
+    typeof value.id === "string" &&
+    typeof value.name === "string" &&
+    typeof value.destination === "string";
+}
+
+function isProductionDeliveryDriverOption(value: unknown): value is ProductionDeliveryDriverOption {
+  return isRecord(value) &&
+    typeof value.id === "string" &&
+    typeof value.name === "string" &&
+    typeof value.phone === "string" &&
+    typeof value.licenseNumber === "string";
+}
+
+function isProductionDeliveryVehicleOption(value: unknown): value is ProductionDeliveryVehicleOption {
+  return isRecord(value) &&
+    typeof value.id === "string" &&
+    typeof value.registration === "string" &&
+    typeof value.makeModel === "string" &&
+    typeof value.capacity === "string";
+}
+
 function WarehouseDispatchBoard({
   workspaces,
   jobs,
@@ -9311,6 +9395,8 @@ function WarehouseDispatchBoard({
   warehousePallets,
   dispatches,
   preferredWorkspaceId,
+  defaultUnitsPerBundle = DEFAULT_WAREHOUSE_UNITS_PER_BUNDLE,
+  defaultBundlesPerPallet = DEFAULT_WAREHOUSE_BUNDLES_PER_PALLET,
   canEdit,
   onSaved,
 }: {
@@ -9320,6 +9406,8 @@ function WarehouseDispatchBoard({
   warehousePallets: ProductionDashboardWarehousePallet[];
   dispatches: ProductionDashboardDispatch[];
   preferredWorkspaceId: string;
+  defaultUnitsPerBundle: number;
+  defaultBundlesPerPallet: number;
   canEdit: boolean;
   onSaved: () => void;
 }) {
@@ -9327,19 +9415,26 @@ function WarehouseDispatchBoard({
   const [receipt, setReceipt] = useState({
     jobId: "",
     quantity: "",
-    unitsPerBundle: "20",
-    bundlesPerPallet: "30",
+    unitsPerBundle: String(defaultUnitsPerBundle),
+    bundlesPerPallet: String(defaultBundlesPerPallet),
     location: "",
     notes: "",
   });
   const [dispatchJobId, setDispatchJobId] = useState("");
   const [dispatchQuantities, setDispatchQuantities] = useState<Record<string, string>>({});
   const [dispatchForm, setDispatchForm] = useState({
-    vehicleRegistration: "",
-    driverName: "",
-    route: "",
+    vehicleId: "",
+    driverId: "",
+    routeId: "",
     notes: "",
   });
+  const [deliveryAssets, setDeliveryAssets] = useState<{
+    workspaceId: string;
+    routes: ProductionDeliveryRouteOption[];
+    drivers: ProductionDeliveryDriverOption[];
+    vehicles: ProductionDeliveryVehicleOption[];
+    error: string;
+  }>({ workspaceId: "", routes: [], drivers: [], vehicles: [], error: "" });
   const [recentReceiptBreakdown, setRecentReceiptBreakdown] =
     useState<RecentWarehouseReceiptPallet[] | null>(null);
   const [deliveryDispatchId, setDeliveryDispatchId] = useState("");
@@ -9350,6 +9445,62 @@ function WarehouseDispatchBoard({
   const [isSaving, setIsSaving] = useState(false);
   const [status, setStatus] = useState("");
   const [hasError, setHasError] = useState(false);
+  const hasDeliveryAssetsForWorkspace = deliveryAssets.workspaceId === workspaceId;
+  const deliveryRoutes = hasDeliveryAssetsForWorkspace ? deliveryAssets.routes : [];
+  const deliveryDrivers = hasDeliveryAssetsForWorkspace ? deliveryAssets.drivers : [];
+  const deliveryVehicles = hasDeliveryAssetsForWorkspace ? deliveryAssets.vehicles : [];
+  const deliveryAssetsError = hasDeliveryAssetsForWorkspace ? deliveryAssets.error : "";
+  const deliveryAssetsLoading = Boolean(workspaceId) && canEdit && !hasDeliveryAssetsForWorkspace;
+
+  useEffect(() => {
+    let active = true;
+    if (!workspaceId || !canEdit) {
+      return () => {
+        active = false;
+      };
+    }
+
+    requestProductionJson(
+      `/api/production/workspaces/${encodeURIComponent(workspaceId)}/warehouse/delivery-assets`,
+      { method: "GET" },
+    )
+      .then((result) => {
+        if (
+          !Array.isArray(result.routes) ||
+          !result.routes.every(isProductionDeliveryRouteOption) ||
+          !Array.isArray(result.drivers) ||
+          !result.drivers.every(isProductionDeliveryDriverOption) ||
+          !Array.isArray(result.vehicles) ||
+          !result.vehicles.every(isProductionDeliveryVehicleOption)
+        ) {
+          throw new Error("The server returned invalid delivery records.");
+        }
+        if (active) {
+          setDeliveryAssets({
+            workspaceId,
+            routes: result.routes,
+            drivers: result.drivers,
+            vehicles: result.vehicles,
+            error: "",
+          });
+        }
+      })
+      .catch((error) => {
+        if (active) {
+          setDeliveryAssets({
+            workspaceId,
+            routes: [],
+            drivers: [],
+            vehicles: [],
+            error: error instanceof Error ? error.message : "Could not load delivery records.",
+          });
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [workspaceId, canEdit]);
 
   const workspaceJobs = jobs.filter((job) => job.workspaceId === workspaceId);
   const workspacePallets = warehousePallets.filter(
@@ -9412,16 +9563,18 @@ function WarehouseDispatchBoard({
 
   const changeWorkspace = (nextWorkspaceId: string) => {
     setWorkspaceId(nextWorkspaceId);
+    setDispatchForm({ vehicleId: "", driverId: "", routeId: "", notes: "" });
     setReceipt({
       jobId: "",
       quantity: "",
-      unitsPerBundle: "20",
-      bundlesPerPallet: "30",
+      unitsPerBundle: String(defaultUnitsPerBundle),
+      bundlesPerPallet: String(defaultBundlesPerPallet),
       location: "",
       notes: "",
     });
     setDispatchJobId("");
     setDispatchQuantities({});
+    setDispatchForm({ vehicleId: "", driverId: "", routeId: "", notes: "" });
     setDeliveryDispatchId("");
     setSelectedNoteId("");
     setSelectedLabelId("");
@@ -9506,7 +9659,7 @@ function WarehouseDispatchBoard({
           : "Finished goods dispatched.",
       );
       setDispatchQuantities({});
-      setDispatchForm({ vehicleRegistration: "", driverName: "", route: "", notes: "" });
+      setDispatchForm({ vehicleId: "", driverId: "", routeId: "", notes: "" });
       onSaved();
     } catch (error) {
       setStatus(`Could not dispatch pallets: ${error instanceof Error ? error.message : String(error)}`);
@@ -9695,8 +9848,8 @@ function WarehouseDispatchBoard({
               className="production-text-action"
               onClick={() => setReceipt((current) => ({
                 ...current,
-                unitsPerBundle: "20",
-                bundlesPerPallet: "30",
+                unitsPerBundle: String(defaultUnitsPerBundle),
+                bundlesPerPallet: String(defaultBundlesPerPallet),
               }))}
               type="button"
             >
@@ -9827,6 +9980,16 @@ function WarehouseDispatchBoard({
           </div>
         </div>
         {canEdit ? <form className="production-reel-form" onSubmit={submitDispatch}>
+          {deliveryAssetsError && (
+            <p className="production-order-booking-error" role="alert">
+              Could not load delivery records: {deliveryAssetsError}
+            </p>
+          )}
+          {(deliveryDrivers.length === 0 || deliveryVehicles.length === 0) && !deliveryAssetsLoading && (
+            <p className="production-quote-message" role="status">
+              A company owner must register at least one driver and vehicle in Company Workspace before dispatch.
+            </p>
+          )}
           <div className="production-warehouse-form-grid">
             <label className="production-order-booking-field">
               <span>Job / delivery</span>
@@ -9848,29 +10011,54 @@ function WarehouseDispatchBoard({
             </label>
             <label className="production-order-booking-field">
               <span>Vehicle registration</span>
-              <input
-                maxLength={40}
-                onChange={(event) => setDispatchForm((current) => ({ ...current, vehicleRegistration: event.target.value }))}
+              <select
+                disabled={deliveryAssetsLoading || deliveryVehicles.length === 0}
+                onChange={(event) => setDispatchForm((current) => ({ ...current, vehicleId: event.target.value }))}
                 required
-                value={dispatchForm.vehicleRegistration}
-              />
+                value={dispatchForm.vehicleId}
+              >
+                <option value="">
+                  {deliveryAssetsLoading ? "Loading vehicles…" : "Select registered vehicle"}
+                </option>
+                {deliveryVehicles.map((vehicle) => (
+                  <option key={vehicle.id} value={vehicle.id}>
+                    {vehicle.registration} · {vehicle.makeModel} · {vehicle.capacity}
+                  </option>
+                ))}
+              </select>
             </label>
             <label className="production-order-booking-field">
               <span>Driver</span>
-              <input
-                maxLength={120}
-                onChange={(event) => setDispatchForm((current) => ({ ...current, driverName: event.target.value }))}
+              <select
+                disabled={deliveryAssetsLoading || deliveryDrivers.length === 0}
+                onChange={(event) => setDispatchForm((current) => ({ ...current, driverId: event.target.value }))}
                 required
-                value={dispatchForm.driverName}
-              />
+                value={dispatchForm.driverId}
+              >
+                <option value="">
+                  {deliveryAssetsLoading ? "Loading drivers…" : "Select registered driver"}
+                </option>
+                {deliveryDrivers.map((driver) => (
+                  <option key={driver.id} value={driver.id}>
+                    {driver.name} · {driver.phone}
+                  </option>
+                ))}
+              </select>
             </label>
             <label className="production-order-booking-field">
               <span>Route / destination</span>
-              <input
-                maxLength={200}
-                onChange={(event) => setDispatchForm((current) => ({ ...current, route: event.target.value }))}
-                value={dispatchForm.route}
-              />
+              <select
+                disabled={deliveryAssetsLoading || deliveryRoutes.length === 0}
+                onChange={(event) => setDispatchForm((current) => ({ ...current, routeId: event.target.value }))}
+                value={dispatchForm.routeId}
+              >
+                <option value="">No route selected</option>
+                {deliveryRoutes.map((route) => (
+                  <option key={route.id} value={route.id}>
+                    {route.name} · {route.destination}
+                  </option>
+                ))}
+              </select>
             </label>
           </div>
           {selectedDispatchJob && (
@@ -11043,6 +11231,9 @@ function ProductionInvoiceBoard({
     .filter((invoice) => customerFilter === "all" || invoice.customerName === customerFilter)
     .sort((left, right) => right.issuedAt.localeCompare(left.issuedAt));
   const selectedInvoice = workspaceInvoices.find((invoice) => invoice.id === selectedInvoiceId);
+  const selectedWorkspace = selectedInvoice
+    ? workspaces.find((workspace) => workspace.id === selectedInvoice.workspaceId)
+    : undefined;
 
   const changeWorkspace = (nextWorkspaceId: string) => {
     setWorkspaceId(nextWorkspaceId);
@@ -11469,15 +11660,25 @@ function ProductionInvoiceBoard({
 
       {selectedInvoice && (
         <section className="production-print-invoice">
-          <div className="production-delivery-note-heading">
-            <div>
-              <span>PACKSTUDIO · CUSTOMER INVOICE</span>
-              <h2>{selectedInvoice.invoiceNo}</h2>
+          <header className="production-invoice-header">
+            <div className={`production-invoice-brand${selectedWorkspace?.logoUrl ? "" : " is-packstudio"}`}>
+              <Image
+                alt={selectedWorkspace?.logoUrl ? `${selectedWorkspace.name} logo` : "PackStudio"}
+                height={64}
+                src={selectedWorkspace?.logoUrl || "/packstudio-wordmark.png"}
+                unoptimized
+                width={220}
+              />
+              <span>{selectedWorkspace?.name || "PackStudio"}</span>
             </div>
-            <button className="production-primary-button production-no-print" onClick={printInvoice} type="button">
-              Print invoice
-            </button>
-          </div>
+            <div className="production-invoice-title">
+              <span>INVOICE</span>
+              <h2>{selectedInvoice.invoiceNo}</h2>
+              <button className="production-primary-button production-no-print" onClick={printInvoice} type="button">
+                Print invoice
+              </button>
+            </div>
+          </header>
           <dl className="production-delivery-note-details">
             <div><dt>Customer</dt><dd>{selectedInvoice.customerName}</dd></div>
             <div><dt>Job</dt><dd>{selectedInvoice.jobNo} · {selectedInvoice.jobName}</dd></div>
@@ -11485,6 +11686,7 @@ function ProductionInvoiceBoard({
             <div><dt>Issue date</dt><dd>{new Date(selectedInvoice.issuedAt).toLocaleDateString("en-KE")}</dd></div>
             <div><dt>Due date</dt><dd>{new Date(selectedInvoice.dueAt).toLocaleDateString("en-KE")}</dd></div>
             <div><dt>Delivery note</dt><dd>{selectedInvoice.deliveryNoteNo}</dd></div>
+            <div><dt>VAT treatment</dt><dd>{selectedInvoice.vatExempt ? "VAT exempt" : "Taxable · VAT not included"}</dd></div>
           </dl>
           <table className="production-delivery-note-table">
             <thead><tr><th>Description</th><th>Qty</th><th>Unit price</th><th>Amount</th></tr></thead>
@@ -11497,13 +11699,13 @@ function ProductionInvoiceBoard({
               </tr>
             </tbody>
             <tfoot>
-              <tr><th colSpan={3}>Invoice total (tax treatment not configured)</th><th>{formatQuoteAmount(selectedInvoice.totalAmount, selectedInvoice.currency)}</th></tr>
+              <tr><th colSpan={3}>Invoice total</th><th>{formatQuoteAmount(selectedInvoice.totalAmount, selectedInvoice.currency)}</th></tr>
               <tr><th colSpan={3}>Payments / credits</th><th>{formatQuoteAmount(String(Number(selectedInvoice.amountPaid) + Number(selectedInvoice.amountCredited)), selectedInvoice.currency)}</th></tr>
               <tr><th colSpan={3}>Balance due</th><th>{formatQuoteAmount(String(Number(selectedInvoice.totalAmount) - Number(selectedInvoice.amountPaid) - Number(selectedInvoice.amountCredited)), selectedInvoice.currency)}</th></tr>
             </tfoot>
           </table>
           <p className="production-invoice-disclaimer">
-            Operational invoice record only. VAT and KRA eTIMS requirements have not been configured or verified.
+            Operational invoice record only. VAT has not been added to the total; KRA eTIMS requirements have not been configured or verified.
           </p>
         </section>
       )}
@@ -12271,9 +12473,11 @@ function ProductionJobSheetFieldGrid({
 
 function ProductionJobSheetArtworkPreviews({
   attachments,
+  artworkVersionFormat,
   stationView = false,
 }: {
   attachments: ProductionDashboardAttachment[];
+  artworkVersionFormat: string;
   stationView?: boolean;
 }) {
   if (!attachments.length) {
@@ -12297,7 +12501,7 @@ function ProductionJobSheetArtworkPreviews({
             {stationView && (
               <div className="production-station-artwork-heading">
                 <strong>{attachment.originalName}</strong>
-                <span>V{attachment.version}</span>
+                <span>{formatProductionArtworkVersion(attachment.version, artworkVersionFormat)}</span>
               </div>
             )}
             {stationView ? (
@@ -12425,7 +12629,11 @@ export default function ProductionDashboard({
   openCompanyOnLoad,
   companyDetailsUpdated,
   companyHrSettingsUpdated,
+  productionSettingsUpdated,
   companyInvitationAccepted,
+  artworkVersionFormat,
+  defaultWarehouseUnitsPerBundle,
+  defaultWarehouseBundlesPerPallet,
   openAccessControlOnLoad,
   openStationsOnLoad,
   stationMachineName,
@@ -12543,7 +12751,7 @@ export default function ProductionDashboard({
   const companyUpdateToastShown = useRef(false);
   const companyInvitationToastShown = useRef(false);
   useEffect(() => {
-    if (!companyDetailsUpdated && !companyHrSettingsUpdated) {
+    if (!companyDetailsUpdated && !companyHrSettingsUpdated && !productionSettingsUpdated) {
       companyUpdateToastShown.current = false;
       return;
     }
@@ -12551,8 +12759,9 @@ export default function ProductionDashboard({
     companyUpdateToastShown.current = true;
     if (companyDetailsUpdated) notifyToast("Company details updated.");
     if (companyHrSettingsUpdated) notifyToast("Company HR settings updated.");
+    if (productionSettingsUpdated) notifyToast("Company production settings updated.");
     router.replace("/production/admin?view=company", { scroll: false });
-  }, [companyDetailsUpdated, companyHrSettingsUpdated, router]);
+  }, [companyDetailsUpdated, companyHrSettingsUpdated, productionSettingsUpdated, router]);
   useEffect(() => {
     if (!companyInvitationAccepted) {
       companyInvitationToastShown.current = false;
@@ -13715,7 +13924,10 @@ export default function ProductionDashboard({
 
                     <section className="production-job-sheet-section">
                       <h3>ARTWORK</h3>
-                      <ProductionJobSheetArtworkPreviews attachments={jobSheetAttachments} />
+                      <ProductionJobSheetArtworkPreviews
+                        artworkVersionFormat={artworkVersionFormat}
+                        attachments={jobSheetAttachments}
+                      />
                     </section>
 
                     <section className="production-job-sheet-section">
@@ -14420,6 +14632,7 @@ export default function ProductionDashboard({
                         canResolveJobFlag={(job) => productionWorkspaceIds.has(job.workspaceId)}
                         onRegisterArtworkUploadTrigger={registerArtworkUploadTrigger}
                         showArtwork
+                        artworkVersionFormat={artworkVersionFormat}
                         showDelivery={false}
                         showWorkspace={!hasDesignerRole}
                         jobNameOpensArtworkHistory
@@ -14554,6 +14767,7 @@ export default function ProductionDashboard({
                     cartonTypes={cartonTypes}
                     canEdit={canBookOrders}
                     customers={customers}
+                    artworkVersionFormat={artworkVersionFormat}
                     workspaceId={
                       workspaceFilter === "all"
                         ? defaultOrderBookingWorkspaceId
@@ -14604,6 +14818,7 @@ export default function ProductionDashboard({
                       schedules={schedules}
                       initialMachineName={stationMachineName}
                       initialPinVerified={machineViewerPinVerified}
+                      artworkVersionFormat={artworkVersionFormat}
                       workspaces={workspaces.filter((workspace) =>
                         planningWorkspaceIds.has(workspace.id),
                       )}
@@ -14715,7 +14930,7 @@ export default function ProductionDashboard({
                 />
               ) : view === "warehouse" ? (
                 <WarehouseDispatchBoard
-                  key={dispatchWorkspaceId}
+                  key={`${dispatchWorkspaceId}:${defaultWarehouseUnitsPerBundle}:${defaultWarehouseBundlesPerPallet}`}
                   dispatches={dispatches}
                   jobs={jobs}
                   onSaved={() => router.refresh()}
@@ -14724,6 +14939,8 @@ export default function ProductionDashboard({
                     dispatchWorkspaceIds.has(workspace.id),
                   )}
                   preferredWorkspaceId={dispatchWorkspaceId}
+                  defaultUnitsPerBundle={defaultWarehouseUnitsPerBundle}
+                  defaultBundlesPerPallet={defaultWarehouseBundlesPerPallet}
                   schedules={schedules}
                   warehousePallets={warehousePallets}
                 />
@@ -14898,6 +15115,7 @@ export default function ProductionDashboard({
         workspaces={productOrganizations}
       />
       <ArtworkHistoryDialog
+        artworkVersionFormat={artworkVersionFormat}
         job={artworkHistoryJob}
         onClose={() => setArtworkHistoryJob(null)}
         onUploadRevision={uploadRevisionFromHistory}

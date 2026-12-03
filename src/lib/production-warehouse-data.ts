@@ -36,6 +36,8 @@ export type WarehousePalletAllocation = {
 
 export const MAX_WAREHOUSE_PALLETS_PER_RECEIPT = 500;
 export const MAX_WAREHOUSE_PACKING_SIZE = 100_000;
+export const DEFAULT_WAREHOUSE_UNITS_PER_BUNDLE = 20;
+export const DEFAULT_WAREHOUSE_BUNDLES_PER_PALLET = 30;
 
 export function splitWarehouseReceiptIntoPallets(
   quantity: number,
@@ -102,9 +104,9 @@ export function validateProductionWarehousePallet(
 
 export type ProductionDispatchInput = {
   jobId: string;
-  vehicleRegistration: string;
-  driverName: string;
-  route: string;
+  vehicleId: string;
+  driverId: string;
+  routeId: string;
   notes: string;
   lines: Array<{ palletId: string; quantity: string }>;
 };
@@ -115,9 +117,9 @@ export function validateProductionDispatch(
   if (
     !isRecord(value) ||
     !isNonEmptyString(value.jobId, 100) ||
-    !isNonEmptyString(value.vehicleRegistration, 40) ||
-    !isNonEmptyString(value.driverName, 120) ||
-    !isBoundedString(value.route, 200) ||
+    !isNonEmptyString(value.vehicleId, 100) ||
+    !isNonEmptyString(value.driverId, 100) ||
+    !isBoundedString(value.routeId, 100) ||
     !isBoundedString(value.notes, 500) ||
     !Array.isArray(value.lines) ||
     value.lines.length < 1 ||

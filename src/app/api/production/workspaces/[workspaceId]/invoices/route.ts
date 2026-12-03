@@ -91,6 +91,16 @@ export async function POST(request: Request, { params }: RouteContext) {
       if (totalAmount.gt("999999999999.99")) {
         return { error: "Invoice total exceeds the supported amount", status: 400 as const };
       }
+      const customerId = dispatch.job.quote?.customerId ?? null;
+      const customer = customerId
+        ? await transaction.productionCustomer.findFirst({
+            where: { id: customerId, workspaceId },
+            select: { vatExempt: true },
+          })
+        : null;
+      if (customerId && !customer) {
+        return { error: "The customer record for this invoice could not be found", status: 409 as const };
+      }
 
       const now = new Date();
       const data = isRecord(dispatch.job.data) ? dispatch.job.data : {};
@@ -99,12 +109,13 @@ export async function POST(request: Request, { params }: RouteContext) {
           workspaceId,
           jobId: dispatch.jobId,
           dispatchId: dispatch.id,
-          customerId: dispatch.job.quote?.customerId ?? null,
+          customerId,
           createdByUserId: user.id,
           invoiceNo: createInvoiceNumber(),
           customerName: textValue(dispatch.job.data, "customer") || "Customer",
           jobNo: textValue(dispatch.job.data, "jobNo"),
           customerPO: typeof data.customerPO === "string" ? data.customerPO : "",
+          vatExempt: customer?.vatExempt ?? false,
           currency,
           quantity,
           unitPrice,

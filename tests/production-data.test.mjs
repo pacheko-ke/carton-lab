@@ -14,6 +14,10 @@ import {
   getProductionOriginationPrintDetails,
   isProductionOriginationQueueStage,
   getArtworkContentType,
+  formatProductionArtworkVersion,
+  formatProductionJobSheetNumber,
+  isValidProductionJobSheetSeriesPrefix,
+  MAX_PRODUCTION_JOB_SHEET_SERIES_PREFIX_LENGTH,
   MAX_ARTWORK_FILE_BYTES,
   MAX_PRODUCTION_JOB_FLAG_REASON_LENGTH,
   PRODUCTION_OPERATIONS,
@@ -44,6 +48,32 @@ test("keeps planning and dispatch view/edit capabilities independent", () => {
   assert.equal(canEditProductionDispatch("DISPATCH_EDITOR"), true);
   assert.equal(canEditProductionPlanning("PRODUCTION"), true);
   assert.equal(canEditProductionDispatch("PRODUCTION"), true);
+});
+
+test("formats artwork versions using supported company formats", () => {
+  assert.equal(formatProductionArtworkVersion(3, "V{number}"), "V3");
+  assert.equal(formatProductionArtworkVersion(3, "V{number:02}"), "V03");
+  assert.equal(formatProductionArtworkVersion(3, "REV-{number}"), "REV-3");
+  assert.equal(formatProductionArtworkVersion(3, "REV-{number:02}"), "REV-03");
+  assert.equal(formatProductionArtworkVersion(3, "unsupported"), "V3");
+});
+
+test("validates and formats company job sheet series prefixes", () => {
+  assert.equal(isValidProductionJobSheetSeriesPrefix("JS"), true);
+  assert.equal(isValidProductionJobSheetSeriesPrefix("PACK-STUDIO2"), true);
+  assert.equal(isValidProductionJobSheetSeriesPrefix("bad prefix"), false);
+  assert.equal(
+    isValidProductionJobSheetSeriesPrefix("A".repeat(MAX_PRODUCTION_JOB_SHEET_SERIES_PREFIX_LENGTH + 1)),
+    false,
+  );
+  assert.equal(
+    formatProductionJobSheetNumber("PKS-2", "20261203", "a1b2c3"),
+    "PKS-2-20261203-A1B2C3",
+  );
+  assert.throws(
+    () => formatProductionJobSheetNumber("JS", "2026-12-03", "a1b2c3"),
+    RangeError,
+  );
 });
 
 test("validates shared production job data and tracking rows", () => {
@@ -265,6 +295,9 @@ test("validates shared customer details and optional contact information", () =>
     address: "Nairobi",
   };
   assert.equal(validateProductionCustomer(customer), true);
+  assert.equal(validateProductionCustomer({ ...customer, vatExempt: false }), true);
+  assert.equal(validateProductionCustomer({ ...customer, vatExempt: true }), true);
+  assert.equal(validateProductionCustomer({ ...customer, vatExempt: "true" }), false);
   const legacyCustomer = { ...customer };
   delete legacyCustomer.kraPin;
   assert.equal(validateProductionCustomer(legacyCustomer), true);
