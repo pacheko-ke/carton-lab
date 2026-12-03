@@ -7,6 +7,7 @@ import {
   isProductionAdmin,
 } from "@/lib/production-access";
 import {
+  calculateProductionInvoicePriceDifference,
   getProductionInvoiceStatus,
   validateProductionCreditNote,
 } from "@/lib/production-invoice-data";
@@ -57,14 +58,51 @@ export async function POST(request: Request, { params }: RouteContext) {
           totalAmount: true,
           amountPaid: true,
           amountCredited: true,
+          amountDebited: true,
+          quantity: true,
+          unitPrice: true,
+          vatRate: true,
         },
       });
       if (!invoice) return { error: "Invoice not found", status: 404 as const };
 
-      const amount = new Prisma.Decimal(body.amount);
-      const balance = invoice.totalAmount.minus(invoice.amountPaid).minus(invoice.amountCredited);
-      if (balance.lte(0) || amount.gt(balance)) {
-        return { error: "Credit note exceeds the invoice's outstanding balance", status: 409 as const };
+      let amount: Prisma.Decimal;
+      let priceDifference: ReturnType<typeof calculateProductionInvoicePriceDifference> | null = null;
+      let previousUnitPrice: Prisma.Decimal | null = null;
+      let revisedUnitPrice: Prisma.Decimal | null = null;
+      const balance = invoice.totalAmount
+        .plus(invoice.amountDebited)
+        .minus(invoice.amountPaid)
+        .minus(invoice.amountCredited);
+      if (body.type === "PRICE_DIFFERENCE") {
+        const previousAdjustment = await transaction.productionCreditNote.findFirst({
+          where: {
+            invoiceId: invoice.id,
+            adjustmentType: "PRICE_DIFFERENCE",
+          },
+          orderBy: [{ issuedAt: "desc" }, { createdAt: "desc" }, { id: "desc" }],
+          select: { revisedUnitPrice: true },
+        });
+        previousUnitPrice = previousAdjustment?.revisedUnitPrice ?? invoice.unitPrice;
+        revisedUnitPrice = new Prisma.Decimal(body.revisedUnitPrice);
+        if (revisedUnitPrice.gte(previousUnitPrice)) {
+          return {
+            error: "The revised unit price must be lower than the current invoice price",
+            status: 409 as const,
+          };
+        }
+        priceDifference = calculateProductionInvoicePriceDifference(
+          previousUnitPrice.toString(),
+          revisedUnitPrice.toString(),
+          invoice.quantity,
+          invoice.vatRate.toString(),
+        );
+        amount = new Prisma.Decimal(priceDifference.totalAmount);
+      } else {
+        amount = new Prisma.Decimal(body.amount);
+        if (balance.lte(0) || amount.gt(balance)) {
+          return { error: "Credit note exceeds the invoice's outstanding balance", status: 409 as const };
+        }
       }
 
       const amountCredited = invoice.amountCredited.plus(amount);
@@ -72,13 +110,24 @@ export async function POST(request: Request, { params }: RouteContext) {
         invoice.totalAmount.toString(),
         invoice.amountPaid.toString(),
         amountCredited.toString(),
+        invoice.amountDebited.toString(),
       );
       const creditNote = await transaction.productionCreditNote.create({
         data: {
           invoiceId: invoice.id,
           createdByUserId: user.id,
           creditNoteNo: createCreditNoteNumber(),
+          adjustmentType: priceDifference ? "PRICE_DIFFERENCE" : "MANUAL",
           amount,
+          ...(priceDifference && previousUnitPrice && revisedUnitPrice
+            ? {
+                subtotalAmount: new Prisma.Decimal(priceDifference.subtotalAmount),
+                vatRate: new Prisma.Decimal(priceDifference.vatRate),
+                vatAmount: new Prisma.Decimal(priceDifference.vatAmount),
+                previousUnitPrice,
+                revisedUnitPrice,
+              }
+            : {}),
           reason: body.reason.trim(),
           notes: body.notes.trim(),
         },

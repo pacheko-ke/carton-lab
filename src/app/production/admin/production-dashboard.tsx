@@ -600,6 +600,7 @@ export type ProductionDashboardInvoice = {
   totalAmount: string;
   amountPaid: string;
   amountCredited: string;
+  amountDebited: string;
   issuedAt: string;
   dueAt: string;
   dispatchNo: string;
@@ -614,6 +615,19 @@ export type ProductionDashboardInvoice = {
   }>;
   creditNotes: Array<{
     creditNoteNo: string;
+    adjustmentType: "MANUAL" | "PRICE_DIFFERENCE";
+    amount: string;
+    subtotalAmount: string | null;
+    vatRate: string | null;
+    vatAmount: string | null;
+    previousUnitPrice: string | null;
+    revisedUnitPrice: string | null;
+    reason: string;
+    notes: string;
+    issuedAt: string;
+  }>;
+  debitNotes: Array<{
+    debitNoteNo: string;
     amount: string;
     reason: string;
     notes: string;
@@ -902,6 +916,8 @@ type DashboardView =
   | "reels"
   | "warehouse"
   | "invoicing"
+  | "credit-notes"
+  | "debit-notes"
   | "tooling"
   | "maintenance"
   | "hr"
@@ -957,7 +973,7 @@ const WORKSPACE_GROUPS: Array<{ id: WorkspaceNavGroup; label: string }> = [
 ];
 
 const WORKSPACE_ITEMS: Array<{
-  id: "overview" | "jobs" | "Order Booking" | "origination" | "quotes" | "planning" | "execution" | "quality" | "Printing" | "customers" | "products" | "procurement" | "inventory" | "reels" | "warehouse" | "invoicing" | "tooling" | "maintenance" | "hr";
+  id: "overview" | "jobs" | "Order Booking" | "origination" | "quotes" | "planning" | "execution" | "quality" | "Printing" | "customers" | "products" | "procurement" | "inventory" | "reels" | "warehouse" | "invoicing" | "credit-notes" | "debit-notes" | "tooling" | "maintenance" | "hr";
   label: string;
   icon: IconType;
   group: WorkspaceNavGroup;
@@ -978,6 +994,8 @@ const WORKSPACE_ITEMS: Array<{
   { id: "reels", label: "Paper reel traceability", icon: FiLayers, group: "supply" },
   { id: "warehouse", label: "Warehouse & dispatch", icon: FiTruck, group: "delivery" },
   { id: "invoicing", label: "Invoicing & collections", icon: FiDollarSign, group: "finance" },
+  { id: "credit-notes", label: "Credit notes", icon: FiDollarSign, group: "finance" },
+  { id: "debit-notes", label: "Debit notes", icon: FiDollarSign, group: "finance" },
   { id: "tooling", label: "Tooling management", icon: FiTool, group: "assets" },
   { id: "maintenance", label: "Maintenance (CMMS)", icon: FiSettings, group: "assets" },
   { id: "hr", label: "HR & safety", icon: FiUsers, group: "people" },
@@ -11211,7 +11229,13 @@ function ProductionInvoiceBoard({
     notes: "",
     paidAt: dateKey(new Date()),
   });
-  const [creditForm, setCreditForm] = useState({ amount: "", reason: "", notes: "" });
+  const [creditForm, setCreditForm] = useState({
+    type: "MANUAL" as "MANUAL" | "PRICE_DIFFERENCE",
+    amount: "",
+    revisedUnitPrice: "",
+    reason: "",
+    notes: "",
+  });
   const [selectedInvoiceId, setSelectedInvoiceId] = useState("");
   const invoiceDialogRef = useRef<HTMLDialogElement>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -11243,6 +11267,11 @@ function ProductionInvoiceBoard({
   const selectedInvoiceVatRate = selectedInvoice
     ? Number(selectedInvoice.vatRate).toLocaleString("en-KE", { maximumFractionDigits: 2 })
     : "";
+  const selectedInvoiceBalance = selectedInvoice
+    ? Number(selectedInvoice.totalAmount) + Number(selectedInvoice.amountDebited) -
+      Number(selectedInvoice.amountPaid) - Number(selectedInvoice.amountCredited)
+    : 0;
+  const selectedInvoiceCustomerCredit = Math.max(0, -selectedInvoiceBalance);
 
   useEffect(() => {
     const dialog = invoiceDialogRef.current;
@@ -11320,7 +11349,13 @@ function ProductionInvoiceBoard({
       notes: "",
       paidAt: dateKey(new Date()),
     });
-    setCreditForm({ amount: "", reason: "", notes: "" });
+    setCreditForm({
+      type: "MANUAL",
+      amount: "",
+      revisedUnitPrice: "",
+      reason: "",
+      notes: "",
+    });
     setStatus("");
     setHasError(false);
   };
@@ -11354,11 +11389,28 @@ function ProductionInvoiceBoard({
     setStatus("");
     setHasError(false);
     try {
+      const body = creditForm.type === "PRICE_DIFFERENCE"
+        ? {
+            type: creditForm.type,
+            revisedUnitPrice: creditForm.revisedUnitPrice,
+            reason: creditForm.reason,
+            notes: creditForm.notes,
+          }
+        : {
+            type: creditForm.type,
+            amount: creditForm.amount,
+            reason: creditForm.reason,
+            notes: creditForm.notes,
+          };
       await requestProductionJson(
         `/api/production/workspaces/${encodeURIComponent(workspaceId)}/invoices/${encodeURIComponent(editor.invoiceId)}/credit-notes`,
-        { method: "POST", body: JSON.stringify(creditForm) },
+        { method: "POST", body: JSON.stringify(body) },
       );
-      notifyToast("Credit note issued and applied to the invoice balance.");
+      notifyToast(
+        creditForm.type === "PRICE_DIFFERENCE"
+          ? "Price difference credit note issued; any excess is customer credit/refund due."
+          : "Credit note issued and applied to the invoice balance.",
+      );
       setEditor(null);
       onSaved();
     } catch (error) {
@@ -11380,7 +11432,8 @@ function ProductionInvoiceBoard({
       const invoicesInCurrency = statementInvoices.filter((invoice) => invoice.currency === currency);
       const bucketAmount = (predicate: (daysOverdue: number) => boolean) =>
         invoicesInCurrency.reduce((total, invoice) => {
-          const balance = Number(invoice.totalAmount) -
+          const balance = Number(invoice.totalAmount) +
+            Number(invoice.amountDebited) -
             Number(invoice.amountPaid) -
             Number(invoice.amountCredited);
           if (balance <= 0) return total;
@@ -11543,10 +11596,10 @@ function ProductionInvoiceBoard({
         {statementInvoices.length ? (
           <div className="production-invoice-list">
             {statementInvoices.map((invoice) => {
-              const balance = Math.max(
-                0,
-                Number(invoice.totalAmount) - Number(invoice.amountPaid) - Number(invoice.amountCredited),
-              );
+              const rawBalance = Number(invoice.totalAmount) + Number(invoice.amountDebited) -
+                Number(invoice.amountPaid) - Number(invoice.amountCredited);
+              const balance = Math.max(0, rawBalance);
+              const customerCredit = Math.max(0, -rawBalance);
               return (
                 <article className="production-invoice-card" key={invoice.id}>
                   <div className="production-warehouse-dispatch-heading">
@@ -11562,14 +11615,23 @@ function ProductionInvoiceBoard({
                     <div><span>Issued / due</span><strong>{new Date(invoice.issuedAt).toLocaleDateString("en-KE")} / {new Date(invoice.dueAt).toLocaleDateString("en-KE")}</strong></div>
                     <div><span>Delivered quantity</span><strong>{invoice.quantity.toLocaleString("en-KE")} units</strong></div>
                     <div><span>Invoice total</span><strong>{formatQuoteAmount(invoice.totalAmount, invoice.currency)}</strong></div>
+                    <div><span>Debit notes</span><strong>{formatQuoteAmount(invoice.amountDebited, invoice.currency)}</strong></div>
                     <div><span>Collected</span><strong>{formatQuoteAmount(invoice.amountPaid, invoice.currency)}</strong></div>
                     <div><span>Credited</span><strong>{formatQuoteAmount(invoice.amountCredited, invoice.currency)}</strong></div>
                     <div><span>Balance due</span><strong>{formatQuoteAmount(String(balance), invoice.currency)}</strong></div>
+                    {customerCredit > 0 && (
+                      <div>
+                        <span>Customer credit / refund due</span>
+                        <strong>{formatQuoteAmount(String(customerCredit), invoice.currency)}</strong>
+                      </div>
+                    )}
                   </div>
                   {invoice.customerPO && <p className="production-invoice-reference">Customer PO: {invoice.customerPO}</p>}
-                  {(invoice.payments.length > 0 || invoice.creditNotes.length > 0) && (
+                  {(invoice.payments.length > 0 || invoice.creditNotes.length > 0 || invoice.debitNotes.length > 0) && (
                     <details className="production-invoice-transactions">
-                      <summary>{invoice.payments.length} payments · {invoice.creditNotes.length} credit notes</summary>
+                      <summary>
+                        {invoice.payments.length} payments · {invoice.creditNotes.length} credit notes · {invoice.debitNotes.length} debit notes
+                      </summary>
                       <ul>
                         {invoice.payments.map((payment) => (
                           <li key={payment.paymentNo}>
@@ -11580,6 +11642,15 @@ function ProductionInvoiceBoard({
                         {invoice.creditNotes.map((credit) => (
                           <li key={credit.creditNoteNo}>
                             {credit.creditNoteNo} · credit {formatQuoteAmount(credit.amount, invoice.currency)} · {credit.reason}
+                            {credit.adjustmentType === "PRICE_DIFFERENCE" &&
+                              credit.previousUnitPrice !== null &&
+                              credit.revisedUnitPrice !== null &&
+                              ` · unit price ${formatInvoiceUnitPrice(credit.previousUnitPrice, invoice.currency)} → ${formatInvoiceUnitPrice(credit.revisedUnitPrice, invoice.currency)}`}
+                          </li>
+                        ))}
+                        {invoice.debitNotes.map((debit) => (
+                          <li key={debit.debitNoteNo}>
+                            {debit.debitNoteNo} · debit {formatQuoteAmount(debit.amount, invoice.currency)} · {debit.reason}
                           </li>
                         ))}
                       </ul>
@@ -11590,15 +11661,13 @@ function ProductionInvoiceBoard({
                       View / print invoice
                     </button>
                     {balance > 0 && (
-                      <>
-                        <button className="production-table-action" onClick={() => openEditor(invoice, "payment")} type="button">
-                          Record payment
-                        </button>
-                        <button className="production-table-action" onClick={() => openEditor(invoice, "credit")} type="button">
-                          Issue credit note
-                        </button>
-                      </>
+                      <button className="production-table-action" onClick={() => openEditor(invoice, "payment")} type="button">
+                        Record payment
+                      </button>
                     )}
+                    <button className="production-table-action" onClick={() => openEditor(invoice, "credit")} type="button">
+                      Issue credit note
+                    </button>
                   </div>
                   {editor?.invoiceId === invoice.id && (
                     editor.mode === "payment" ? (
@@ -11643,9 +11712,67 @@ function ProductionInvoiceBoard({
                     ) : (
                       <form className="production-invoice-adjustment-form" onSubmit={submitCreditNote}>
                         <label className="production-order-booking-field">
-                          <span>Credit amount ({invoice.currency})</span>
-                          <input min="0.01" onChange={(event) => setCreditForm((current) => ({ ...current, amount: event.target.value }))} required step="0.01" type="number" value={creditForm.amount} />
+                          <span>Credit method</span>
+                          <select
+                            onChange={(event) => {
+                              const type = event.target.value;
+                              if (type === "MANUAL" || type === "PRICE_DIFFERENCE") {
+                                setCreditForm((current) => ({ ...current, type }));
+                              }
+                            }}
+                            value={creditForm.type}
+                          >
+                            <option value="MANUAL">Manual credit amount</option>
+                            <option value="PRICE_DIFFERENCE">Price difference</option>
+                          </select>
                         </label>
+                        {creditForm.type === "PRICE_DIFFERENCE" ? (
+                          <>
+                            <p className="production-invoice-disclaimer">
+                              Current unit price: {formatInvoiceUnitPrice(
+                                invoice.creditNotes.find((note) =>
+                                  note.adjustmentType === "PRICE_DIFFERENCE" &&
+                                  note.revisedUnitPrice !== null,
+                                )?.revisedUnitPrice ?? invoice.unitPrice,
+                                invoice.currency,
+                              )} · credit includes VAT at {Number(invoice.vatRate)}%.
+                            </p>
+                            <label className="production-order-booking-field">
+                              <span>Revised unit price ({invoice.currency})</span>
+                              <input
+                                max={invoice.creditNotes.find((note) =>
+                                  note.adjustmentType === "PRICE_DIFFERENCE" &&
+                                  note.revisedUnitPrice !== null,
+                                )?.revisedUnitPrice ?? invoice.unitPrice}
+                                min="0"
+                                onChange={(event) => setCreditForm((current) => ({
+                                  ...current,
+                                  revisedUnitPrice: event.target.value,
+                                }))}
+                                required
+                                step="0.0001"
+                                type="number"
+                                value={creditForm.revisedUnitPrice}
+                              />
+                            </label>
+                          </>
+                        ) : (
+                          <label className="production-order-booking-field">
+                            <span>Credit amount ({invoice.currency})</span>
+                            <input
+                              max={balance}
+                              min="0.01"
+                              onChange={(event) => setCreditForm((current) => ({
+                                ...current,
+                                amount: event.target.value,
+                              }))}
+                              required
+                              step="0.01"
+                              type="number"
+                              value={creditForm.amount}
+                            />
+                          </label>
+                        )}
                         <label className="production-order-booking-field">
                           <span>Reason</span>
                           <input maxLength={500} onChange={(event) => setCreditForm((current) => ({ ...current, reason: event.target.value }))} required value={creditForm.reason} />
@@ -11656,7 +11783,13 @@ function ProductionInvoiceBoard({
                         </label>
                         <div className="production-supply-form-actions">
                           <button className="production-table-action" onClick={() => setEditor(null)} type="button">Cancel</button>
-                          <button className="production-primary-button" disabled={isSaving} type="submit">{isSaving ? "Saving…" : "Issue credit note"}</button>
+                          <button
+                            className="production-primary-button"
+                            disabled={isSaving || (creditForm.type === "MANUAL" && balance <= 0)}
+                            type="submit"
+                          >
+                            {isSaving ? "Saving…" : "Issue credit note"}
+                          </button>
                         </div>
                       </form>
                     )
@@ -11737,9 +11870,34 @@ function ProductionInvoiceBoard({
                 <tfoot>
                   <tr><th colSpan={3}>Subtotal</th><th>{formatQuoteAmount(selectedInvoice.subtotalAmount, selectedInvoice.currency)}</th></tr>
                   <tr><th colSpan={3}>{selectedInvoice.vatExempt ? "VAT exempt" : `VAT (${selectedInvoiceVatRate}%)`}</th><th>{formatQuoteAmount(selectedInvoice.vatAmount, selectedInvoice.currency)}</th></tr>
+                  {selectedInvoice.debitNotes.map((debit) => (
+                    <tr key={debit.debitNoteNo}>
+                      <th colSpan={3}>Debit note · {debit.reason}</th>
+                      <th>{formatQuoteAmount(debit.amount, selectedInvoice.currency)}</th>
+                    </tr>
+                  ))}
+                  {selectedInvoice.creditNotes.map((credit) => (
+                    <tr key={credit.creditNoteNo}>
+                      <th colSpan={3}>
+                        Credit note · {credit.reason}
+                        {credit.adjustmentType === "PRICE_DIFFERENCE" &&
+                          credit.previousUnitPrice !== null &&
+                          credit.revisedUnitPrice !== null &&
+                          ` · unit price ${formatInvoiceUnitPrice(credit.previousUnitPrice, selectedInvoice.currency)} → ${formatInvoiceUnitPrice(credit.revisedUnitPrice, selectedInvoice.currency)}`}
+                      </th>
+                      <th>− {formatQuoteAmount(credit.amount, selectedInvoice.currency)}</th>
+                    </tr>
+                  ))}
                   <tr><th colSpan={3}>Invoice total</th><th>{formatQuoteAmount(selectedInvoice.totalAmount, selectedInvoice.currency)}</th></tr>
+                  <tr><th colSpan={3}>Total including debit notes</th><th>{formatQuoteAmount(String(Number(selectedInvoice.totalAmount) + Number(selectedInvoice.amountDebited)), selectedInvoice.currency)}</th></tr>
                   <tr><th colSpan={3}>Payments / credits</th><th>{formatQuoteAmount(String(Number(selectedInvoice.amountPaid) + Number(selectedInvoice.amountCredited)), selectedInvoice.currency)}</th></tr>
-                  <tr><th colSpan={3}>Balance due</th><th>{formatQuoteAmount(String(Number(selectedInvoice.totalAmount) - Number(selectedInvoice.amountPaid) - Number(selectedInvoice.amountCredited)), selectedInvoice.currency)}</th></tr>
+                  <tr><th colSpan={3}>Balance due</th><th>{formatQuoteAmount(String(Math.max(0, selectedInvoiceBalance)), selectedInvoice.currency)}</th></tr>
+                  {selectedInvoiceCustomerCredit > 0 && (
+                    <tr>
+                      <th colSpan={3}>Customer credit / refund due</th>
+                      <th>{formatQuoteAmount(String(selectedInvoiceCustomerCredit), selectedInvoice.currency)}</th>
+                    </tr>
+                  )}
                 </tfoot>
               </table>
               <p className="production-invoice-disclaimer">
@@ -11749,6 +11907,360 @@ function ProductionInvoiceBoard({
           </div>
         </dialog>
       )}
+    </div>
+  );
+}
+
+function ProductionInvoiceNotesBoard({
+  workspaces,
+  invoices,
+  preferredWorkspaceId,
+  onSaved,
+  kind,
+}: {
+  workspaces: ProductionDashboardWorkspace[];
+  invoices: ProductionDashboardInvoice[];
+  preferredWorkspaceId: string;
+  onSaved: () => void;
+  kind: "credit" | "debit";
+}) {
+  const [workspaceId, setWorkspaceId] = useState(
+    preferredWorkspaceId || workspaces[0]?.id || "",
+  );
+  const [selectedInvoiceId, setSelectedInvoiceId] = useState("");
+  const [form, setForm] = useState({
+    type: "PRICE_DIFFERENCE" as "MANUAL" | "PRICE_DIFFERENCE",
+    amount: "",
+    revisedUnitPrice: "",
+    reason: "",
+    notes: "",
+  });
+  const [isSaving, setIsSaving] = useState(false);
+  const [status, setStatus] = useState("");
+  const [hasError, setHasError] = useState(false);
+  const isCredit = kind === "credit";
+  const workspaceInvoices = invoices.filter(
+    (invoice) => invoice.workspaceId === workspaceId,
+  );
+  const eligibleInvoices = workspaceInvoices;
+  const selectedInvoice = eligibleInvoices.find(
+    (invoice) => invoice.id === selectedInvoiceId,
+  );
+  const selectedBalance = selectedInvoice
+    ? Number(selectedInvoice.totalAmount) + Number(selectedInvoice.amountDebited) -
+      Number(selectedInvoice.amountPaid) - Number(selectedInvoice.amountCredited)
+    : 0;
+  const currentUnitPrice = selectedInvoice
+    ? selectedInvoice.creditNotes.find((note) =>
+        note.adjustmentType === "PRICE_DIFFERENCE" && note.revisedUnitPrice !== null,
+      )?.revisedUnitPrice ?? selectedInvoice.unitPrice
+    : "";
+  const history: Array<{
+    noteNo: string;
+    adjustmentType: "MANUAL" | "PRICE_DIFFERENCE" | "DEBIT_NOTE";
+    amount: string;
+    previousUnitPrice: string | null;
+    revisedUnitPrice: string | null;
+    reason: string;
+    notes: string;
+    issuedAt: string;
+    invoiceNo: string;
+    customerName: string;
+    currency: string;
+  }> = [];
+  for (const invoice of workspaceInvoices) {
+    if (isCredit) {
+      for (const note of invoice.creditNotes) {
+        history.push({
+          noteNo: note.creditNoteNo,
+          adjustmentType: note.adjustmentType,
+          amount: note.amount,
+          previousUnitPrice: note.previousUnitPrice,
+          revisedUnitPrice: note.revisedUnitPrice,
+          reason: note.reason,
+          notes: note.notes,
+          issuedAt: note.issuedAt,
+          invoiceNo: invoice.invoiceNo,
+          customerName: invoice.customerName,
+          currency: invoice.currency,
+        });
+      }
+    } else {
+      for (const note of invoice.debitNotes) {
+        history.push({
+          noteNo: note.debitNoteNo,
+          adjustmentType: "DEBIT_NOTE",
+          amount: note.amount,
+          previousUnitPrice: null,
+          revisedUnitPrice: null,
+          reason: note.reason,
+          notes: note.notes,
+          issuedAt: note.issuedAt,
+          invoiceNo: invoice.invoiceNo,
+          customerName: invoice.customerName,
+          currency: invoice.currency,
+        });
+      }
+    }
+  }
+  history.sort((left, right) => right.issuedAt.localeCompare(left.issuedAt));
+
+  const submitNote = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!selectedInvoice) return;
+    setIsSaving(true);
+    setStatus("");
+    setHasError(false);
+    try {
+      const body = isCredit
+        ? form.type === "PRICE_DIFFERENCE"
+          ? {
+              type: form.type,
+              revisedUnitPrice: form.revisedUnitPrice,
+              reason: form.reason,
+              notes: form.notes,
+            }
+          : {
+              type: form.type,
+              amount: form.amount,
+              reason: form.reason,
+              notes: form.notes,
+            }
+        : { amount: form.amount, reason: form.reason, notes: form.notes };
+      await requestProductionJson(
+        `/api/production/workspaces/${encodeURIComponent(workspaceId)}/invoices/${encodeURIComponent(selectedInvoice.id)}/${kind}-notes`,
+        { method: "POST", body: JSON.stringify(body) },
+      );
+      notifyToast(
+        isCredit
+          ? form.type === "PRICE_DIFFERENCE"
+            ? "Price difference credit issued; any excess is customer credit/refund due."
+            : "Credit note issued and applied to the invoice balance."
+          : "Debit note issued and added to the invoice balance.",
+      );
+      setSelectedInvoiceId("");
+      setForm({
+        type: "PRICE_DIFFERENCE",
+        amount: "",
+        revisedUnitPrice: "",
+        reason: "",
+        notes: "",
+      });
+      onSaved();
+    } catch (error) {
+      setStatus(
+        `Could not issue ${kind} note: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      setHasError(true);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <div className="production-invoice-board">
+      <section className="production-panel production-list-panel">
+        <div className="production-panel-heading">
+          <div>
+            <span className="production-panel-kicker">
+              {isCredit ? "SALES ADJUSTMENTS" : "CUSTOMER CHARGES"}
+            </span>
+            <h2>Issue a {kind} note</h2>
+          </div>
+          {workspaces.length > 1 && (
+            <label className="production-workspace-filter">
+              <span>Workspace</span>
+              <select
+                onChange={(event) => {
+                  setWorkspaceId(event.target.value);
+                  setSelectedInvoiceId("");
+                  setStatus("");
+                }}
+                value={workspaceId}
+              >
+                {workspaces.map((workspace) => (
+                  <option key={workspace.id} value={workspace.id}>{workspace.name}</option>
+                ))}
+              </select>
+            </label>
+          )}
+        </div>
+        <p className="production-invoice-disclaimer">
+          {isCredit
+            ? "Price-difference credits are calculated from the current and revised unit prices using this invoice’s VAT rate. Any credit beyond the amount due appears as customer credit/refund due."
+            : "Debit notes add a charge to the outstanding balance. Enter the total amount, including any VAT that applies."}
+        </p>
+        {eligibleInvoices.length ? (
+          <form className="production-invoice-adjustment-form" onSubmit={submitNote}>
+            <label className="production-order-booking-field">
+              <span>Invoice</span>
+              <select
+                onChange={(event) => setSelectedInvoiceId(event.target.value)}
+                required
+                value={selectedInvoiceId}
+              >
+                <option value="">Select an invoice</option>
+                {eligibleInvoices.map((invoice) => {
+                  const balance = Number(invoice.totalAmount) + Number(invoice.amountDebited) -
+                    Number(invoice.amountPaid) - Number(invoice.amountCredited);
+                  return (
+                    <option key={invoice.id} value={invoice.id}>
+                      {invoice.invoiceNo} · {invoice.customerName} · Balance {formatQuoteAmount(String(Math.max(0, balance)), invoice.currency)}
+                    </option>
+                  );
+                })}
+              </select>
+            </label>
+            {isCredit && (
+              <label className="production-order-booking-field">
+                <span>Credit calculation</span>
+                <select
+                  onChange={(event) => {
+                    const type = event.target.value;
+                    if (type === "MANUAL" || type === "PRICE_DIFFERENCE") {
+                      setForm((current) => ({ ...current, type }));
+                    }
+                  }}
+                  value={form.type}
+                >
+                  <option value="PRICE_DIFFERENCE">Price difference</option>
+                  <option value="MANUAL">Manual credit amount</option>
+                </select>
+              </label>
+            )}
+            {isCredit && form.type === "PRICE_DIFFERENCE" ? (
+              <>
+                {selectedInvoice && (
+                  <p className="production-invoice-disclaimer">
+                    Current unit price: {formatInvoiceUnitPrice(currentUnitPrice, selectedInvoice.currency)} · VAT: {Number(selectedInvoice.vatRate)}%.
+                  </p>
+                )}
+                <label className="production-order-booking-field">
+                  <span>Revised unit price{selectedInvoice ? ` (${selectedInvoice.currency})` : ""}</span>
+                  <input
+                    max={currentUnitPrice || undefined}
+                    min="0"
+                    onChange={(event) => setForm((current) => ({
+                      ...current,
+                      revisedUnitPrice: event.target.value,
+                    }))}
+                    required
+                    step="0.0001"
+                    type="number"
+                    value={form.revisedUnitPrice}
+                  />
+                </label>
+              </>
+            ) : (
+              <label className="production-order-booking-field">
+                <span>
+                  {isCredit ? "Credit amount" : "Debit amount"}
+                  {selectedInvoice ? ` (${selectedInvoice.currency})` : ""}
+                </span>
+                <input
+                  max={isCredit ? Math.max(0, selectedBalance) : undefined}
+                  min="0.01"
+                  onChange={(event) => setForm((current) => ({ ...current, amount: event.target.value }))}
+                  required
+                  step="0.01"
+                  type="number"
+                  value={form.amount}
+                />
+              </label>
+            )}
+            <label className="production-order-booking-field">
+              <span>Reason</span>
+              <input
+                maxLength={500}
+                onChange={(event) => setForm((current) => ({ ...current, reason: event.target.value }))}
+                required
+                value={form.reason}
+              />
+            </label>
+            <label className="production-order-booking-field">
+              <span>Notes</span>
+              <input
+                maxLength={500}
+                onChange={(event) => setForm((current) => ({ ...current, notes: event.target.value }))}
+                value={form.notes}
+              />
+            </label>
+            {status && (
+              <p
+                className={hasError ? "production-order-booking-error" : "production-order-booking-status"}
+                role={hasError ? "alert" : "status"}
+              >
+                {status}
+              </p>
+            )}
+            <div className="production-supply-form-actions">
+              <button
+                className="production-primary-button"
+                disabled={
+                  isSaving ||
+                  !selectedInvoice ||
+                  (isCredit && form.type === "MANUAL" && selectedBalance <= 0)
+                }
+                type="submit"
+              >
+                {isSaving ? "Saving…" : `Issue ${kind} note`}
+              </button>
+            </div>
+          </form>
+        ) : (
+          <div className="production-empty-state">
+            <span className="production-empty-mark" aria-hidden="true"><FiDollarSign /></span>
+            <h3>No invoices available</h3>
+            <p>
+              {isCredit
+                ? "Issue an invoice before adding a price-difference credit note."
+                : "Issue an invoice before adding a debit note."}
+            </p>
+          </div>
+        )}
+      </section>
+
+      <section className="production-panel production-list-panel">
+        <div className="production-panel-heading">
+          <div>
+            <span className="production-panel-kicker">FINANCE HISTORY</span>
+            <h2>{isCredit ? "Credit note register" : "Debit note register"}</h2>
+          </div>
+          <span className="production-panel-total">{history.length} notes</span>
+        </div>
+        {history.length ? (
+          <div className="production-invoice-list">
+            {history.map((note) => (
+              <article className="production-invoice-card" key={note.noteNo}>
+                <div className="production-warehouse-dispatch-heading">
+                  <div>
+                    <strong>{note.noteNo} · {note.customerName}</strong>
+                    <span>{note.invoiceNo} · {new Date(note.issuedAt).toLocaleDateString("en-KE")}</span>
+                  </div>
+                  <strong>{formatQuoteAmount(note.amount, note.currency)}</strong>
+                </div>
+                <div className="production-invoice-reference">
+                  <strong>{note.reason}</strong>
+                  {note.adjustmentType === "PRICE_DIFFERENCE" &&
+                    note.previousUnitPrice !== null &&
+                    note.revisedUnitPrice !== null && (
+                      <span>
+                        {" "}· unit price {formatInvoiceUnitPrice(note.previousUnitPrice, note.currency)} → {formatInvoiceUnitPrice(note.revisedUnitPrice, note.currency)}
+                      </span>
+                    )}
+                  {note.notes && <span> · {note.notes}</span>}
+                </div>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <div className="production-empty-state">
+            <span className="production-empty-mark" aria-hidden="true"><FiDollarSign /></span>
+            <h3>No {kind} notes yet</h3>
+            <p>Issued {kind} notes for this workspace will appear here.</p>
+          </div>
+        )}
+      </section>
     </div>
   );
 }
@@ -13291,6 +13803,8 @@ export default function ProductionDashboard({
             : view === "reels" ? "Paper reel traceability"
               : view === "warehouse" ? "Warehouse & dispatch"
             : view === "invoicing" ? "Invoicing & collections"
+            : view === "credit-notes" ? "Credit notes"
+            : view === "debit-notes" ? "Debit notes"
             : view === "tooling" ? "Tooling management"
               : view === "maintenance" ? "Maintenance (CMMS)"
                 : view === "hr" ? "HR & safety"
@@ -13350,6 +13864,10 @@ export default function ProductionDashboard({
                               ? STAGE_DETAILS.warehouse
                               : view === "invoicing"
                                 ? STAGE_DETAILS.invoicing
+                                : view === "credit-notes"
+                                  ? "Review issued credit notes and apply new credits to outstanding customer invoices."
+                                  : view === "debit-notes"
+                                    ? "Review issued debit notes and add charges to customer invoice balances."
                                 : view === "tooling"
                                   ? STAGE_DETAILS.tooling
                                   : view === "maintenance"
@@ -15033,6 +15551,26 @@ export default function ProductionDashboard({
                   key={planningWorkspaceId}
                   dispatches={dispatches}
                   invoices={invoices}
+                  onSaved={() => router.refresh()}
+                  workspaces={workspaces.filter((workspace) =>
+                    productionWorkspaceIds.has(workspace.id),
+                  )}
+                  preferredWorkspaceId={planningWorkspaceId}
+                />
+              ) : view === "credit-notes" ? (
+                <ProductionInvoiceNotesBoard
+                  invoices={invoices}
+                  kind="credit"
+                  onSaved={() => router.refresh()}
+                  workspaces={workspaces.filter((workspace) =>
+                    productionWorkspaceIds.has(workspace.id),
+                  )}
+                  preferredWorkspaceId={planningWorkspaceId}
+                />
+              ) : view === "debit-notes" ? (
+                <ProductionInvoiceNotesBoard
+                  invoices={invoices}
+                  kind="debit"
                   onSaved={() => router.refresh()}
                   workspaces={workspaces.filter((workspace) =>
                     productionWorkspaceIds.has(workspace.id),

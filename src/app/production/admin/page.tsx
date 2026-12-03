@@ -48,6 +48,7 @@ import {
   DEFAULT_WAREHOUSE_UNITS_PER_BUNDLE,
 } from "@/lib/production-warehouse-data";
 import { Prisma } from "@prisma/client";
+import { isProductionCreditNoteType } from "@/lib/production-invoice-data";
 import ProductionDashboard, {
   MachineViewerPinGate,
   type ProductionDashboardJob,
@@ -1584,6 +1585,7 @@ async function AuthenticatedProductionAdminPage({
           totalAmount: true,
           amountPaid: true,
           amountCredited: true,
+          amountDebited: true,
           issuedAt: true,
           dueAt: true,
           job: { select: { data: true } },
@@ -1603,6 +1605,22 @@ async function AuthenticatedProductionAdminPage({
             orderBy: { issuedAt: "desc" },
             select: {
               creditNoteNo: true,
+              adjustmentType: true,
+              amount: true,
+              subtotalAmount: true,
+              vatRate: true,
+              vatAmount: true,
+              previousUnitPrice: true,
+              revisedUnitPrice: true,
+              reason: true,
+              notes: true,
+              issuedAt: true,
+            },
+          },
+          debitNotes: {
+            orderBy: { issuedAt: "desc" },
+            select: {
+              debitNoteNo: true,
               amount: true,
               reason: true,
               notes: true,
@@ -1616,6 +1634,22 @@ async function AuthenticatedProductionAdminPage({
     if (!isProductionInvoiceStatus(invoice.status)) {
       throw new Error(`Invoice ${invoice.id} has an invalid payment status.`);
     }
+    const creditNotes = invoice.creditNotes.map((creditNote) => {
+      if (!isProductionCreditNoteType(creditNote.adjustmentType)) {
+        throw new Error(`Credit note ${creditNote.creditNoteNo} has an invalid adjustment type.`);
+      }
+      return {
+        ...creditNote,
+        adjustmentType: creditNote.adjustmentType,
+        amount: creditNote.amount.toString(),
+        subtotalAmount: creditNote.subtotalAmount?.toString() ?? null,
+        vatRate: creditNote.vatRate?.toString() ?? null,
+        vatAmount: creditNote.vatAmount?.toString() ?? null,
+        previousUnitPrice: creditNote.previousUnitPrice?.toString() ?? null,
+        revisedUnitPrice: creditNote.revisedUnitPrice?.toString() ?? null,
+        issuedAt: creditNote.issuedAt.toISOString(),
+      };
+    });
     return {
       ...invoice,
       status: invoice.status,
@@ -1627,6 +1661,7 @@ async function AuthenticatedProductionAdminPage({
       totalAmount: invoice.totalAmount.toString(),
       amountPaid: invoice.amountPaid.toString(),
       amountCredited: invoice.amountCredited.toString(),
+      amountDebited: invoice.amountDebited.toString(),
       issuedAt: invoice.issuedAt.toISOString(),
       dueAt: invoice.dueAt.toISOString(),
       dispatchNo: invoice.dispatch.dispatchNo,
@@ -1636,10 +1671,11 @@ async function AuthenticatedProductionAdminPage({
         amount: payment.amount.toString(),
         paidAt: payment.paidAt.toISOString(),
       })),
-      creditNotes: invoice.creditNotes.map((creditNote) => ({
-        ...creditNote,
-        amount: creditNote.amount.toString(),
-        issuedAt: creditNote.issuedAt.toISOString(),
+      creditNotes,
+      debitNotes: invoice.debitNotes.map((debitNote) => ({
+        ...debitNote,
+        amount: debitNote.amount.toString(),
+        issuedAt: debitNote.issuedAt.toISOString(),
       })),
     };
   });

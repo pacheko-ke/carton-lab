@@ -18,6 +18,8 @@ export const PRODUCTION_PAYMENT_METHODS = [
 export type ProductionInvoiceStatus =
   (typeof PRODUCTION_INVOICE_STATUSES)[number];
 
+export type ProductionCreditNoteType = "MANUAL" | "PRICE_DIFFERENCE";
+
 export type ProductionInvoiceInput = {
   dispatchId: string;
   dueDate: string;
@@ -33,7 +35,21 @@ export type ProductionInvoicePaymentInput = {
   paidAt: string;
 };
 
-export type ProductionCreditNoteInput = {
+export type ProductionCreditNoteInput =
+  | {
+      type: "PRICE_DIFFERENCE";
+      revisedUnitPrice: string;
+      reason: string;
+      notes: string;
+    }
+  | {
+      type?: "MANUAL";
+      amount: string;
+      reason: string;
+      notes: string;
+    };
+
+export type ProductionDebitNoteInput = {
   amount: string;
   reason: string;
   notes: string;
@@ -49,6 +65,12 @@ export function isProductionPaymentMethod(
   value: string,
 ): value is (typeof PRODUCTION_PAYMENT_METHODS)[number] {
   return PRODUCTION_PAYMENT_METHODS.some((method) => method === value);
+}
+
+export function isProductionCreditNoteType(
+  value: string,
+): value is ProductionCreditNoteType {
+  return value === "MANUAL" || value === "PRICE_DIFFERENCE";
 }
 
 function moneyInCents(value: string): bigint {
@@ -78,19 +100,76 @@ export function calculateProductionInvoiceTax(subtotalAmount: string, vatExempt:
   };
 }
 
+function unitPriceInTenThousandths(value: string): bigint {
+  if (!/^\d+(\.\d{1,4})?$/.test(value)) {
+    throw new Error("Invoice contains an invalid unit price.");
+  }
+  const [whole, fraction = ""] = value.split(".");
+  return BigInt(whole) * BigInt("10000") + BigInt(fraction.padEnd(4, "0"));
+}
+
+export function calculateProductionInvoicePriceDifference(
+  previousUnitPrice: string,
+  revisedUnitPrice: string,
+  quantity: number,
+  vatRate: string,
+) {
+  if (!Number.isSafeInteger(quantity) || quantity < 1) {
+    throw new Error("Invoice contains an invalid quantity.");
+  }
+  const previousPrice = unitPriceInTenThousandths(previousUnitPrice);
+  const revisedPrice = unitPriceInTenThousandths(revisedUnitPrice);
+  if (revisedPrice >= previousPrice) {
+    throw new Error("The revised unit price must be lower than the current price.");
+  }
+  const previousSubtotalCents =
+    (previousPrice * BigInt(quantity) + BigInt("50")) /
+    BigInt("100");
+  const revisedSubtotalCents =
+    (revisedPrice * BigInt(quantity) + BigInt("50")) /
+    BigInt("100");
+  const subtotalCents = previousSubtotalCents - revisedSubtotalCents;
+  if (subtotalCents <= BigInt("0")) {
+    throw new Error("The price reduction is too small to change the rounded invoice total.");
+  }
+  const vatRateCents = moneyInCents(vatRate);
+  if (vatRateCents < BigInt("0") || vatRateCents > BigInt("10000")) {
+    throw new Error("Invoice contains an invalid VAT rate.");
+  }
+  const previousVatCents =
+    (previousSubtotalCents * vatRateCents + BigInt("5000")) / BigInt("10000");
+  const revisedVatCents =
+    (revisedSubtotalCents * vatRateCents + BigInt("5000")) / BigInt("10000");
+  const vatCents = previousVatCents - revisedVatCents;
+
+  return {
+    subtotalAmount: formatMoneyInCents(subtotalCents),
+    vatRate: formatMoneyInCents(vatRateCents),
+    vatAmount: formatMoneyInCents(vatCents),
+    totalAmount: formatMoneyInCents(subtotalCents + vatCents),
+  };
+}
+
 export function getProductionInvoiceStatus(
   totalAmount: string,
   amountPaid: string,
   amountCredited: string,
+  amountDebited = "0.00",
 ): ProductionInvoiceStatus {
-  const total = moneyInCents(totalAmount);
+  const debited = moneyInCents(amountDebited);
+  const total = moneyInCents(totalAmount) + debited;
   const paid = moneyInCents(amountPaid);
   const credited = moneyInCents(amountCredited);
   const zero = BigInt("0");
-  if (total <= zero || paid < zero || credited < zero || paid + credited > total) {
-    throw new Error("Invoice ledger amounts exceed the invoice total.");
+  if (
+    total <= zero ||
+    paid < zero ||
+    credited < zero ||
+    debited < zero
+  ) {
+    throw new Error("Invoice ledger contains an invalid monetary amount.");
   }
-  if (paid + credited === total) return paid === zero ? "CREDITED" : "PAID";
+  if (paid + credited >= total) return paid === zero ? "CREDITED" : "PAID";
   return paid === zero ? "OPEN" : "PARTIALLY_PAID";
 }
 
@@ -150,6 +229,29 @@ export function validateProductionInvoicePayment(
 export function validateProductionCreditNote(
   value: unknown,
 ): value is ProductionCreditNoteInput {
+  if (!isRecord(value)) return false;
+  const detailsAreValid =
+    isNonEmptyString(value.reason, 500) &&
+    isBoundedString(value.notes, 500);
+  if (!detailsAreValid) return false;
+  if (value.type === "PRICE_DIFFERENCE") {
+    return isUnitPrice(value.revisedUnitPrice);
+  }
+  if (value.type !== undefined && value.type !== "MANUAL") return false;
+  return isMoney(value.amount, 999_999_999_999.99, 2);
+}
+
+function isUnitPrice(value: unknown): value is string {
+  if (typeof value !== "string" || !/^(0|[1-9]\d*)(\.\d{1,4})?$/.test(value)) {
+    return false;
+  }
+  const amount = Number(value);
+  return Number.isFinite(amount) && amount <= 9_999_999_999.9999;
+}
+
+export function validateProductionDebitNote(
+  value: unknown,
+): value is ProductionDebitNoteInput {
   if (!isRecord(value)) return false;
   return (
     isMoney(value.amount, 999_999_999_999.99, 2) &&

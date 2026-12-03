@@ -51,6 +51,7 @@ model User {
   createdProductionInvoices           ProductionInvoice[]           @relation("ProductionInvoiceCreator")
   createdProductionInvoicePayments    ProductionInvoicePayment[]    @relation("ProductionInvoicePaymentCreator")
   createdProductionCreditNotes        ProductionCreditNote[]        @relation("ProductionCreditNoteCreator")
+  createdProductionDebitNotes         ProductionDebitNote[]         @relation("ProductionDebitNoteCreator")
   createdProductionQuotes             ProductionQuote[]             @relation("ProductionQuoteCreator")
   updatedProductionQuotes             ProductionQuote[]             @relation("ProductionQuoteUpdater")
   approvedProductionQuotes            ProductionQuote[]             @relation("ProductionQuoteApprover")
@@ -1142,6 +1143,7 @@ model ProductionInvoice {
   totalAmount     Decimal                    @db.Decimal(14, 2)
   amountPaid      Decimal                    @default(0) @db.Decimal(14, 2)
   amountCredited  Decimal                    @default(0) @db.Decimal(14, 2)
+  amountDebited   Decimal                    @default(0) @db.Decimal(14, 2)
   issuedAt        DateTime                   @default(now())
   dueAt           DateTime
   notes           String                     @default("")
@@ -1153,6 +1155,7 @@ model ProductionInvoice {
   createdBy       User?                      @relation("ProductionInvoiceCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
   payments        ProductionInvoicePayment[]
   creditNotes     ProductionCreditNote[]
+  debitNotes      ProductionDebitNote[]
 
   @@unique([workspaceId, invoiceNo])
   @@index([workspaceId, status, dueAt])
@@ -1178,17 +1181,39 @@ model ProductionInvoicePayment {
 }
 
 model ProductionCreditNote {
+  id               String            @id @default(cuid())
+  invoiceId        String
+  createdByUserId  String?
+  creditNoteNo     String            @unique
+  adjustmentType   String            @default("MANUAL")
+  amount           Decimal           @db.Decimal(14, 2)
+  subtotalAmount   Decimal?          @db.Decimal(14, 2)
+  vatRate          Decimal?          @db.Decimal(5, 2)
+  vatAmount        Decimal?          @db.Decimal(14, 2)
+  previousUnitPrice Decimal?         @db.Decimal(14, 4)
+  revisedUnitPrice Decimal?          @db.Decimal(14, 4)
+  reason           String
+  notes            String            @default("")
+  issuedAt         DateTime          @default(now())
+  createdAt        DateTime          @default(now())
+  invoice          ProductionInvoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  createdBy        User?             @relation("ProductionCreditNoteCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+
+  @@index([invoiceId, issuedAt])
+}
+
+model ProductionDebitNote {
   id              String            @id @default(cuid())
   invoiceId       String
   createdByUserId String?
-  creditNoteNo    String            @unique
+  debitNoteNo     String            @unique
   amount          Decimal           @db.Decimal(14, 2)
   reason          String
   notes           String            @default("")
   issuedAt        DateTime          @default(now())
   createdAt       DateTime          @default(now())
   invoice         ProductionInvoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
-  createdBy       User?             @relation("ProductionCreditNoteCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  createdBy       User?             @relation("ProductionDebitNoteCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
 
   @@index([invoiceId, issuedAt])
 }

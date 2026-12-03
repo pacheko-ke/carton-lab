@@ -56,12 +56,16 @@ export async function POST(request: Request, { params }: RouteContext) {
           totalAmount: true,
           amountPaid: true,
           amountCredited: true,
+          amountDebited: true,
         },
       });
       if (!invoice) return { error: "Invoice not found", status: 404 as const };
 
       const amount = new Prisma.Decimal(body.amount);
-      const balance = invoice.totalAmount.minus(invoice.amountPaid).minus(invoice.amountCredited);
+      const balance = invoice.totalAmount
+        .plus(invoice.amountDebited)
+        .minus(invoice.amountPaid)
+        .minus(invoice.amountCredited);
       if (balance.lte(0) || amount.gt(balance)) {
         return { error: "Payment exceeds the invoice's outstanding balance", status: 409 as const };
       }
@@ -71,6 +75,7 @@ export async function POST(request: Request, { params }: RouteContext) {
         invoice.totalAmount.toString(),
         amountPaid.toString(),
         invoice.amountCredited.toString(),
+        invoice.amountDebited.toString(),
       );
       const payment = await transaction.productionInvoicePayment.create({
         data: {
