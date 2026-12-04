@@ -8095,6 +8095,240 @@ input {
   flex: 1;
 }
 
+.production-job-filters-with-dates {
+  grid-template-columns: minmax(0, 1fr) repeat(3, minmax(150px, auto));
+}
+
+.production-note-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(2, minmax(160px, 220px));
+  align-items: end;
+  gap: 12px;
+  margin: 8px 0 14px;
+}
+
+.production-note-filters .production-catalog-search {
+  margin: 0;
+}
+
+.production-note-filters .production-workspace-filter {
+  justify-content: space-between;
+}
+
+.production-note-filters .production-workspace-filter select {
+  flex: 1;
+}
+
+.production-aging-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.production-aging-actions .production-table-action:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+  text-decoration: none;
+}
+
+.production-reports-page {
+  display: grid;
+  gap: 18px;
+}
+
+.production-report-toolbar {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.8fr) minmax(0, 1.2fr);
+  align-items: center;
+  gap: 24px;
+  margin: 0;
+  padding: 22px 24px;
+  border-color: rgba(165, 190, 214, 0.2);
+  background:
+    radial-gradient(ellipse at top left, rgba(33, 99, 139, 0.2), transparent 58%),
+    linear-gradient(135deg, rgba(15, 33, 54, 0.98), rgba(11, 25, 42, 0.98));
+}
+
+.production-report-toolbar > div:first-child {
+  display: grid;
+  gap: 8px;
+}
+
+.production-report-toolbar > div:first-child > strong {
+  color: #e7f0f8;
+  font-size: 19px;
+  letter-spacing: -0.025em;
+}
+
+.production-report-toolbar p {
+  margin: 0;
+  color: #8299ae;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.production-report-date-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(130px, 1fr)) auto;
+  align-items: end;
+  gap: 12px;
+  padding: 15px;
+  border: 1px solid rgba(165, 190, 214, 0.13);
+  border-radius: 12px;
+  background: rgba(4, 17, 30, 0.42);
+}
+
+.production-report-date-filters .production-order-booking-field {
+  min-width: 0;
+  margin: 0;
+}
+
+.production-report-date-filters .production-table-action {
+  min-height: 40px;
+}
+
+.production-report-detail {
+  display: grid;
+  min-width: 0;
+  gap: 20px;
+  margin: 0;
+  padding: 22px;
+}
+
+.production-report-detail-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid rgba(165, 190, 214, 0.14);
+}
+
+.production-report-detail-heading > div:first-child {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.production-report-detail-heading h2 {
+  margin: 0;
+  color: #e7f0f8;
+  font-size: 21px;
+  letter-spacing: -0.03em;
+}
+
+.production-report-detail-heading p,
+.production-report-detail-heading small {
+  margin: 0;
+  color: #a4b4c5;
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.production-report-detail-heading small {
+  color: #8299ae;
+  font-size: 11px;
+}
+
+.production-report-detail-actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.production-report-detail-actions > strong {
+  padding: 6px 10px;
+  border: 1px solid rgba(121, 199, 228, 0.2);
+  border-radius: 999px;
+  background: rgba(36, 104, 139, 0.16);
+  color: #a9d8eb;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.production-report-download-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.production-report-download-actions > button {
+  min-height: 40px;
+  white-space: nowrap;
+}
+
+.production-report-error {
+  margin: 0;
+  padding: 11px 14px;
+  border: 1px solid rgba(220, 92, 92, 0.35);
+  border-radius: 9px;
+  background: rgba(130, 32, 38, 0.18);
+  color: #ffb6b6;
+  font-size: 12px;
+}
+
+.production-report-table-wrap {
+  min-width: 0;
+  max-height: min(72vh, 760px);
+  overflow: auto;
+  border: 1px solid rgba(165, 190, 214, 0.14);
+  border-radius: 10px;
+}
+
+.production-report-table-wrap .production-data-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  min-width: 100%;
+  width: max-content;
+  font-size: 11px;
+}
+
+.production-report-table-wrap .production-data-table th {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  min-width: 112px;
+  padding: 12px 14px;
+  border-bottom: 1px solid rgba(165, 190, 214, 0.2);
+  background: #10243a;
+  color: #c8d8e6;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.045em;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.production-report-table-wrap .production-data-table td {
+  max-width: 280px;
+  min-width: 112px;
+  padding: 11px 14px;
+  border-bottom: 1px solid rgba(165, 190, 214, 0.1);
+  color: #bdcbd8;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}
+
+.production-report-table-wrap .production-data-table tbody tr:nth-child(even) {
+  background: rgba(117, 153, 185, 0.055);
+}
+
+.production-report-table-wrap .production-data-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.production-report-empty {
+  margin: 0;
+  padding: 30px 20px;
+  color: #8299ae;
+  font-size: 13px;
+  text-align: center;
+}
+
 .production-printing-details {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -8147,6 +8381,105 @@ input {
   color: #dce8f2;
   font-size: 12px;
   overflow-wrap: anywhere;
+}
+
+.production-order-detail-heading {
+  align-items: flex-start;
+  margin-bottom: 20px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid rgba(165, 190, 214, 0.14);
+}
+
+.production-order-detail-title h2 {
+  font-size: clamp(20px, 2.2vw, 27px);
+  letter-spacing: -0.035em;
+}
+
+.production-order-detail-title p {
+  margin: 7px 0 0;
+  color: #9aacc0;
+  font-size: 12px;
+}
+
+.production-order-detail-title p span {
+  padding: 0 4px;
+  color: #5e7890;
+}
+
+.production-order-detail-heading .production-quote-actions {
+  justify-content: flex-end;
+  margin-top: 0;
+}
+
+.production-order-detail-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  padding: 0;
+}
+
+.production-order-detail-card {
+  min-height: 82px;
+  align-content: space-between;
+  gap: 9px;
+  padding: 13px 14px;
+  border-color: rgba(165, 190, 214, 0.16);
+  background: linear-gradient(145deg, rgba(20, 42, 66, 0.76), rgba(13, 30, 48, 0.72));
+}
+
+.production-order-detail-card.is-order-quantity {
+  border-color: rgba(86, 190, 220, 0.38);
+  background: linear-gradient(145deg, rgba(20, 93, 120, 0.28), rgba(13, 47, 70, 0.62));
+}
+
+.production-order-detail-card.is-order-quantity strong {
+  color: #a7e8f4;
+  font-size: 20px;
+  letter-spacing: -0.025em;
+}
+
+.production-order-detail-card.is-order-stage {
+  border-color: rgba(116, 196, 146, 0.28);
+}
+
+.production-order-detail-card .production-order-stage-value {
+  width: fit-content;
+  padding: 5px 8px;
+  border: 1px solid rgba(116, 196, 146, 0.28);
+  border-radius: 999px;
+  background: rgba(37, 112, 76, 0.2);
+  color: #a8e1bb;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+}
+
+.production-order-details-loading {
+  margin: 0;
+  padding: 32px 12px;
+  text-align: center;
+}
+
+.production-order-schedule-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 16px;
+  padding: 12px 14px;
+  border: 1px solid rgba(86, 190, 220, 0.2);
+  border-radius: 10px;
+  background: rgba(16, 68, 91, 0.22);
+  color: #9aacc0;
+  font-size: 11px;
+}
+
+.production-order-schedule-status strong {
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: rgba(86, 190, 220, 0.12);
+  color: #a7e8f4;
+  font-size: 10px;
+  text-transform: uppercase;
 }
 
 .production-job-sheet-section {
@@ -9075,8 +9408,19 @@ input {
 }
 
 @media (max-width: 640px) {
-  .production-job-filters {
+  .production-job-filters,
+  .production-note-filters {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .production-order-detail-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .production-aging-actions {
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 4px 10px;
   }
 }
 
@@ -9091,6 +9435,10 @@ input {
 @media (max-width: 1080px) {
   .production-dashboard-shell {
     grid-template-columns: 226px minmax(0, 1fr);
+  }
+
+  .production-order-detail-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .production-hr-metrics {
@@ -9138,6 +9486,48 @@ input {
     flex-direction: column;
   }
 
+  .production-report-toolbar {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+    padding: 18px;
+  }
+
+  .production-report-detail {
+    gap: 16px;
+    padding: 18px;
+  }
+
+  .production-report-detail-heading {
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .production-report-detail-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .production-report-download-actions {
+    flex-wrap: wrap;
+  }
+
+  .production-report-download-actions > button {
+    flex: 1 1 150px;
+  }
+
+  .production-report-date-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 12px;
+  }
+
+  .production-report-date-filters > .production-table-action {
+    grid-column: 1 / -1;
+  }
+
+  .production-report-date-filters .production-order-booking-field {
+    min-width: 0;
+  }
+
   .production-hr-section-nav {
     top: 58px;
   }
@@ -9153,6 +9543,19 @@ input {
 
   .production-printing-details {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .production-order-detail-heading {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .production-order-detail-heading .production-quote-actions {
+    justify-content: flex-start;
+  }
+
+  .production-order-detail-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .production-invoice-header {
@@ -9998,6 +10401,110 @@ input {
   background: #ffffff;
   color: #30475d;
   box-shadow: 0 5px 16px rgba(36, 61, 86, 0.06);
+}
+
+:root[data-theme="light"] .production-dashboard-shell .production-order-detail-heading {
+  border-bottom-color: #d8e2ec;
+}
+
+:root[data-theme="light"] .production-dashboard-shell .production-order-detail-title p {
+  color: #60758a;
+}
+
+:root[data-theme="light"] .production-dashboard-shell .production-order-detail-card {
+  border-color: #d8e2ec;
+  background: linear-gradient(145deg, #ffffff, #f6f9fc);
+}
+
+:root[data-theme="light"] .production-dashboard-shell .production-order-detail-card span {
+  color: #60758a;
+}
+
+:root[data-theme="light"] .production-dashboard-shell .production-order-detail-card strong {
+  color: #20384f;
+}
+
+:root[data-theme="light"] .production-dashboard-shell .production-order-detail-card.is-order-quantity {
+  border-color: #b7ddeb;
+  background: linear-gradient(145deg, #f2fbfe, #e6f5fa);
+}
+
+:root[data-theme="light"] .production-dashboard-shell .production-order-detail-card.is-order-quantity strong {
+  color: #155d89;
+}
+
+:root[data-theme="light"] .production-dashboard-shell .production-order-stage-value {
+  border-color: #b8dfc7;
+  background: #e9f7ef;
+  color: #176b4a;
+}
+
+:root[data-theme="light"] .production-dashboard-shell .production-order-schedule-status {
+  border-color: #c3dfea;
+  background: #edf7fb;
+  color: #526a80;
+}
+
+:root[data-theme="light"] .production-dashboard-shell .production-order-schedule-status strong {
+  background: #dceff6;
+  color: #155d89;
+}
+
+:root[data-theme="light"] .production-dashboard-shell .production-report-toolbar p,
+:root[data-theme="light"] .production-dashboard-shell .production-report-detail-heading p,
+:root[data-theme="light"] .production-dashboard-shell .production-report-detail-heading small,
+:root[data-theme="light"] .production-dashboard-shell .production-report-empty {
+  color: #60758a;
+}
+
+:root[data-theme="light"] .production-dashboard-shell .production-report-detail-heading h2,
+:root[data-theme="light"] .production-dashboard-shell .production-report-toolbar > div:first-child > strong {
+  color: #20384f;
+}
+
+:root[data-theme="light"] .production-dashboard-shell .production-report-table-wrap {
+  border-color: #d8e2ec;
+}
+
+:root[data-theme="light"] .production-dashboard-shell .production-report-toolbar {
+  border-color: #d8e2ec;
+  background: linear-gradient(135deg, #ffffff, #f3f8fc);
+}
+
+:root[data-theme="light"] .production-dashboard-shell .production-report-date-filters {
+  border-color: #d8e2ec;
+  background: #edf3f8;
+}
+
+:root[data-theme="light"] .production-dashboard-shell .production-report-detail-heading {
+  border-color: #e0e7ee;
+}
+
+:root[data-theme="light"] .production-dashboard-shell .production-report-detail-actions > strong {
+  border-color: #c5e1eb;
+  background: #e9f6fa;
+  color: #28627c;
+}
+
+:root[data-theme="light"] .production-dashboard-shell .production-report-table-wrap .production-data-table th {
+  border-color: #d8e2ec;
+  background: #eaf1f7;
+  color: #344e65;
+}
+
+:root[data-theme="light"] .production-dashboard-shell .production-report-table-wrap .production-data-table td {
+  border-color: #e5ebf1;
+  color: #42586c;
+}
+
+:root[data-theme="light"] .production-dashboard-shell .production-report-table-wrap .production-data-table tbody tr:nth-child(even) {
+  background: #f7fafc;
+}
+
+:root[data-theme="light"] .production-dashboard-shell .production-report-error {
+  border-color: #efb8b8;
+  background: #fff0f0;
+  color: #9c2c2c;
 }
 
 :root[data-theme="light"] .production-brand-lockup small,

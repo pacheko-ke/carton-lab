@@ -19,6 +19,7 @@ import type { IconType } from "react-icons";
 import {
   FiAlertTriangle,
   FiActivity,
+  FiBarChart2,
   FiBell,
   FiBriefcase,
   FiCalendar,
@@ -896,6 +897,38 @@ type Props = {
   canManagePayroll: boolean;
 };
 
+type ProductionReportView =
+  | "report-orders"
+  | "report-production"
+  | "report-quality"
+  | "report-material-stock"
+  | "report-material-movements"
+  | "report-purchase-orders"
+  | "report-dispatch"
+  | "report-receivables"
+  | "report-quotes"
+  | "report-maintenance"
+  | "report-paper-reels"
+  | "report-reel-movements";
+
+const PRODUCTION_REPORT_NAV_ITEMS: Array<{
+  id: ProductionReportView;
+  label: string;
+}> = [
+  { id: "report-orders", label: "Order register" },
+  { id: "report-production", label: "Production plan vs actual" },
+  { id: "report-quality", label: "Inspections & nonconformances" },
+  { id: "report-material-stock", label: "Material stock snapshot" },
+  { id: "report-material-movements", label: "Material movement ledger" },
+  { id: "report-purchase-orders", label: "Purchase order commitments" },
+  { id: "report-dispatch", label: "Dispatch & warehouse" },
+  { id: "report-receivables", label: "Customer receivables & aging" },
+  { id: "report-quotes", label: "Quote pipeline" },
+  { id: "report-maintenance", label: "Maintenance & downtime" },
+  { id: "report-paper-reels", label: "Paper reel stock" },
+  { id: "report-reel-movements", label: "Paper reel movement ledger" },
+];
+
 type DashboardView =
   | "overview"
   | "account"
@@ -924,6 +957,7 @@ type DashboardView =
   | "job-sheet"
   | "order-detail"
   | "printing-detail"
+  | ProductionReportView
   | ProductionWorkflowStage;
 
 type WorkspaceNavGroup =
@@ -935,6 +969,7 @@ type WorkspaceNavGroup =
   | "supply"
   | "delivery"
   | "finance"
+  | "reports"
   | "assets"
   | "people";
 
@@ -968,12 +1003,13 @@ const WORKSPACE_GROUPS: Array<{ id: WorkspaceNavGroup; label: string }> = [
   { id: "supply", label: "Inventory & supply" },
   { id: "delivery", label: "Delivery" },
   { id: "finance", label: "Finance" },
+  { id: "reports", label: "Reports" },
   { id: "assets", label: "Assets & maintenance" },
   { id: "people", label: "People & safety" },
 ];
 
 const WORKSPACE_ITEMS: Array<{
-  id: "overview" | "jobs" | "Order Booking" | "origination" | "quotes" | "planning" | "execution" | "quality" | "Printing" | "customers" | "products" | "procurement" | "inventory" | "reels" | "warehouse" | "invoicing" | "credit-notes" | "debit-notes" | "tooling" | "maintenance" | "hr";
+  id: DashboardView;
   label: string;
   icon: IconType;
   group: WorkspaceNavGroup;
@@ -996,10 +1032,19 @@ const WORKSPACE_ITEMS: Array<{
   { id: "invoicing", label: "Invoicing & collections", icon: FiDollarSign, group: "finance" },
   { id: "credit-notes", label: "Credit notes", icon: FiDollarSign, group: "finance" },
   { id: "debit-notes", label: "Debit notes", icon: FiDollarSign, group: "finance" },
+  ...PRODUCTION_REPORT_NAV_ITEMS.map((report) => ({
+    ...report,
+    icon: FiBarChart2,
+    group: "reports" as const,
+  })),
   { id: "tooling", label: "Tooling management", icon: FiTool, group: "assets" },
   { id: "maintenance", label: "Maintenance (CMMS)", icon: FiSettings, group: "assets" },
   { id: "hr", label: "HR & safety", icon: FiUsers, group: "people" },
 ];
+
+function isProductionReportView(view: DashboardView): view is ProductionReportView {
+  return PRODUCTION_REPORT_NAV_ITEMS.some((report) => report.id === view);
+}
 
 function dateKey(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
@@ -1226,10 +1271,15 @@ function filterProductionDashboardJobs(
   jobs: ProductionDashboardJob[],
   search: string,
   workflowStage: string,
+  deliveryDateFrom = "",
+  deliveryDateTo = "",
 ): ProductionDashboardJob[] {
   const query = search.trim().toLowerCase();
   return jobs.filter((job) => {
     if (workflowStage !== "all" && job.workflowStage !== workflowStage) return false;
+    if ((deliveryDateFrom || deliveryDateTo) && !job.deliveryDate) return false;
+    if (deliveryDateFrom && job.deliveryDate < deliveryDateFrom) return false;
+    if (deliveryDateTo && job.deliveryDate > deliveryDateTo) return false;
     if (!query) return true;
 
     return [
@@ -1253,15 +1303,27 @@ function ProductionJobFilters({
   workflowStage,
   onWorkflowStageChange,
   searchLabel = "Search jobs",
+  deliveryDateFrom,
+  onDeliveryDateFromChange,
+  deliveryDateTo,
+  onDeliveryDateToChange,
 }: {
   search: string;
   onSearchChange: (value: string) => void;
   workflowStage: string;
   onWorkflowStageChange: (value: string) => void;
   searchLabel?: string;
+  deliveryDateFrom?: string;
+  onDeliveryDateFromChange?: (value: string) => void;
+  deliveryDateTo?: string;
+  onDeliveryDateToChange?: (value: string) => void;
 }) {
+  const hasDeliveryDateFilter = deliveryDateFrom !== undefined &&
+    onDeliveryDateFromChange !== undefined &&
+    deliveryDateTo !== undefined &&
+    onDeliveryDateToChange !== undefined;
   return (
-    <div className="production-job-filters">
+    <div className={`production-job-filters${hasDeliveryDateFilter ? " production-job-filters-with-dates" : ""}`}>
       <label className="production-catalog-search">
         <span>{searchLabel}</span>
         <input
@@ -1285,6 +1347,28 @@ function ProductionJobFilters({
           ))}
         </select>
       </label>
+      {hasDeliveryDateFilter && (
+        <>
+          <label className="production-catalog-search">
+            <span>Delivery date from</span>
+            <input
+              aria-label="Filter orders from delivery date"
+              onChange={(event) => onDeliveryDateFromChange(event.currentTarget.value)}
+              type="date"
+              value={deliveryDateFrom}
+            />
+          </label>
+          <label className="production-catalog-search">
+            <span>Delivery date to</span>
+            <input
+              aria-label="Filter orders to delivery date"
+              onChange={(event) => onDeliveryDateToChange(event.currentTarget.value)}
+              type="date"
+              value={deliveryDateTo}
+            />
+          </label>
+        </>
+      )}
     </div>
   );
 }
@@ -11202,6 +11286,862 @@ function ToolingManagementBoard({
   );
 }
 
+type ProductionReportValue = string | number | null;
+
+function downloadProductionCsv(
+  fileName: string,
+  headers: string[],
+  rows: ProductionReportValue[][],
+) {
+  const csv = `\uFEFF${[headers, ...rows].map((row) =>
+    row.map((value) => {
+      const text = String(value ?? "");
+      const isNumericNegative = /^-\d+(\.\d+)?$/.test(text);
+      const safeText = !isNumericNegative && /^[\s]*[=+\-@]/.test(text)
+        ? `'${text}`
+        : text;
+      return `"${safeText.replaceAll('"', '""')}"`;
+    }).join(","),
+  ).join("\r\n")}`;
+  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+async function downloadProductionPdf({
+  fileName,
+  title,
+  description,
+  note,
+  dateRange,
+  generatedAt,
+  headers,
+  rows,
+}: {
+  fileName: string;
+  title: string;
+  description: string;
+  note: string;
+  dateRange: string;
+  generatedAt: string;
+  headers: string[];
+  rows: ProductionReportValue[][];
+}) {
+  const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
+  const pdfDocument = await PDFDocument.create();
+  pdfDocument.setTitle(title);
+  pdfDocument.setAuthor("PackStudio");
+  const regularFont = await pdfDocument.embedFont(StandardFonts.Helvetica);
+  const boldFont = await pdfDocument.embedFont(StandardFonts.HelveticaBold);
+  const pageWidth = 842;
+  const pageHeight = 595;
+  const margin = 34;
+  const tableWidth = pageWidth - margin * 2;
+  const bottomMargin = 36;
+  const lineHeight = 9;
+  const fontSize = Math.max(
+    4.5,
+    Math.min(7.25, (tableWidth / Math.max(headers.length, 1)) * 0.17),
+  );
+  const ink = rgb(0.1, 0.18, 0.27);
+  const muted = rgb(0.36, 0.43, 0.5);
+  const rule = rgb(0.83, 0.87, 0.9);
+  const accent = rgb(0.08, 0.39, 0.57);
+  const rowTint = rgb(0.96, 0.97, 0.98);
+  const safeText = (value: string) => value
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[×]/g, "x")
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201c\u201d]/g, '"')
+    .replace(/[\u2013\u2014]/g, "-")
+    .replace(/[^\x20-\x7e\u00a0-\u00ff]/g, "?");
+  const wrapText = (value: string, width: number) => {
+    const words = safeText(value).split(/\s+/).filter(Boolean);
+    if (!words.length) return [""];
+    const lines: string[] = [];
+    let line = "";
+    for (const originalWord of words) {
+      let word = originalWord;
+      while (regularFont.widthOfTextAtSize(word, fontSize) > width && word.length > 1) {
+        let splitAt = word.length - 1;
+        while (splitAt > 1 &&
+          regularFont.widthOfTextAtSize(word.slice(0, splitAt), fontSize) > width) {
+          splitAt -= 1;
+        }
+        if (line) {
+          lines.push(line);
+          line = "";
+        }
+        lines.push(word.slice(0, splitAt));
+        word = word.slice(splitAt);
+      }
+      const candidate = line ? `${line} ${word}` : word;
+      if (regularFont.widthOfTextAtSize(candidate, fontSize) <= width) {
+        line = candidate;
+      } else {
+        if (line) lines.push(line);
+        line = word;
+      }
+    }
+    if (line) lines.push(line);
+    return lines;
+  };
+  const columnGroups = [{ start: 0, end: headers.length }];
+  const pages: Array<import("pdf-lib").PDFPage> = [];
+
+  for (const group of columnGroups) {
+    const groupHeaders = headers.slice(group.start, group.end);
+    const columnWidth = tableWidth / groupHeaders.length;
+    const wrappedHeaders = groupHeaders.map((header) =>
+      wrapText(header, columnWidth - 6),
+    );
+    const headerRowHeight = Math.max(
+      26,
+      ...wrappedHeaders.map((lines) => lines.length * (fontSize + 1) + 8),
+    );
+    const drawPage = () => {
+      const page = pdfDocument.addPage([pageWidth, pageHeight]);
+      page.drawText(safeText(title), {
+        x: margin,
+        y: pageHeight - 39,
+        font: boldFont,
+        size: 15,
+        color: ink,
+      });
+      page.drawText(safeText(description), {
+        x: margin,
+        y: pageHeight - 57,
+        font: regularFont,
+        size: 8,
+        color: muted,
+        maxWidth: tableWidth,
+      });
+      page.drawText(
+        safeText(`Date range: ${dateRange}  |  Generated: ${generatedAt}`),
+        {
+          x: margin,
+          y: pageHeight - 73,
+          font: regularFont,
+          size: 7.5,
+          color: muted,
+          maxWidth: tableWidth,
+        },
+      );
+      page.drawText(safeText(note), {
+        x: margin,
+        y: pageHeight - 87,
+        font: regularFont,
+        size: 7.5,
+        color: muted,
+        maxWidth: tableWidth,
+      });
+      page.drawText(
+        safeText(`All ${headers.length} report columns`),
+        {
+          x: margin,
+          y: pageHeight - 105,
+          font: boldFont,
+          size: 8,
+          color: accent,
+        },
+      );
+      const tableTop = pageHeight - 115;
+      page.drawRectangle({
+        x: margin,
+        y: tableTop - headerRowHeight,
+        width: tableWidth,
+        height: headerRowHeight,
+        color: accent,
+      });
+      wrappedHeaders.forEach((lines, index) => {
+        lines.forEach((line, lineIndex) => {
+          page.drawText(line, {
+            x: margin + index * columnWidth + 3,
+            y: tableTop - 10 - lineIndex * (fontSize + 1),
+            font: boldFont,
+            size: fontSize,
+            color: rgb(1, 1, 1),
+          });
+        });
+      });
+      pages.push(page);
+      return { page, cursorY: tableTop - headerRowHeight };
+    };
+
+    let current = drawPage();
+    if (!rows.length) {
+      current.page.drawText("No records match the selected report scope.", {
+        x: margin + 8,
+        y: current.cursorY - 18,
+        font: regularFont,
+        size: 9,
+        color: muted,
+      });
+      continue;
+    }
+
+    rows.forEach((row, rowIndex) => {
+      const cellLines = groupHeaders.map((_, columnIndex) =>
+        wrapText(String(row[group.start + columnIndex] ?? ""), columnWidth - 6),
+      );
+      let lineOffset = 0;
+      while (cellLines.some((lines) => lineOffset < lines.length)) {
+        let availableHeight = current.cursorY - bottomMargin;
+        if (availableHeight < lineHeight + 10) {
+          current = drawPage();
+          availableHeight = current.cursorY - bottomMargin;
+        }
+        const maxLines = Math.max(1, Math.floor((availableHeight - 8) / lineHeight));
+        const visibleLines = cellLines.map((lines) =>
+          lines.slice(lineOffset, lineOffset + maxLines),
+        );
+        const rowLineCount = Math.max(1, ...visibleLines.map((lines) => lines.length));
+        const rowHeight = rowLineCount * lineHeight + 8;
+        const rowTop = current.cursorY;
+        current.page.drawRectangle({
+          x: margin,
+          y: rowTop - rowHeight,
+          width: tableWidth,
+          height: rowHeight,
+          color: rowIndex % 2 === 0 ? rgb(1, 1, 1) : rowTint,
+          borderColor: rule,
+          borderWidth: 0.35,
+        });
+        visibleLines.forEach((lines, columnIndex) => {
+          lines.forEach((line, lineIndex) => {
+            current.page.drawText(line, {
+              x: margin + columnIndex * columnWidth + 3,
+              y: rowTop - 12 - lineIndex * lineHeight,
+              font: regularFont,
+              size: fontSize,
+              color: ink,
+            });
+          });
+        });
+        current.cursorY -= rowHeight;
+        lineOffset += maxLines;
+      }
+    });
+  }
+
+  pages.forEach((page, index) => {
+    const label = `Page ${index + 1} of ${pages.length}`;
+    page.drawText(label, {
+      x: pageWidth - margin - regularFont.widthOfTextAtSize(label, 7.5),
+      y: 18,
+      font: regularFont,
+      size: 7.5,
+      color: muted,
+    });
+  });
+  const pdfBytes = await pdfDocument.save();
+  const url = URL.createObjectURL(
+    new Blob([new Uint8Array(pdfBytes)], { type: "application/pdf" }),
+  );
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+function ProductionReportsBoard({
+  reportId,
+  workspaces,
+  selectedWorkspaceId,
+  jobs,
+  schedules,
+  qualityInspections,
+  nonconformances,
+  materials,
+  stockMovements,
+  purchaseOrders,
+  paperReels,
+  reelMovements,
+  dispatches,
+  invoices,
+  quotes,
+  maintenanceTickets,
+}: Pick<Props,
+  | "workspaces"
+  | "jobs"
+  | "schedules"
+  | "qualityInspections"
+  | "nonconformances"
+  | "materials"
+  | "stockMovements"
+  | "purchaseOrders"
+  | "paperReels"
+  | "reelMovements"
+  | "dispatches"
+  | "invoices"
+  | "quotes"
+  | "maintenanceTickets"
+> & {
+  reportId: ProductionReportView;
+  selectedWorkspaceId: string;
+}) {
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [isPdfDownloading, setIsPdfDownloading] = useState(false);
+  const [pdfError, setPdfError] = useState("");
+  const allowedWorkspaceIds = new Set(workspaces.map((workspace) => workspace.id));
+  const workspaceId = workspaces.some((workspace) => workspace.id === selectedWorkspaceId)
+    ? selectedWorkspaceId
+    : "all";
+  const isWorkspaceSelected = (recordWorkspaceId: string) =>
+    allowedWorkspaceIds.has(recordWorkspaceId) &&
+    (workspaceId === "all" || recordWorkspaceId === workspaceId);
+  const isDateSelected = (value: string | null | undefined) => {
+    if (!dateFrom && !dateTo) return true;
+    if (!value) return false;
+    const date = value.slice(0, 10);
+    return (!dateFrom || date >= dateFrom) && (!dateTo || date <= dateTo);
+  };
+  const isInScope = (recordWorkspaceId: string, date: string | null | undefined) =>
+    isWorkspaceSelected(recordWorkspaceId) && isDateSelected(date);
+  const reportDate = dateKey(new Date());
+  const scopedJobs = jobs.filter((job) =>
+    isInScope(job.workspaceId, job.deliveryDate),
+  );
+  const scopedSchedules = schedules.filter((schedule) =>
+    isInScope(schedule.workspaceId, schedule.scheduledStartAt),
+  );
+  const scopedInspections = qualityInspections.filter((inspection) =>
+    isInScope(inspection.workspaceId, inspection.inspectedAt),
+  );
+  const scopedNonconformances = nonconformances.filter((record) =>
+    isInScope(record.workspaceId, record.createdAt),
+  );
+  const scopedInvoices = invoices.filter((invoice) =>
+    isInScope(invoice.workspaceId, invoice.issuedAt),
+  );
+  const scopedQuotes = quotes.filter((quote) =>
+    isInScope(quote.workspaceId, quote.createdAt),
+  );
+  const scopedTickets = maintenanceTickets.filter((ticket) =>
+    isInScope(ticket.workspaceId, ticket.openedAt),
+  );
+  const scopedStockMovements = stockMovements.filter((movement) =>
+    isInScope(movement.workspaceId, movement.createdAt),
+  );
+  const scopedPurchaseOrders = purchaseOrders.filter((order) =>
+    isInScope(order.workspaceId, order.createdAt),
+  );
+  const scopedDispatches = dispatches.filter((dispatch) =>
+    isInScope(dispatch.workspaceId, dispatch.dispatchedAt),
+  );
+  const scopedReels = paperReels.filter((reel) =>
+    isInScope(reel.workspaceId, reel.receivedAt),
+  );
+  const scopedReelMovements = reelMovements.filter((movement) =>
+    isInScope(movement.workspaceId, movement.createdAt),
+  );
+  const today = new Date(`${reportDate}T00:00:00`).getTime();
+  const invoiceAging = (invoice: ProductionDashboardInvoice) => {
+    const rawBalance = Number(invoice.totalAmount) + Number(invoice.amountDebited) -
+      Number(invoice.amountPaid) - Number(invoice.amountCredited);
+    const daysOverdue = Math.max(
+      0,
+      Math.floor((today - new Date(`${invoice.dueAt.slice(0, 10)}T00:00:00`).getTime()) / 86_400_000),
+    );
+    const bucket = rawBalance <= 0
+      ? "Settled / customer credit"
+      : daysOverdue === 0
+        ? "Current"
+        : daysOverdue <= 30
+          ? "1–30 days"
+          : daysOverdue <= 60
+            ? "31–60 days"
+            : daysOverdue <= 90
+              ? "61–90 days"
+              : "Over 90 days";
+    return { rawBalance, daysOverdue, bucket };
+  };
+
+  const reports = [
+    {
+      id: "report-orders",
+      category: "Orders",
+      title: "Order register",
+      description: "Booked orders, customer, carton specification, delivery target, priority, and workflow status.",
+      fileName: "order-register",
+      headers: ["Order no.", "Customer", "Product", "Carton type", "Size", "Quantity", "Priority", "Workflow stage", "Delivery date"],
+      rows: scopedJobs.map((job) => [
+        job.jobNo,
+        job.customer,
+        job.jobName,
+        job.cartonSpec,
+        job.size,
+        job.orderQty ?? "",
+        job.priority,
+        job.workflowStage,
+        job.deliveryDate,
+      ]),
+      note: "Date range uses delivery date.",
+    },
+    {
+      id: "report-production",
+      category: "Production",
+      title: "Production plan vs actual",
+      description: "Scheduled machine work, planned quantity, actual good/rejected output, balance, and attainment.",
+      fileName: "production-plan-vs-actual",
+      headers: ["Job no.", "Job", "Operation", "Work center", "Machine", "Schedule status", "Start", "End", "Planned qty", "Good qty", "Rejected qty", "Remaining qty", "Attainment %", "Run count", "Active pause"],
+      rows: scopedSchedules.map((schedule) => [
+        schedule.jobNo,
+        schedule.jobName,
+        schedule.operation,
+        schedule.workCenter,
+        schedule.machineLabel,
+        schedule.status.replaceAll("_", " "),
+        schedule.scheduledStartAt,
+        schedule.scheduledEndAt,
+        schedule.plannedQty,
+        schedule.actualGoodQty,
+        schedule.actualRejectedQty,
+        Math.max(0, schedule.plannedQty - schedule.actualGoodQty - schedule.actualRejectedQty),
+        schedule.plannedQty
+          ? `${((schedule.actualGoodQty / schedule.plannedQty) * 100).toFixed(1)}%`
+          : "0.0%",
+        schedule.runCount,
+        schedule.activePause
+          ? `${schedule.activePause.reason}: ${schedule.activePause.details}`
+          : "",
+      ]),
+      note: "Date range uses scheduled start.",
+    },
+    {
+      id: "report-quality",
+      category: "Quality",
+      title: "Inspections & nonconformances",
+      description: "Inspection outcomes, samples, rejects, NCR severity, root cause, and corrective action.",
+      fileName: "quality-and-nonconformance",
+      headers: ["Record type", "Reference", "Job no.", "Job", "Operation / inspection type", "Date", "Result / status", "Severity", "Sample qty", "Rejected / affected qty", "Description / checks / notes", "Inspector / opened by", "Root cause", "Corrective action / disposition"],
+      rows: [
+        ...scopedInspections.map((inspection) => [
+          "Inspection",
+          inspection.inspectionNo,
+          inspection.jobNo,
+          inspection.jobName,
+          `${inspection.operation ?? ""} ${inspection.inspectionType}`.trim(),
+          inspection.inspectedAt,
+          inspection.result,
+          "",
+          inspection.sampleQty,
+          inspection.rejectedQty,
+          [inspection.notes, JSON.stringify(inspection.checks)].filter(Boolean).join(" | "),
+          inspection.inspectorName,
+          "",
+          "",
+        ]),
+        ...scopedNonconformances.map((record) => [
+          "Nonconformance",
+          record.ncrNo,
+          record.jobNo,
+          record.jobName,
+          "",
+          record.createdAt,
+          record.status.replaceAll("_", " "),
+          record.severity,
+          "",
+          record.affectedQty,
+          record.description,
+          record.createdByName,
+          record.rootCause,
+          [record.correctiveAction, record.disposition, record.resolutionNotes].filter(Boolean).join(" | "),
+        ]),
+      ],
+      note: "Date range uses inspection or NCR creation date.",
+    },
+    {
+      id: "report-material-stock",
+      category: "Inventory",
+      title: "Material stock snapshot",
+      description: "Current on-hand quantity and reorder threshold for every registered material.",
+      fileName: "material-stock-snapshot",
+      headers: ["Material code", "Material", "Category", "Unit", "On hand", "Reorder point", "Reorder status", "Active"],
+      rows: materials.filter((material) => isWorkspaceSelected(material.workspaceId)).map((material) => {
+        const isLow = Number(material.reorderPoint) > 0 &&
+          Number(material.onHand) <= Number(material.reorderPoint);
+        return [
+          material.code,
+          material.name,
+          material.category,
+          material.unit,
+          material.onHand,
+          material.reorderPoint,
+          isLow ? "Reorder" : "In range",
+          material.active ? "Yes" : "No",
+        ];
+      }),
+      note: `Snapshot as of ${reportDate}; not limited by date range.`,
+    },
+    {
+      id: "report-material-movements",
+      category: "Inventory",
+      title: "Material movement ledger",
+      description: "Receipts, issues, adjustments, and job references for the selected period.",
+      fileName: "material-movement-ledger",
+      headers: ["Date", "Movement type", "Material code", "Material", "Quantity", "Unit", "Reference", "Job no.", "Notes"],
+      rows: scopedStockMovements.map((movement) => [
+        movement.createdAt,
+        movement.type.replaceAll("_", " "),
+        movement.material.code,
+        movement.material.name,
+        movement.quantity,
+        movement.material.unit,
+        movement.reference ?? "",
+        movement.jobNo,
+        movement.notes,
+      ]),
+      note: "Date range uses movement date.",
+    },
+    {
+      id: "report-purchase-orders",
+      category: "Purchasing",
+      title: "Purchase order commitments",
+      description: "Supplier orders with ordered, received, and outstanding quantities by material line.",
+      fileName: "purchase-order-commitments",
+      headers: ["Purchase order", "Status", "Supplier code", "Supplier", "Created", "Expected delivery", "Material code", "Material", "Ordered qty", "Received qty", "Outstanding qty", "Delivery terms", "Notes"],
+      rows: scopedPurchaseOrders.flatMap((order) =>
+        (order.lines.length ? order.lines : [null]).map((line) => [
+          order.orderNo,
+          order.status.replaceAll("_", " "),
+          order.supplier.code,
+          order.supplier.name,
+          order.createdAt,
+          order.expectedAt ?? "",
+          line?.material.code ?? "",
+          line?.material.name ?? "",
+          line?.orderedQty ?? "",
+          line?.receivedQty ?? "",
+          line
+            ? Math.max(0, Number(line.orderedQty) - Number(line.receivedQty)).toFixed(2)
+            : "",
+          order.deliveryTerms,
+          order.notes,
+        ]),
+      ),
+      note: "Date range uses purchase order creation date.",
+    },
+    {
+      id: "report-dispatch",
+      category: "Delivery",
+      title: "Dispatch & warehouse register",
+      description: "Dispatch status, delivery notes, customer, pallets, quantities, route, driver, and receipt.",
+      fileName: "dispatch-and-warehouse-register",
+      headers: ["Dispatch no.", "Delivery note", "Status", "Job no.", "Job", "Customer", "Dispatched", "Delivered", "Vehicle", "Driver", "Route", "Pallets / quantities", "Total units", "Received by", "Delivery notes"],
+      rows: scopedDispatches.map((dispatch) => [
+        dispatch.dispatchNo,
+        dispatch.deliveryNoteNo,
+        dispatch.status,
+        dispatch.jobNo,
+        dispatch.jobName,
+        dispatch.customer,
+        dispatch.dispatchedAt,
+        dispatch.deliveredAt ?? "",
+        dispatch.vehicleRegistration,
+        dispatch.driverName,
+        dispatch.route,
+        dispatch.lines.map((line) => `${line.palletNo}: ${line.quantity} @ ${line.location}`).join(" | "),
+        dispatch.lines.reduce((total, line) => total + line.quantity, 0),
+        dispatch.receivedBy,
+        [dispatch.notes, dispatch.deliveryNotes].filter(Boolean).join(" | "),
+      ]),
+      note: "Date range uses dispatch date.",
+    },
+    {
+      id: "report-receivables",
+      category: "Finance",
+      title: "Customer receivables & aging",
+      description: "Invoice totals, VAT, payments, credits, debits, balance due, adjustment history, and aging bucket.",
+      fileName: "customer-receivables-aging",
+      headers: ["Invoice no.", "Customer", "Job no.", "Customer PO", "Currency", "Status", "Issued", "Due", "Subtotal", "VAT", "Invoice total", "Debits", "Payments", "Credits", "Balance due", "Customer credit / refund due", "Days overdue", "Aging bucket", "Payments detail", "Credit notes detail", "Debit notes detail"],
+      rows: scopedInvoices.map((invoice) => {
+        const { rawBalance, daysOverdue, bucket } = invoiceAging(invoice);
+        return [
+          invoice.invoiceNo,
+          invoice.customerName,
+          invoice.jobNo,
+          invoice.customerPO,
+          invoice.currency,
+          invoice.status.replaceAll("_", " "),
+          invoice.issuedAt,
+          invoice.dueAt,
+          invoice.subtotalAmount,
+          invoice.vatAmount,
+          invoice.totalAmount,
+          invoice.amountDebited,
+          invoice.amountPaid,
+          invoice.amountCredited,
+          Math.max(0, rawBalance).toFixed(2),
+          Math.max(0, -rawBalance).toFixed(2),
+          rawBalance > 0 ? daysOverdue : "",
+          bucket,
+          invoice.payments.map((payment) =>
+            `${payment.paymentNo} ${payment.method} ${payment.amount} ${payment.paidAt}${payment.reference ? ` ref:${payment.reference}` : ""}`,
+          ).join(" | "),
+          invoice.creditNotes.map((note) =>
+            `${note.creditNoteNo} ${note.amount} ${note.reason} (${note.issuedAt})`,
+          ).join(" | "),
+          invoice.debitNotes.map((note) =>
+            `${note.debitNoteNo} ${note.amount} ${note.reason} (${note.issuedAt})`,
+          ).join(" | "),
+        ];
+      }),
+      note: `Aging calculated as of ${reportDate}; date range uses invoice issue date.`,
+    },
+    {
+      id: "report-quotes",
+      category: "Commercial",
+      title: "Quote pipeline",
+      description: "Quote status, validity, customer, value, approval/conversion dates, and quoted line items.",
+      fileName: "quote-pipeline",
+      headers: ["Quote no.", "Version", "Customer", "Status", "Currency", "Created", "Valid until", "Submitted", "Approved", "Converted", "Total cost", "Total price", "Inquiry reference", "Line items", "Rejection reason", "Notes"],
+      rows: scopedQuotes.map((quote) => [
+        quote.quoteNo,
+        quote.version,
+        quote.customer.name,
+        quote.status.replaceAll("_", " "),
+        quote.currency,
+        quote.createdAt,
+        quote.validUntil,
+        quote.submittedAt ?? "",
+        quote.approvedAt ?? "",
+        quote.convertedAt ?? "",
+        quote.totalCost,
+        quote.totalPrice,
+        quote.inquiryReference,
+        quote.lines.map((line) => `${line.itemCode} ${line.itemName} × ${line.quantity} @ ${line.unitPrice}`).join(" | "),
+        quote.rejectionReason,
+        quote.notes,
+      ]),
+      note: "Date range uses quote creation date.",
+    },
+    {
+      id: "report-maintenance",
+      category: "Assets",
+      title: "Maintenance & downtime",
+      description: "Breakdown and maintenance tickets, machine, priority, status, downtime, resolution, and parts used.",
+      fileName: "maintenance-and-downtime",
+      headers: ["Ticket no.", "Type", "Priority", "Status", "Machine no.", "Machine", "Job no.", "Operation", "Opened", "Closed", "Downtime minutes", "Description", "Resolution", "Parts issued"],
+      rows: scopedTickets.map((ticket) => [
+        ticket.ticketNo,
+        ticket.ticketType.replaceAll("_", " "),
+        ticket.priority,
+        ticket.status.replaceAll("_", " "),
+        ticket.machineNo,
+        ticket.machineName,
+        ticket.jobNo,
+        ticket.operation,
+        ticket.openedAt,
+        ticket.closedAt ?? "",
+        ticket.downtimeMinutes,
+        ticket.description,
+        ticket.resolution,
+        ticket.parts.map((part) =>
+          `${part.material.code} ${part.material.name} ${part.quantity} ${part.material.unit}`,
+        ).join(" | "),
+      ]),
+      note: "Date range uses ticket open date.",
+    },
+    {
+      id: "report-paper-reels",
+      category: "Inventory",
+      title: "Paper reel stock",
+      description: "Reel identity, paper grade, supplier/batch, received and available weights, and location.",
+      fileName: "paper-reel-stock",
+      headers: ["Reel no.", "Barcode", "Material code", "Material", "Supplier", "Purchase order", "Batch", "Width mm", "GSM", "Received kg", "Available kg", "Status", "Location", "Received"],
+      rows: scopedReels.map((reel) => [
+        reel.reelNo,
+        reel.barcode,
+        reel.material.code,
+        reel.material.name,
+        reel.supplier?.name ?? "",
+        reel.purchaseOrderNo ?? "",
+        reel.batchNo,
+        reel.widthMm,
+        reel.gsm,
+        reel.receivedWeightKg,
+        reel.availableWeightKg,
+        reel.status,
+        reel.storageLocation,
+        reel.receivedAt,
+      ]),
+      note: "Date range uses reel receipt date.",
+    },
+    {
+      id: "report-reel-movements",
+      category: "Inventory",
+      title: "Paper reel movement ledger",
+      description: "Reel issues, returns, remnants, and job-level weight movements.",
+      fileName: "paper-reel-movement-ledger",
+      headers: ["Date", "Reel no.", "Related reel", "Movement type", "Weight delta kg", "Job no.", "Job", "Created by", "Notes"],
+      rows: scopedReelMovements.map((movement) => [
+        movement.createdAt,
+        movement.reelNo,
+        movement.relatedReelNo ?? "",
+        movement.type.replaceAll("_", " "),
+        movement.deltaKg,
+        movement.jobNo,
+        movement.jobName,
+        movement.createdByName,
+        movement.notes,
+      ]),
+      note: "Date range uses movement date.",
+    },
+  ];
+  const report = reports.find((item) => item.id === reportId);
+  const handleDownloadPdf = async () => {
+    if (!report) {
+      setPdfError("The selected report could not be loaded.");
+      return;
+    }
+    setIsPdfDownloading(true);
+    setPdfError("");
+    const dateRange = dateFrom && dateTo
+      ? `${dateFrom} to ${dateTo}`
+      : dateFrom
+        ? `From ${dateFrom}`
+        : dateTo
+          ? `Through ${dateTo}`
+          : "All dates";
+    try {
+      await downloadProductionPdf({
+        fileName: `${report.fileName}-${reportDate}.pdf`,
+        title: report.title,
+        description: report.description,
+        note: report.note,
+        dateRange,
+        generatedAt: reportDate,
+        headers: report.headers,
+        rows: report.rows,
+      });
+    } catch (error) {
+      setPdfError(error instanceof Error ? error.message : "PDF export failed.");
+    } finally {
+      setIsPdfDownloading(false);
+    }
+  };
+
+  return (
+    <div className="production-reports-page">
+      <section className="production-panel production-report-toolbar">
+        <div>
+          <span className="production-panel-kicker">REPORT FILTERS</span>
+          <strong>Date-based scope</strong>
+          <p>Choose an optional date range. Each report uses its relevant event date.</p>
+        </div>
+        <div className="production-report-date-filters">
+          <label className="production-order-booking-field">
+            <span>From date</span>
+            <input
+              aria-label="Reports from date"
+              max={dateTo || undefined}
+              onChange={(event) => setDateFrom(event.currentTarget.value)}
+              type="date"
+              value={dateFrom}
+            />
+          </label>
+          <label className="production-order-booking-field">
+            <span>To date</span>
+            <input
+              aria-label="Reports to date"
+              min={dateFrom || undefined}
+              onChange={(event) => setDateTo(event.currentTarget.value)}
+              type="date"
+              value={dateTo}
+            />
+          </label>
+          {(dateFrom || dateTo) && (
+            <button
+              className="production-table-action"
+              onClick={() => {
+                setDateFrom("");
+                setDateTo("");
+              }}
+              type="button"
+            >
+              Clear dates
+            </button>
+          )}
+        </div>
+      </section>
+      {report ? (
+        <section className="production-panel production-report-detail">
+          <div className="production-report-detail-heading">
+            <div>
+              <span className="production-panel-kicker">{report.category}</span>
+              <h2>{report.title}</h2>
+              <p>{report.description}</p>
+              <small>{report.note}</small>
+            </div>
+            <div className="production-report-detail-actions">
+              <strong>{report.rows.length.toLocaleString("en-KE")} records</strong>
+              <div className="production-report-download-actions">
+                <button
+                  className="production-primary-button"
+                  disabled={!report.rows.length}
+                  onClick={() => downloadProductionCsv(
+                    `${report.fileName}-${reportDate}.csv`,
+                    report.headers,
+                    report.rows,
+                  )}
+                  type="button"
+                >
+                  Download CSV
+                </button>
+                <button
+                  className="production-table-action"
+                  aria-busy={isPdfDownloading}
+                  disabled={!report.rows.length || isPdfDownloading}
+                  onClick={handleDownloadPdf}
+                  type="button"
+                >
+                  {isPdfDownloading ? "Preparing PDF..." : "Download PDF"}
+                </button>
+              </div>
+            </div>
+          </div>
+          {pdfError && <p className="production-report-error" role="alert">{pdfError}</p>}
+          {report.rows.length ? (
+            <div className="production-report-table-wrap">
+              <table className="production-data-table">
+                <thead>
+                  <tr>
+                    {report.headers.map((header) => <th key={header}>{header}</th>)}
+                  </tr>
+                </thead>
+                <tbody>
+                  {report.rows.map((row, rowIndex) => (
+                    <tr key={`${report.fileName}-${rowIndex}`}>
+                      {row.map((value, columnIndex) => (
+                        <td key={`${report.fileName}-${rowIndex}-${columnIndex}`}>
+                          {value == null ? "" : String(value)}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="production-report-empty">No records match the selected workspace and date range.</p>
+          )}
+        </section>
+      ) : null}
+    </div>
+  );
+}
+
 function ProductionInvoiceBoard({
   workspaces,
   dispatches,
@@ -11221,6 +12161,10 @@ function ProductionInvoiceBoard({
   const [manualUnitPrice, setManualUnitPrice] = useState("");
   const [manualCurrency, setManualCurrency] = useState<(typeof PRODUCTION_INVOICE_CURRENCIES)[number]>("KES");
   const [customerFilter, setCustomerFilter] = useState("all");
+  const [invoiceSearch, setInvoiceSearch] = useState("");
+  const [invoiceStatusFilter, setInvoiceStatusFilter] = useState("all");
+  const [invoiceDateFrom, setInvoiceDateFrom] = useState("");
+  const [invoiceDateTo, setInvoiceDateTo] = useState("");
   const [editor, setEditor] = useState<{ invoiceId: string; mode: "payment" | "credit" } | null>(null);
   const [paymentForm, setPaymentForm] = useState({
     amount: "",
@@ -11260,6 +12204,22 @@ function ProductionInvoiceBoard({
   const statementInvoices = workspaceInvoices
     .filter((invoice) => customerFilter === "all" || invoice.customerName === customerFilter)
     .sort((left, right) => right.issuedAt.localeCompare(left.issuedAt));
+  const invoiceQuery = invoiceSearch.trim().toLowerCase();
+  const filteredInvoices = statementInvoices.filter((invoice) => {
+    if (invoiceStatusFilter !== "all" && invoice.status !== invoiceStatusFilter) return false;
+    const issuedDate = invoice.issuedAt.slice(0, 10);
+    if (invoiceDateFrom && issuedDate < invoiceDateFrom) return false;
+    if (invoiceDateTo && issuedDate > invoiceDateTo) return false;
+    if (!invoiceQuery) return true;
+    return [
+      invoice.invoiceNo,
+      invoice.customerName,
+      invoice.jobNo,
+      invoice.jobName,
+      invoice.customerPO,
+      invoice.deliveryNoteNo,
+    ].some((value) => value.toLowerCase().includes(invoiceQuery));
+  });
   const selectedInvoice = workspaceInvoices.find((invoice) => invoice.id === selectedInvoiceId);
   const selectedWorkspace = selectedInvoice
     ? workspaces.find((workspace) => workspace.id === selectedInvoice.workspaceId)
@@ -11286,6 +12246,10 @@ function ProductionInvoiceBoard({
     setDueDate("");
     setManualUnitPrice("");
     setCustomerFilter("all");
+    setInvoiceSearch("");
+    setInvoiceStatusFilter("all");
+    setInvoiceDateFrom("");
+    setInvoiceDateTo("");
     setEditor(null);
     setSelectedInvoiceId("");
     setStatus("");
@@ -11453,6 +12417,139 @@ function ProductionInvoiceBoard({
       };
     });
 
+  const downloadAgingReport = () => {
+    const asOf = new Date();
+    asOf.setHours(0, 0, 0, 0);
+    const asOfDate = dateKey(asOf);
+    const reportInvoices = statementInvoices.map((invoice) => {
+      const rawBalance = Number(invoice.totalAmount) + Number(invoice.amountDebited) -
+        Number(invoice.amountPaid) - Number(invoice.amountCredited);
+      const balance = Math.max(0, rawBalance);
+      const customerCredit = Math.max(0, -rawBalance);
+      const daysOverdue = Math.max(
+        0,
+        Math.floor((asOf.getTime() -
+          new Date(`${invoice.dueAt.slice(0, 10)}T00:00:00`).getTime()) / 86_400_000),
+      );
+      return {
+        invoice,
+        balance,
+        customerCredit,
+        daysOverdue,
+        current: daysOverdue === 0 ? balance : 0,
+        days1To30: daysOverdue >= 1 && daysOverdue <= 30 ? balance : 0,
+        days31To60: daysOverdue >= 31 && daysOverdue <= 60 ? balance : 0,
+        days61To90: daysOverdue >= 61 && daysOverdue <= 90 ? balance : 0,
+        daysOver90: daysOverdue > 90 ? balance : 0,
+      };
+    });
+    const groupedInvoices = new Map<string, typeof reportInvoices>();
+    for (const entry of reportInvoices) {
+      const key = `${entry.invoice.customerName}\u0000${entry.invoice.currency}`;
+      const group = groupedInvoices.get(key) ?? [];
+      group.push(entry);
+      groupedInvoices.set(key, group);
+    }
+
+    const reportRows: Array<Array<string | number>> = [[
+      "As of",
+      "Record type",
+      "Customer",
+      "Currency",
+      "Invoice number",
+      "Job number",
+      "Customer PO",
+      "Status",
+      "Issued date",
+      "Due date",
+      "Invoice total",
+      "Debit notes",
+      "Payments received",
+      "Credit notes",
+      "Balance due",
+      "Customer credit / refund due",
+      "Days overdue",
+      "Current",
+      "1–30 days",
+      "31–60 days",
+      "61–90 days",
+      "Over 90 days",
+    ]];
+    const pushCsvRow = (values: Array<string | number>) => reportRows.push(values);
+    for (const group of Array.from(groupedInvoices.values()).sort((left, right) =>
+      left[0].invoice.customerName.localeCompare(right[0].invoice.customerName) ||
+      left[0].invoice.currency.localeCompare(right[0].invoice.currency),
+    )) {
+      const first = group[0];
+      pushCsvRow([
+        asOfDate,
+        "Customer summary",
+        first.invoice.customerName,
+        first.invoice.currency,
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        group.reduce((total, entry) => total + Number(entry.invoice.totalAmount), 0).toFixed(2),
+        group.reduce((total, entry) => total + Number(entry.invoice.amountDebited), 0).toFixed(2),
+        group.reduce((total, entry) => total + Number(entry.invoice.amountPaid), 0).toFixed(2),
+        group.reduce((total, entry) => total + Number(entry.invoice.amountCredited), 0).toFixed(2),
+        group.reduce((total, entry) => total + entry.balance, 0).toFixed(2),
+        group.reduce((total, entry) => total + entry.customerCredit, 0).toFixed(2),
+        "",
+        group.reduce((total, entry) => total + entry.current, 0).toFixed(2),
+        group.reduce((total, entry) => total + entry.days1To30, 0).toFixed(2),
+        group.reduce((total, entry) => total + entry.days31To60, 0).toFixed(2),
+        group.reduce((total, entry) => total + entry.days61To90, 0).toFixed(2),
+        group.reduce((total, entry) => total + entry.daysOver90, 0).toFixed(2),
+      ]);
+      for (const entry of group) {
+        const { invoice } = entry;
+        pushCsvRow([
+          asOfDate,
+          "Invoice detail",
+          invoice.customerName,
+          invoice.currency,
+          invoice.invoiceNo,
+          invoice.jobNo,
+          invoice.customerPO,
+          invoice.status.replaceAll("_", " "),
+          invoice.issuedAt.slice(0, 10),
+          invoice.dueAt.slice(0, 10),
+          invoice.totalAmount,
+          invoice.amountDebited,
+          invoice.amountPaid,
+          invoice.amountCredited,
+          entry.balance.toFixed(2),
+          entry.customerCredit.toFixed(2),
+          entry.daysOverdue,
+          entry.current.toFixed(2),
+          entry.days1To30.toFixed(2),
+          entry.days31To60.toFixed(2),
+          entry.days61To90.toFixed(2),
+          entry.daysOver90.toFixed(2),
+        ]);
+      }
+    }
+
+    const csv = `\uFEFF${reportRows.map((row) =>
+      row.map((value) => `"${String(value).replaceAll('"', '""')}"`).join(","),
+    ).join("\r\n")}`;
+    const blobUrl = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a");
+    const customerSlug = customerFilter === "all"
+      ? "all-customers"
+      : customerFilter.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    link.href = blobUrl;
+    link.download = `customer-aging-${customerSlug || "customer"}-${asOfDate}.csv`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(blobUrl), 0);
+  };
+
   return (
     <div className="production-invoice-board">
       <section className="production-panel production-list-panel">
@@ -11559,13 +12656,23 @@ function ProductionInvoiceBoard({
             <span className="production-panel-kicker">CUSTOMER STATEMENT & AGING</span>
             <h2>{customerFilter === "all" ? "All customer balances" : customerFilter}</h2>
           </div>
-          <label className="production-workspace-filter">
-            <span>Customer statement</span>
-            <select onChange={(event) => setCustomerFilter(event.target.value)} value={customerFilter}>
-              <option value="all">All customers</option>
-              {customers.map((customer) => <option key={customer} value={customer}>{customer}</option>)}
-            </select>
-          </label>
+          <div className="production-aging-actions">
+            <button
+              className="production-table-action"
+              disabled={!statementInvoices.length}
+              onClick={downloadAgingReport}
+              type="button"
+            >
+              Download aging report (CSV)
+            </button>
+            <label className="production-workspace-filter">
+              <span>Customer statement</span>
+              <select onChange={(event) => setCustomerFilter(event.target.value)} value={customerFilter}>
+                <option value="all">All customers</option>
+                {customers.map((customer) => <option key={customer} value={customer}>{customer}</option>)}
+              </select>
+            </label>
+          </div>
         </div>
         {customerBalances.length ? (
           <div className="production-invoice-aging-grid">
@@ -11591,11 +12698,55 @@ function ProductionInvoiceBoard({
             <span className="production-panel-kicker">INVOICE REGISTER</span>
             <h2>{customerFilter === "all" ? "Invoices and collections" : `Statement · ${customerFilter}`}</h2>
           </div>
-          <span className="production-panel-total">{statementInvoices.length} invoices</span>
+          <span className="production-panel-total">{filteredInvoices.length} invoices</span>
         </div>
-        {statementInvoices.length ? (
+        <div className="production-job-filters production-job-filters-with-dates">
+          <label className="production-catalog-search">
+            <span>Search invoices</span>
+            <input
+              aria-label="Search invoices"
+              onChange={(event) => setInvoiceSearch(event.currentTarget.value)}
+              placeholder="Invoice, customer, job, PO…"
+              type="search"
+              value={invoiceSearch}
+            />
+          </label>
+          <label className="production-workspace-filter">
+            <span>Invoice status</span>
+            <select
+              aria-label="Filter invoices by status"
+              onChange={(event) => setInvoiceStatusFilter(event.currentTarget.value)}
+              value={invoiceStatusFilter}
+            >
+              <option value="all">All statuses</option>
+              <option value="OPEN">Open</option>
+              <option value="PARTIALLY_PAID">Partially paid</option>
+              <option value="PAID">Paid</option>
+              <option value="CREDITED">Credited</option>
+            </select>
+          </label>
+          <label className="production-catalog-search">
+            <span>Issued from</span>
+            <input
+              aria-label="Filter invoices issued from date"
+              onChange={(event) => setInvoiceDateFrom(event.currentTarget.value)}
+              type="date"
+              value={invoiceDateFrom}
+            />
+          </label>
+          <label className="production-catalog-search">
+            <span>Issued to</span>
+            <input
+              aria-label="Filter invoices issued to date"
+              onChange={(event) => setInvoiceDateTo(event.currentTarget.value)}
+              type="date"
+              value={invoiceDateTo}
+            />
+          </label>
+        </div>
+        {filteredInvoices.length ? (
           <div className="production-invoice-list">
-            {statementInvoices.map((invoice) => {
+            {filteredInvoices.map((invoice) => {
               const rawBalance = Number(invoice.totalAmount) + Number(invoice.amountDebited) -
                 Number(invoice.amountPaid) - Number(invoice.amountCredited);
               const balance = Math.max(0, rawBalance);
@@ -11798,6 +12949,12 @@ function ProductionInvoiceBoard({
               );
             })}
           </div>
+        ) : statementInvoices.length ? (
+          <div className="production-empty-state">
+            <span className="production-empty-mark" aria-hidden="true"><FiDollarSign /></span>
+            <h3>No matching invoices</h3>
+            <p>Try changing your search or filters.</p>
+          </div>
         ) : (
           <div className="production-empty-state">
             <span className="production-empty-mark" aria-hidden="true"><FiDollarSign /></span>
@@ -11928,6 +13085,11 @@ function ProductionInvoiceNotesBoard({
     preferredWorkspaceId || workspaces[0]?.id || "",
   );
   const [selectedInvoiceId, setSelectedInvoiceId] = useState("");
+  const [noteSearch, setNoteSearch] = useState("");
+  const [noteCustomerFilter, setNoteCustomerFilter] = useState("all");
+  const [noteTypeFilter, setNoteTypeFilter] = useState("all");
+  const [noteDateFrom, setNoteDateFrom] = useState("");
+  const [noteDateTo, setNoteDateTo] = useState("");
   const [form, setForm] = useState({
     type: "PRICE_DIFFERENCE" as "MANUAL" | "PRICE_DIFFERENCE",
     amount: "",
@@ -12004,6 +13166,24 @@ function ProductionInvoiceNotesBoard({
     }
   }
   history.sort((left, right) => right.issuedAt.localeCompare(left.issuedAt));
+  const noteCustomers = Array.from(new Set(history.map((note) => note.customerName)))
+    .sort((left, right) => left.localeCompare(right));
+  const noteQuery = noteSearch.trim().toLowerCase();
+  const filteredHistory = history.filter((note) => {
+    if (noteCustomerFilter !== "all" && note.customerName !== noteCustomerFilter) return false;
+    if (noteTypeFilter !== "all" && note.adjustmentType !== noteTypeFilter) return false;
+    const issuedDate = note.issuedAt.slice(0, 10);
+    if (noteDateFrom && issuedDate < noteDateFrom) return false;
+    if (noteDateTo && issuedDate > noteDateTo) return false;
+    if (!noteQuery) return true;
+    return [
+      note.noteNo,
+      note.invoiceNo,
+      note.customerName,
+      note.reason,
+      note.notes,
+    ].some((value) => value.toLowerCase().includes(noteQuery));
+  });
 
   const submitNote = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -12074,6 +13254,11 @@ function ProductionInvoiceNotesBoard({
                 onChange={(event) => {
                   setWorkspaceId(event.target.value);
                   setSelectedInvoiceId("");
+                  setNoteSearch("");
+                  setNoteCustomerFilter("all");
+                  setNoteTypeFilter("all");
+                  setNoteDateFrom("");
+                  setNoteDateTo("");
                   setStatus("");
                 }}
                 value={workspaceId}
@@ -12226,11 +13411,66 @@ function ProductionInvoiceNotesBoard({
             <span className="production-panel-kicker">FINANCE HISTORY</span>
             <h2>{isCredit ? "Credit note register" : "Debit note register"}</h2>
           </div>
-          <span className="production-panel-total">{history.length} notes</span>
+          <span className="production-panel-total">{filteredHistory.length} notes</span>
         </div>
-        {history.length ? (
+        <div className="production-note-filters">
+          <label className="production-catalog-search">
+            <span>Search {kind} notes</span>
+            <input
+              aria-label={`Search ${kind} notes`}
+              onChange={(event) => setNoteSearch(event.currentTarget.value)}
+              placeholder="Note, invoice, customer, reason…"
+              type="search"
+              value={noteSearch}
+            />
+          </label>
+          <label className="production-workspace-filter">
+            <span>Customer</span>
+            <select
+              aria-label={`Filter ${kind} notes by customer`}
+              onChange={(event) => setNoteCustomerFilter(event.currentTarget.value)}
+              value={noteCustomerFilter}
+            >
+              <option value="all">All customers</option>
+              {noteCustomers.map((customer) => <option key={customer} value={customer}>{customer}</option>)}
+            </select>
+          </label>
+          {isCredit && (
+            <label className="production-workspace-filter">
+              <span>Credit type</span>
+              <select
+                aria-label="Filter credit notes by type"
+                onChange={(event) => setNoteTypeFilter(event.currentTarget.value)}
+                value={noteTypeFilter}
+              >
+                <option value="all">All types</option>
+                <option value="MANUAL">Manual</option>
+                <option value="PRICE_DIFFERENCE">Price difference</option>
+              </select>
+            </label>
+          )}
+          <label className="production-catalog-search">
+            <span>Issued from</span>
+            <input
+              aria-label={`Filter ${kind} notes issued from date`}
+              onChange={(event) => setNoteDateFrom(event.currentTarget.value)}
+              type="date"
+              value={noteDateFrom}
+            />
+          </label>
+          <label className="production-catalog-search">
+            <span>Issued to</span>
+            <input
+              aria-label={`Filter ${kind} notes issued to date`}
+              onChange={(event) => setNoteDateTo(event.currentTarget.value)}
+              type="date"
+              value={noteDateTo}
+            />
+          </label>
+        </div>
+        {filteredHistory.length ? (
           <div className="production-invoice-list">
-            {history.map((note) => (
+            {filteredHistory.map((note) => (
               <article className="production-invoice-card" key={note.noteNo}>
                 <div className="production-warehouse-dispatch-heading">
                   <div>
@@ -12252,6 +13492,12 @@ function ProductionInvoiceNotesBoard({
                 </div>
               </article>
             ))}
+          </div>
+        ) : history.length ? (
+          <div className="production-empty-state">
+            <span className="production-empty-mark" aria-hidden="true"><FiDollarSign /></span>
+            <h3>No matching {kind} notes</h3>
+            <p>Try changing your search or filters.</p>
           </div>
         ) : (
           <div className="production-empty-state">
@@ -13257,6 +14503,7 @@ export default function ProductionDashboard({
       canViewProductionDispatch(workspace.role),
     );
 
+    if (isProductionReportView(target)) return canManageProduction;
     if (target === "overview" || target === "jobs") {
       return canViewProduction;
     }
@@ -13352,6 +14599,8 @@ export default function ProductionDashboard({
   const [customerSearch, setCustomerSearch] = useState("");
   const [jobsSearch, setJobsSearch] = useState("");
   const [jobsWorkflowStageFilter, setJobsWorkflowStageFilter] = useState("all");
+  const [jobsDeliveryDateFrom, setJobsDeliveryDateFrom] = useState("");
+  const [jobsDeliveryDateTo, setJobsDeliveryDateTo] = useState("");
   const [printingData, setPrintingData] = useState<Record<string, unknown> | null>(null);
   const [jobSheetData, setJobSheetData] = useState<Record<string, unknown> | null>(null);
   const [jobSheetAttachments, setJobSheetAttachments] = useState<ProductionDashboardAttachment[]>([]);
@@ -13490,8 +14739,14 @@ export default function ProductionDashboard({
     [allJobs, jobsSearch, jobsWorkflowStageFilter],
   );
   const filteredOrderBookings = useMemo(
-    () => filterProductionDashboardJobs(visibleJobs, jobsSearch, jobsWorkflowStageFilter),
-    [visibleJobs, jobsSearch, jobsWorkflowStageFilter],
+    () => filterProductionDashboardJobs(
+      visibleJobs,
+      jobsSearch,
+      jobsWorkflowStageFilter,
+      jobsDeliveryDateFrom,
+      jobsDeliveryDateTo,
+    ),
+    [visibleJobs, jobsSearch, jobsWorkflowStageFilter, jobsDeliveryDateFrom, jobsDeliveryDateTo],
   );
   const workspaceFilterOptions = useMemo(() => {
     if (!hasDesignerRole) {
@@ -13512,6 +14767,8 @@ export default function ProductionDashboard({
   const hasActiveJobsFilter = Boolean(
     jobsSearch.trim() ||
     jobsWorkflowStageFilter !== "all" ||
+    jobsDeliveryDateFrom ||
+    jobsDeliveryDateTo ||
     workspaceFilter !== "all",
   );
   const canManageJobs = isAdmin || workspaces.some(
@@ -13784,6 +15041,7 @@ export default function ProductionDashboard({
     };
   });
   const deliveryMax = Math.max(1, ...deliveryDays.map(({ count }) => count));
+  const selectedReportNavItem = PRODUCTION_REPORT_NAV_ITEMS.find((item) => item.id === view);
   const pageTitle =
     view === "access-control" ? "Roles and permissions"
       : view === "company" ? "Company workspace"
@@ -13793,6 +15051,7 @@ export default function ProductionDashboard({
           ? "Machine Performance"
           : "Sales and Production"
       : view === "jobs" ? "All production jobs"
+        : isProductionReportView(view) ? selectedReportNavItem?.label ?? "Reports"
         : view === "customers" ? "Customers"
         : view === "products" ? "Products"
         : view === "order-detail" ? "Order details"
@@ -13828,6 +15087,8 @@ export default function ProductionDashboard({
         : "Live snapshot of customer orders and work across selected workspaces."
       : view === "jobs"
         ? "Track and open jobs across your production workspaces."
+        : isProductionReportView(view)
+          ? `View and download the ${selectedReportNavItem?.label.toLowerCase() ?? "selected"} report.`
         : view === "customers"
           ? "Manage customer accounts and contact details."
           : view === "products"
@@ -14314,11 +15575,14 @@ export default function ProductionDashboard({
             <div className="production-page-content">{accessControlContent}</div>
           ) : view === "order-detail" ? (
             <div className="production-page-content">
-              <section className="production-panel production-list-panel">
-                <div className="production-panel-heading">
-                  <div>
+              <section className="production-panel production-list-panel production-order-details">
+                <div className="production-panel-heading production-order-detail-heading">
+                  <div className="production-order-detail-title">
                     <span className="production-panel-kicker">BOOKED ORDER</span>
                     <h2>{selectedJob?.jobNo || "Order details"}</h2>
+                    {selectedJob && (
+                      <p>{selectedJob.jobName} <span>·</span> {selectedJob.customer}</p>
+                    )}
                   </div>
                   <div className="production-quote-actions">
                     <button
@@ -14353,9 +15617,11 @@ export default function ProductionDashboard({
                   </div>
                 </div>
                 {jobSheetLoading ? (
-                  <p className="production-quote-message" role="status">Loading order details…</p>
+                  <p className="production-quote-message production-order-details-loading" role="status">
+                    Loading order details…
+                  </p>
                 ) : (
-                  <div className="production-printing-details">
+                  <div className="production-printing-details production-order-detail-grid">
                     {[
                       ["Order no.", typeof jobSheetData?.jobNo === "string" ? jobSheetData.jobNo : selectedJob?.jobNo],
                       ["Customer", typeof jobSheetData?.customer === "string" ? jobSheetData.customer : selectedJob?.customer],
@@ -14374,20 +15640,28 @@ export default function ProductionDashboard({
                       ["Medium", typeof jobSheetData?.medium === "string" ? jobSheetData.medium : ""],
                       ["Bottom liner", typeof jobSheetData?.bottomLiner === "string" ? jobSheetData.bottomLiner : ""],
                     ].map(([label, value]) => (
-                      <div className="production-printing-detail" key={label}>
+                      <div
+                        className={`production-printing-detail production-order-detail-card${label === "Order quantity" ? " is-order-quantity" : ""}${label === "Workflow stage" ? " is-order-stage" : ""}`}
+                        key={label}
+                      >
                         <span>{label}</span>
-                        <strong>{value || "—"}</strong>
+                        <strong className={label === "Workflow stage" ? "production-order-stage-value" : undefined}>
+                          {value || "—"}
+                        </strong>
                       </div>
                     ))}
                   </div>
                 )}
                 {selectedCorrugatorSchedule && (
-                  <p className="production-quote-message" role="status">
-                    Corrugator: {selectedCorrugatorSchedule.status.replaceAll("_", " ")} ·{" "}
-                    {formatScheduleDate(selectedCorrugatorSchedule.scheduledStartAt)}
-                    {" – "}
-                    {formatScheduleDate(selectedCorrugatorSchedule.scheduledEndAt)}
-                  </p>
+                  <div className="production-order-schedule-status" role="status">
+                    <span>Corrugator schedule</span>
+                    <strong>{selectedCorrugatorSchedule.status.replaceAll("_", " ")}</strong>
+                    <span>
+                      {formatScheduleDate(selectedCorrugatorSchedule.scheduledStartAt)}
+                      {" – "}
+                      {formatScheduleDate(selectedCorrugatorSchedule.scheduledEndAt)}
+                    </span>
+                  </div>
                 )}
                 {isSchedulingCorrugator && selectedJob && (
                   <CorrugatorScheduleForm
@@ -15546,6 +16820,31 @@ export default function ProductionDashboard({
                   safetyTrainings={safetyTrainings}
                   safetyIncidents={safetyIncidents}
                 />
+              ) : isProductionReportView(view) ? (
+                <ProductionReportsBoard
+                  dispatches={dispatches}
+                  invoices={invoices}
+                  jobs={jobs}
+                  maintenanceTickets={maintenanceTickets}
+                  materials={materials}
+                  nonconformances={nonconformances}
+                  paperReels={paperReels}
+                  purchaseOrders={purchaseOrders}
+                  qualityInspections={qualityInspections}
+                  quotes={quotes}
+                  reportId={view}
+                  reelMovements={reelMovements}
+                  schedules={schedules}
+                  selectedWorkspaceId={
+                    workspaceFilter === "all" || productionWorkspaceIds.has(workspaceFilter)
+                      ? workspaceFilter
+                      : "all"
+                  }
+                  stockMovements={stockMovements}
+                  workspaces={workspaces.filter((workspace) =>
+                    productionWorkspaceIds.has(workspace.id),
+                  )}
+                />
               ) : view === "invoicing" ? (
                 <ProductionInvoiceBoard
                   key={planningWorkspaceId}
@@ -15605,6 +16904,12 @@ export default function ProductionDashboard({
                       workflowStage={jobsWorkflowStageFilter}
                       onWorkflowStageChange={setJobsWorkflowStageFilter}
                       searchLabel={view === "Order Booking" ? "Search orders" : "Search jobs"}
+                      {...(view === "Order Booking" ? {
+                        deliveryDateFrom: jobsDeliveryDateFrom,
+                        onDeliveryDateFromChange: setJobsDeliveryDateFrom,
+                        deliveryDateTo: jobsDeliveryDateTo,
+                        onDeliveryDateToChange: setJobsDeliveryDateTo,
+                      } : {})}
                     />
                   )}
                   <JobTable
@@ -15625,12 +16930,14 @@ export default function ProductionDashboard({
                         : "Open job"}
                     numberLabel={view === "Order Booking" ? "Order no." : "Job sheet no."}
                     emptyHeading={view === "Order Booking"
-                      ? "No booked orders"
+                      ? hasActiveJobsFilter ? "No matching orders" : "No booked orders"
                       : view === "jobs"
                         ? hasActiveJobsFilter ? "No matching jobs" : "No production jobs yet"
                         : undefined}
                     emptyDescription={view === "Order Booking"
-                      ? "Orders booked for your workspaces will appear here."
+                      ? hasActiveJobsFilter
+                        ? "Try changing your search or filters."
+                        : "Orders booked for your workspaces will appear here."
                       : view === "jobs"
                         ? hasActiveJobsFilter
                           ? "Try changing your search or filters."
