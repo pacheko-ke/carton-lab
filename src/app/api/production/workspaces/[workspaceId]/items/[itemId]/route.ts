@@ -16,6 +16,7 @@ const itemSelection = {
   id: true,
   itemCode: true,
   customerId: true,
+  active: true,
   name: true,
   boxType: true,
   closureType: true,
@@ -53,6 +54,34 @@ export async function PATCH(request: Request, { params }: RouteContext) {
   } catch {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
   }
+  if (
+    body !== null &&
+    typeof body === "object" &&
+    !Array.isArray(body) &&
+    "active" in body &&
+    Object.keys(body).length === 1 &&
+    typeof body.active === "boolean"
+  ) {
+    if (!isAdmin) {
+      return NextResponse.json({ error: "Administrator access required" }, { status: 403 });
+    }
+    const existingItem = await prisma.productionItem.findFirst({
+      where: { id: itemId, workspaceId },
+      select: { id: true },
+    });
+    if (!existingItem) {
+      return NextResponse.json({ error: "Product not found in this workspace" }, { status: 404 });
+    }
+    const updatedItem = await prisma.productionItem.update({
+      where: { id: itemId },
+      data: { active: body.active },
+      select: itemSelection,
+    });
+    return NextResponse.json(
+      { item: updatedItem },
+      { headers: { "Cache-Control": "private, no-store" } },
+    );
+  }
   if (!validateProductionItem(body)) {
     return NextResponse.json({ error: "Invalid item details" }, { status: 400 });
   }
@@ -63,7 +92,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
       select: { id: true },
     }),
     prisma.productionCustomer.findFirst({
-      where: { id: body.customerId, workspaceId },
+      where: { id: body.customerId, workspaceId, active: true },
       select: { id: true },
     }),
   ]);

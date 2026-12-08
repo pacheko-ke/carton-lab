@@ -14,6 +14,7 @@ import {
 } from "@/lib/production-access";
 import { prisma } from "@/lib/prisma";
 import { notifyOriginationOfNewJob } from "@/lib/production-notifications";
+import { processProductionAutopilotOrders } from "@/lib/production-autopilot";
 import { NextResponse } from "next/server";
 
 type RouteContext = { params: Promise<{ workspaceId: string; quoteId: string }> };
@@ -153,6 +154,11 @@ export async function POST(request: Request, { params }: RouteContext) {
       { error: "This quote has already been converted or has expired. Refresh and try again." },
       { status: 409 },
     );
+  }
+  try {
+    await processProductionAutopilotOrders(workspaceId, jobs.map((job) => job.id));
+  } catch (error) {
+    console.error("Production Autopilot could not plan a converted quote.", error);
   }
   await Promise.all(jobs.map((job) => notifyOriginationOfNewJob(job)));
 

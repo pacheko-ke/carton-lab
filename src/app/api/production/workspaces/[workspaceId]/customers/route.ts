@@ -15,7 +15,9 @@ type RouteContext = { params: Promise<{ workspaceId: string }> };
 
 const customerSelection = {
   id: true,
+  workspaceId: true,
   name: true,
+  active: true,
   kraPin: true,
   vatExempt: true,
   contactPerson: true,
@@ -53,7 +55,7 @@ export async function GET(_request: Request, { params }: RouteContext) {
   if ("response" in access) return access.response;
 
   const customers = await prisma.productionCustomer.findMany({
-    where: { workspaceId },
+    where: { workspaceId, active: true },
     orderBy: [{ name: "asc" }, { createdAt: "desc" }],
     select: customerSelection,
   });

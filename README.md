@@ -177,6 +177,16 @@ scheduled cancellations retain access through the paid period end.
 
 The Production workspace is available at `/production/admin`, with
 organization-filtered job KPIs, workflow queues, and delivery visualizations.
+Production Autopilot can be enabled per company workspace from the Production
+navigation. When enabled, newly booked orders and approved quote conversions
+receive a saved draft route plan covering origination, paper booking, board
+production, printing, finishing, quality control, and packing. The plan flags
+missing job specifications and lists the paper grades to verify. Planners review
+the draft before committing it; commit moves the job into Origination. Existing
+unplanned orders in Order Booking are also processed when Autopilot is enabled.
+Plans are proposals: staff still confirm paper reels, machine times, inspections,
+and recorded production output. Autopilot is off by default and can be paused
+from the same control.
 Jobs are shared with explicitly assigned organization members managed by a
 system admin at `/admin/production`. Verified system admins listed in
 `ADMIN_EMAILS` can access every organization and production module regardless

@@ -38,6 +38,7 @@ import {
 } from "@/lib/production-data";
 import { prisma } from "@/lib/prisma";
 import { isProductionAdmin } from "@/lib/production-access";
+import { readProductionAutopilotPlan } from "@/lib/production-autopilot";
 import {
   machineViewerPinCookieName,
   normalizeProductionMachineSlug,
@@ -525,6 +526,9 @@ async function AuthenticatedProductionAdminPage({
       workflowStage: isProductionWorkflowStage(rawStage)
         ? rawStage
         : "Origination",
+      autopilotPlan: isRecord(job.data)
+        ? readProductionAutopilotPlan(job.data.autopilotPlan)
+        : null,
       artworkCount: productArtworkCount || job._count.attachments,
       updatedAt: job.updatedAt.toISOString(),
     };
@@ -1085,7 +1089,9 @@ async function AuthenticatedProductionAdminPage({
           take: 500,
           select: {
             id: true,
+            workspaceId: true,
             name: true,
+            active: true,
             kraPin: true,
             contactPerson: true,
             phone: true,

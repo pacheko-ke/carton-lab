@@ -12,6 +12,7 @@ import {
 } from "@/lib/production-access";
 import { prisma } from "@/lib/prisma";
 import { notifyOriginationOfNewJob } from "@/lib/production-notifications";
+import { processProductionAutopilotOrders } from "@/lib/production-autopilot";
 import { NextResponse } from "next/server";
 
 type RouteContext = { params: Promise<{ workspaceId: string }> };
@@ -51,7 +52,7 @@ export async function POST(request: Request, { params }: RouteContext) {
     : [{ itemId: body.itemId, orderQty: body.orderQty }];
   const itemIds = [...new Set(lines.map((line) => line.itemId))];
   const items = await prisma.productionItem.findMany({
-    where: { id: { in: itemIds }, workspaceId },
+    where: { id: { in: itemIds }, workspaceId, active: true },
     select: {
       id: true,
       itemCode: true,
@@ -73,7 +74,7 @@ export async function POST(request: Request, { params }: RouteContext) {
   const itemsById = new Map(items.map((item) => [item.id, item]));
 
   const customer = await prisma.productionCustomer.findFirst({
-    where: { id: body.customerId, workspaceId },
+    where: { id: body.customerId, workspaceId, active: true },
     select: { name: true },
   });
   if (!customer) {
@@ -128,6 +129,11 @@ export async function POST(request: Request, { params }: RouteContext) {
     }
     return createdJobs;
   });
+  try {
+    await processProductionAutopilotOrders(workspaceId, jobs.map((job) => job.id));
+  } catch (error) {
+    console.error("Production Autopilot could not plan a new order.", error);
+  }
   await Promise.all(jobs.map((job) => notifyOriginationOfNewJob(job)));
 
   return NextResponse.json(

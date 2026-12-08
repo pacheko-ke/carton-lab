@@ -92,12 +92,13 @@ export async function GET(request: Request, { params }: RouteContext) {
   if (new URL(request.url).searchParams.get("catalog") === "true") {
     const [items, customers] = await Promise.all([
       prisma.productionItem.findMany({
-        where: { workspaceId },
+        where: { workspaceId, active: true },
         orderBy: [{ itemCode: "asc" }, { name: "asc" }],
         select: {
           id: true,
           itemCode: true,
           customerId: true,
+          active: true,
           name: true,
           boxType: true,
           closureType: true,
@@ -111,7 +112,7 @@ export async function GET(request: Request, { params }: RouteContext) {
         },
       }),
       prisma.productionCustomer.findMany({
-        where: { workspaceId },
+        where: { workspaceId, active: true },
         orderBy: [{ name: "asc" }, { createdAt: "desc" }],
         select: { id: true, name: true },
       }),
@@ -175,12 +176,13 @@ export async function POST(request: Request, { params }: RouteContext) {
 
   const [customer, items] = await Promise.all([
     prisma.productionCustomer.findFirst({
-      where: { id: body.customerId, workspaceId },
+      where: { id: body.customerId, workspaceId, active: true },
       select: { id: true },
     }),
     prisma.productionItem.findMany({
       where: {
         workspaceId,
+        active: true,
         id: { in: body.lines.map((line) => line.itemId) },
       },
       select: {

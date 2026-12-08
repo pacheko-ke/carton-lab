@@ -99,6 +99,7 @@ model Company {
   hrWorkAreas               String[]            @default([])
   artworkVersionFormat      String              @default("V{number}")
   jobSheetSeriesPrefix      String              @default("JS")
+  productionAutopilotEnabled Boolean            @default(false)
   warehouseUnitsPerBundle   Int                 @default(20)
   warehouseBundlesPerPallet Int                 @default(30)
   premiumAccessGranted      Boolean             @default(false)
@@ -1234,6 +1235,7 @@ model ProductionItem {
   width           String
   height          String
   unit            String                 @default("mm")
+  active          Boolean                @default(true)
   createdAt       DateTime               @default(now())
   updatedAt       DateTime               @updatedAt
   createdBy       User?                  @relation("ProductionItemCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
@@ -1251,6 +1253,7 @@ model ProductionCustomer {
   workspaceId     String              @default("global-production")
   createdByUserId String?
   name            String
+  active          Boolean             @default(true)
   kraPin          String?
   vatExempt       Boolean             @default(false)
   contactPerson   String?

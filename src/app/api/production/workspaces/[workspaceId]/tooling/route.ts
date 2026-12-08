@@ -91,7 +91,7 @@ export async function POST(request: Request, { params }: RouteContext) {
   }
   if (body.ownerType === "CUSTOMER") {
     const customer = await prisma.productionCustomer.findFirst({
-      where: { id: body.customerId, workspaceId },
+      where: { id: body.customerId, workspaceId, active: true },
       select: { id: true },
     });
     if (!customer) {

@@ -50,6 +50,7 @@ import {
   FiTrash2,
   FiUsers,
   FiX,
+  FiZap,
 } from "react-icons/fi";
 import Image from "next/image";
 import BrandLogo from "@/app/brand-logo";
@@ -136,6 +137,7 @@ import {
 } from "@/lib/production-maintenance-data";
 import { notifyToast } from "@/app/toast-provider";
 import { signOutOfPackStudio } from "@/app/auth-actions";
+import type { ProductionAutopilotPlan } from "@/lib/production-autopilot";
 
 const ProductionArtworkPdfPreview = dynamic(
   () => import("./production-artwork-pdf-preview"),
@@ -186,6 +188,7 @@ export type ProductionDashboardJob = {
   priority: string;
   orderQty: number | null;
   workflowStage: ProductionWorkflowStage;
+  autopilotPlan?: ProductionAutopilotPlan | null;
   artworkCount: number;
   updatedAt: string;
 };
@@ -421,6 +424,7 @@ type ProductionDashboardItem = {
   id: string;
   itemCode: string;
   customerId: string | null;
+  active: boolean;
   name: string;
   boxType: string;
   closureType: string | null;
@@ -441,7 +445,9 @@ type ProductionOrderLineDraft = {
 
 export type ProductionDashboardCustomer = {
   id: string;
+  workspaceId: string;
   name: string;
+  active: boolean;
   kraPin: string | null;
   vatExempt: boolean;
   contactPerson: string | null;
@@ -931,6 +937,7 @@ const PRODUCTION_REPORT_NAV_ITEMS: Array<{
 
 type DashboardView =
   | "overview"
+  | "autopilot"
   | "account"
   | "company"
   | "access-control"
@@ -1022,6 +1029,7 @@ const WORKSPACE_ITEMS: Array<{
   { id: "customers", label: "Customers", icon: FiUsers, group: "customers" },
   { id: "products", label: "Products", icon: FiPackage, group: "products" },
   { id: "planning", label: "Planning & scheduling", icon: FiCalendar, group: "production" },
+  { id: "autopilot", label: "Autopilot", icon: FiZap, group: "production" },
   { id: "execution", label: "Shop floor execution", icon: FiActivity, group: "production" },
   { id: "quality", label: "Quality management", icon: FiCheckSquare, group: "production" },
   { id: "Printing", label: "Printing", icon: FiPrinter, group: "production" },
@@ -1611,6 +1619,7 @@ function isProductionDashboardItem(value: unknown): value is ProductionDashboard
     typeof value.id === "string" &&
     typeof value.itemCode === "string" &&
     (value.customerId === null || typeof value.customerId === "string") &&
+    typeof value.active === "boolean" &&
     typeof value.name === "string" &&
     typeof value.boxType === "string" &&
     (value.closureType === null || typeof value.closureType === "string") &&
@@ -1626,7 +1635,9 @@ function isProductionDashboardItem(value: unknown): value is ProductionDashboard
 function isProductionDashboardCustomer(value: unknown): value is ProductionDashboardCustomer {
   return isRecord(value) &&
     typeof value.id === "string" &&
+    typeof value.workspaceId === "string" &&
     typeof value.name === "string" &&
+    typeof value.active === "boolean" &&
     (value.kraPin === null || typeof value.kraPin === "string") &&
     typeof value.vatExempt === "boolean" &&
     (value.contactPerson === null || typeof value.contactPerson === "string") &&
@@ -1644,6 +1655,7 @@ function ProductionProductCatalog({
   customers,
   cartonTypes,
   canEdit,
+  canManageStatus,
   artworkVersionFormat,
   routerRefresh,
 }: {
@@ -1651,6 +1663,7 @@ function ProductionProductCatalog({
   customers: ProductionDashboardCustomer[];
   cartonTypes: string[];
   canEdit: boolean;
+  canManageStatus: boolean;
   artworkVersionFormat: string;
   routerRefresh: () => void;
 }) {
@@ -1660,6 +1673,7 @@ function ProductionProductCatalog({
   const [isCreating, setIsCreating] = useState(false);
   const [editingItem, setEditingItem] = useState<ProductionDashboardItem | null>(null);
   const [productSearch, setProductSearch] = useState("");
+  const [statusChangeId, setStatusChangeId] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -1676,7 +1690,7 @@ function ProductionProductCatalog({
       };
     }
     requestProductionJson(
-      `/api/production/workspaces/${encodeURIComponent(workspaceId)}/items`,
+      `/api/production/workspaces/${encodeURIComponent(workspaceId)}/items${canManageStatus ? "?includeInactive=true" : ""}`,
       { method: "GET" },
     )
       .then((result) => {
@@ -1697,7 +1711,32 @@ function ProductionProductCatalog({
     return () => {
       active = false;
     };
-  }, [workspaceId]);
+  }, [workspaceId, canManageStatus]);
+
+  const toggleProductActive = async (item: ProductionDashboardItem) => {
+    const active = !item.active;
+    setStatus("");
+    setStatusChangeId(item.id);
+    try {
+      const result = await requestProductionJson(
+        `/api/production/workspaces/${encodeURIComponent(workspaceId)}/items/${encodeURIComponent(item.id)}`,
+        { method: "PATCH", body: JSON.stringify({ active }) },
+      );
+      const updatedItem = result.item;
+      if (!isProductionDashboardItem(updatedItem)) {
+        throw new Error("The server returned invalid product details.");
+      }
+      setItems((current) =>
+        current.map((currentItem) => currentItem.id === item.id ? updatedItem : currentItem),
+      );
+      notifyToast(`${item.name} ${active ? "activated" : "deactivated"}.`);
+      routerRefresh();
+    } catch (error) {
+      setStatus(`Could not update product status: ${error instanceof Error ? error.message : String(error)}`);
+    } finally {
+      setStatusChangeId(null);
+    }
+  };
 
   if (isCreating || editingItem) {
     return (
@@ -1773,7 +1812,8 @@ function ProductionProductCatalog({
                 <th>Board spec</th>
                 <th>Size</th>
                 <th>Artwork versions</th>
-                {canEdit && <th>Actions</th>}
+                {canManageStatus && <th>Status</th>}
+                {(canEdit || canManageStatus) && <th>Actions</th>}
               </tr>
             </thead>
             <tbody>
@@ -1793,15 +1833,40 @@ function ProductionProductCatalog({
                       workspaceId={workspaceId}
                     />
                   </td>
-                  {canEdit && (
+                  {canManageStatus && (
                     <td>
-                      <button
-                        className="production-text-action"
-                        onClick={() => setEditingItem(item)}
-                        type="button"
-                      >
-                        Edit
-                      </button>
+                      <span className={`production-catalog-status${item.active ? " is-active" : " is-inactive"}`}>
+                        {item.active ? "Active" : "Inactive"}
+                      </span>
+                    </td>
+                  )}
+                  {(canEdit || canManageStatus) && (
+                    <td>
+                      <div className="production-catalog-row-actions">
+                        {canEdit && (
+                          <button
+                            className="production-text-action"
+                            onClick={() => setEditingItem(item)}
+                            type="button"
+                          >
+                            Edit
+                          </button>
+                        )}
+                        {canManageStatus && (
+                          <button
+                            className="production-text-action"
+                            disabled={statusChangeId === item.id}
+                            onClick={() => void toggleProductActive(item)}
+                            type="button"
+                          >
+                            {statusChangeId === item.id
+                              ? "Saving…"
+                              : item.active
+                                ? "Deactivate"
+                                : "Reactivate"}
+                          </button>
+                        )}
+                      </div>
                     </td>
                   )}
                 </tr>
@@ -11180,7 +11245,7 @@ function ToolingManagementBoard({
               <span>Customer</span>
               <select name="customerId" required defaultValue="">
                 <option value="" disabled>Select customer</option>
-                {customers.map((customer) => (
+                {customers.filter((customer) => customer.active).map((customer) => (
                   <option key={customer.id} value={customer.id}>{customer.name}</option>
                 ))}
               </select>
@@ -14507,6 +14572,7 @@ export default function ProductionDashboard({
     if (target === "overview" || target === "jobs") {
       return canViewProduction;
     }
+    if (target === "autopilot") return canViewPlanning;
     if (target === "job-sheet") {
       return canViewProduction || canBookOrders ||
         hasProductionRoleCapability("DESIGNER") || canViewPlanning || canViewDispatch;
@@ -14580,6 +14646,13 @@ export default function ProductionDashboard({
     hasDesignerRole ? "production" : "orders",
   );
   const [workspaceFilter, setWorkspaceFilter] = useState("all");
+  const [autopilotWorkspaceChoice, setAutopilotWorkspaceChoice] = useState("");
+  const [autopilotEnabled, setAutopilotEnabled] = useState(false);
+  const [autopilotSupported, setAutopilotSupported] = useState(false);
+  const [autopilotLoadedWorkspaceId, setAutopilotLoadedWorkspaceId] = useState("");
+  const [autopilotSaving, setAutopilotSaving] = useState(false);
+  const [autopilotStatus, setAutopilotStatus] = useState("");
+  const [autopilotActionJobId, setAutopilotActionJobId] = useState("");
   const [selectedJob, setSelectedJob] = useState<ProductionDashboardJob | null>(null);
   const [artworkHistoryJob, setArtworkHistoryJob] = useState<ProductionDashboardJob | null>(null);
   const artworkUploadTriggers = useRef(new Map<string, () => void>());
@@ -14616,7 +14689,30 @@ export default function ProductionDashboard({
   const [editingCustomer, setEditingCustomer] = useState<ProductionDashboardCustomer | null>(null);
   const [productCreationStatus, setProductCreationStatus] = useState("");
   const [customerCreationStatus, setCustomerCreationStatus] = useState("");
+  const [customerStatusActionId, setCustomerStatusActionId] = useState<string | null>(null);
   const [isRefreshing, startRefresh] = useTransition();
+  const toggleCustomerActive = async (customer: ProductionDashboardCustomer) => {
+    const active = !customer.active;
+    setCustomerCreationStatus("");
+    setCustomerStatusActionId(customer.id);
+    try {
+      const result = await requestProductionJson(
+        `/api/production/workspaces/${encodeURIComponent(customer.workspaceId)}/customers/${encodeURIComponent(customer.id)}`,
+        { method: "PATCH", body: JSON.stringify({ active }) },
+      );
+      if (!isProductionDashboardCustomer(result.customer)) {
+        throw new Error("The server returned invalid customer details.");
+      }
+      setCustomerCreationStatus(`${customer.name} ${active ? "activated" : "deactivated"}.`);
+      router.refresh();
+    } catch (error) {
+      setCustomerCreationStatus(
+        `Could not update customer status: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    } finally {
+      setCustomerStatusActionId(null);
+    }
+  };
   const visibleJobs = useMemo(
     () => workspaceFilter === "all"
       ? jobs
@@ -14795,6 +14891,79 @@ export default function ProductionDashboard({
       canViewProductionPlanning(workspace.role),
     )?.id ??
     "";
+  const autopilotWorkspaceId = autopilotWorkspaceChoice && workspaces.some((workspace) =>
+    workspace.id === autopilotWorkspaceChoice && canViewProductionPlanning(workspace.role),
+  ) ? autopilotWorkspaceChoice : planningWorkspaceId;
+  const autopilotLoading = Boolean(autopilotWorkspaceId) &&
+    autopilotLoadedWorkspaceId !== autopilotWorkspaceId;
+  const canEditAutopilot = isAdmin || workspaces.some((workspace) =>
+    workspace.id === autopilotWorkspaceId &&
+    (canEditProductionPlanning(workspace.role) || hasProductionRole(workspace.role, "PRODUCTION")),
+  );
+  const canEditAutopilotWorkspace = (workspaceId: string) => isAdmin || workspaces.some((workspace) =>
+    workspace.id === workspaceId &&
+    (canEditProductionPlanning(workspace.role) || hasProductionRole(workspace.role, "PRODUCTION")),
+  );
+  useEffect(() => {
+    if (!autopilotWorkspaceId) return;
+    let active = true;
+    void requestProductionJson(
+      `/api/production/workspaces/${encodeURIComponent(autopilotWorkspaceId)}/autopilot`,
+      { method: "GET" },
+    ).then((result) => {
+      if (!active) return;
+      setAutopilotSupported(result.supported === true);
+      setAutopilotEnabled(result.enabled === true);
+      setAutopilotLoadedWorkspaceId(autopilotWorkspaceId);
+      setAutopilotStatus("");
+    }).catch((error) => {
+      if (!active) return;
+      setAutopilotStatus(error instanceof Error ? error.message : String(error));
+      setAutopilotSupported(false);
+      setAutopilotLoadedWorkspaceId(autopilotWorkspaceId);
+    });
+    return () => { active = false; };
+  }, [autopilotWorkspaceId]);
+  const setProductionAutopilot = async (enabled: boolean) => {
+    if (!autopilotWorkspaceId || !canEditAutopilot) return;
+    setAutopilotSaving(true);
+    setAutopilotStatus("");
+    try {
+      const result = await requestProductionJson(
+        `/api/production/workspaces/${encodeURIComponent(autopilotWorkspaceId)}/autopilot`,
+        { method: "PATCH", body: JSON.stringify({ enabled }) },
+      );
+      setAutopilotEnabled(result.enabled === true);
+      const plannedOrders = typeof result.plannedOrders === "number" ? result.plannedOrders : 0;
+      const processingPending = result.planProcessingPending === true;
+      notifyToast(enabled
+        ? processingPending
+          ? "Autopilot enabled; pending orders will be picked up on the next order intake."
+          : `Autopilot enabled${plannedOrders ? `; ${plannedOrders} existing orders planned` : ""}.`
+        : "Autopilot paused.");
+      if (plannedOrders) router.refresh();
+    } catch (error) {
+      setAutopilotStatus(error instanceof Error ? error.message : String(error));
+    } finally {
+      setAutopilotSaving(false);
+    }
+  };
+  const runAutopilotPlanAction = async (job: ProductionDashboardJob, action: "refresh" | "commit") => {
+    setAutopilotActionJobId(job.id);
+    setAutopilotStatus("");
+    try {
+      const result = await requestProductionJson(
+        `/api/production/workspaces/${encodeURIComponent(job.workspaceId)}/autopilot/jobs/${encodeURIComponent(job.id)}`,
+        { method: action === "commit" ? "PATCH" : "POST" },
+      );
+      notifyToast(action === "commit" ? "Production plan committed; job moved to Origination." : "Plan preview refreshed.");
+      if (result.committed === true || result.refreshed === true) router.refresh();
+    } catch (error) {
+      setAutopilotStatus(error instanceof Error ? error.message : String(error));
+    } finally {
+      setAutopilotActionJobId("");
+    }
+  };
   const dispatchWorkspaceId =
     workspaces.find((workspace) =>
       canViewProductionDispatch(workspace.role) &&
@@ -14867,6 +15036,49 @@ export default function ProductionDashboard({
       isValidDateKey(job.deliveryDate) &&
       job.deliveryDate < todayKey,
   );
+  const autopilotOperationByStage: Partial<Record<ProductionWorkflowStage, string>> = {
+    "Order Booking": "Corrugating",
+    Origination: "Corrugating",
+    "Paper Booking": "Corrugating",
+    "Board Production": "Printing",
+    Printing: "Die Cutting",
+    Dispatch: "Packing",
+  };
+  const autopilotSignals = visibleJobs
+    .filter((job) => planningWorkspaceIds.has(job.workspaceId))
+    .map((job) => {
+      const daysUntilDelivery = isValidDateKey(job.deliveryDate)
+        ? Math.ceil((new Date(`${job.deliveryDate}T00:00:00`).getTime() - today.getTime()) / 86_400_000)
+        : null;
+      const suggestedOperation = autopilotOperationByStage[job.workflowStage] ?? "Quality Control";
+      const schedule = schedules.find((item) =>
+        item.jobId === job.id && item.operation === suggestedOperation && item.status !== "COMPLETED",
+      );
+      const reason = job.flag
+        ? `Blocked: ${job.flag.reason}`
+        : daysUntilDelivery === null
+          ? "Delivery date is missing"
+          : daysUntilDelivery < 0
+            ? `Overdue by ${Math.abs(daysUntilDelivery)} day${Math.abs(daysUntilDelivery) === 1 ? "" : "s"}`
+            : daysUntilDelivery <= 3
+              ? `Due in ${daysUntilDelivery === 0 ? "less than a day" : `${daysUntilDelivery} day${daysUntilDelivery === 1 ? "" : "s"}`}`
+              : !schedule
+                ? `No ${suggestedOperation.toLowerCase()} schedule`
+                : "On plan";
+      const priority = job.priority.trim().toLowerCase();
+      const priorityScore = priority.includes("urgent") ? 25 : priority.includes("high") ? 15 : 0;
+      const score = (job.flag ? 100 : 0) + priorityScore +
+        (daysUntilDelivery === null ? 20 : Math.max(0, 30 - daysUntilDelivery));
+      return { job, daysUntilDelivery, suggestedOperation, schedule, reason, score };
+    })
+    .filter((item) => item.reason !== "On plan")
+    .sort((left, right) => right.score - left.score);
+  const autopilotJobs = autopilotSignals.slice(0, 12);
+  const autopilotBlockedCount = autopilotSignals.filter((item) => item.job.flag).length;
+  const autopilotUrgentCount = autopilotSignals.filter((item) =>
+    item.daysUntilDelivery !== null && item.daysUntilDelivery <= 3,
+  ).length;
+  const autopilotPlans = visibleJobs.filter((job) => job.autopilotPlan);
   const dueThisWeek = visibleJobs.filter(
     (job) =>
       isValidDateKey(job.deliveryDate) &&
@@ -15051,6 +15263,7 @@ export default function ProductionDashboard({
           ? "Machine Performance"
           : "Sales and Production"
       : view === "jobs" ? "All production jobs"
+        : view === "autopilot" ? "Production Autopilot"
         : isProductionReportView(view) ? selectedReportNavItem?.label ?? "Reports"
         : view === "customers" ? "Customers"
         : view === "products" ? "Products"
@@ -15085,6 +15298,8 @@ export default function ProductionDashboard({
       ? overviewDashboard === "production"
         ? "Machine output, plan attainment, and downtime across selected workspaces."
         : "Live snapshot of customer orders and work across selected workspaces."
+      : view === "autopilot"
+        ? "A live production scan that ranks delivery risks and points planners to the next action. Recommendations stay under your control."
       : view === "jobs"
         ? "Track and open jobs across your production workspaces."
         : isProductionReportView(view)
@@ -16510,8 +16725,11 @@ export default function ProductionDashboard({
                   </label>
                   {(() => {
                     const query = customerSearch.trim().toLowerCase();
+                    const availableCustomers = isAdmin
+                      ? customers
+                      : customers.filter((customer) => customer.active);
                     const filteredCustomers = query
-                      ? customers.filter((customer) =>
+                      ? availableCustomers.filter((customer) =>
                         [
                           customer.name,
                           customer.kraPin,
@@ -16521,7 +16739,7 @@ export default function ProductionDashboard({
                           customer.address,
                         ].some((value) => value?.toLowerCase().includes(query)),
                       )
-                      : customers;
+                      : availableCustomers;
                     return filteredCustomers.length ? (
                     <div className="production-table-scroll">
                       <table className="production-jobs-table">
@@ -16533,7 +16751,8 @@ export default function ProductionDashboard({
                             <th>Phone</th>
                             <th>Email</th>
                             <th>Address</th>
-                            {canBookOrders && <th>Actions</th>}
+                            {isAdmin && <th>Status</th>}
+                            {(canBookOrders || isAdmin) && <th>Actions</th>}
                           </tr>
                         </thead>
                         <tbody>
@@ -16545,19 +16764,44 @@ export default function ProductionDashboard({
                               <td>{customer.phone || "—"}</td>
                               <td>{customer.email || "—"}</td>
                               <td>{customer.address || "—"}</td>
-                              {canBookOrders && (
+                              {isAdmin && (
                                 <td>
-                                  <button
-                                    className="production-text-action"
-                                    onClick={() => {
-                                      setCustomerCreationStatus("");
-                                      setIsCreatingCustomer(false);
-                                      setEditingCustomer(customer);
-                                    }}
-                                    type="button"
-                                  >
-                                    Edit
-                                  </button>
+                                  <span className={`production-catalog-status${customer.active ? " is-active" : " is-inactive"}`}>
+                                    {customer.active ? "Active" : "Inactive"}
+                                  </span>
+                                </td>
+                              )}
+                              {(canBookOrders || isAdmin) && (
+                                <td>
+                                  <div className="production-catalog-row-actions">
+                                    {canBookOrders && (
+                                      <button
+                                        className="production-text-action"
+                                        onClick={() => {
+                                          setCustomerCreationStatus("");
+                                          setIsCreatingCustomer(false);
+                                          setEditingCustomer(customer);
+                                        }}
+                                        type="button"
+                                      >
+                                        Edit
+                                      </button>
+                                    )}
+                                    {isAdmin && (
+                                      <button
+                                        className="production-text-action"
+                                        disabled={customerStatusActionId === customer.id}
+                                        onClick={() => void toggleCustomerActive(customer)}
+                                        type="button"
+                                      >
+                                        {customerStatusActionId === customer.id
+                                          ? "Saving…"
+                                          : customer.active
+                                            ? "Deactivate"
+                                            : "Reactivate"}
+                                      </button>
+                                    )}
+                                  </div>
                                 </td>
                               )}
                             </tr>
@@ -16568,11 +16812,17 @@ export default function ProductionDashboard({
                     ) : (
                     <div className="production-empty-state">
                       <span className="production-empty-mark" aria-hidden="true"><FiUsers /></span>
-                      <h3>{customerSearch.trim() ? "No matching customers" : "No customers yet"}</h3>
+                      <h3>{customerSearch.trim()
+                        ? "No matching customers"
+                        : isAdmin
+                          ? "No customers yet"
+                          : "No active customers"}</h3>
                       <p>
                         {customerSearch.trim()
                           ? "Try a different name, contact, phone, email or address."
-                          : "Add a customer before creating products or booking orders."}
+                          : isAdmin
+                            ? "Add a customer before creating products or booking orders."
+                            : "Ask an administrator to activate a customer before booking orders."}
                       </p>
                     </div>
                     );
@@ -16598,6 +16848,7 @@ export default function ProductionDashboard({
                   <ProductionProductCatalog
                     cartonTypes={cartonTypes}
                     canEdit={canBookOrders}
+                    canManageStatus={isAdmin}
                     customers={customers}
                     artworkVersionFormat={artworkVersionFormat}
                     workspaceId={
@@ -16608,6 +16859,186 @@ export default function ProductionDashboard({
                     routerRefresh={() => router.refresh()}
                   />
                 </section>
+              ) : view === "autopilot" ? (
+                <>
+                  <section className="production-panel production-autopilot-control">
+                    <div className="production-panel-heading">
+                      <div>
+                        <span className="production-panel-kicker">AUTOMATION CONTROL</span>
+                        <h2>Incoming order planning</h2>
+                      </div>
+                      <label className="production-autopilot-workspace">
+                        Workspace
+                        <select
+                          aria-label="Autopilot workspace"
+                          onChange={(event) => setAutopilotWorkspaceChoice(event.currentTarget.value)}
+                          value={autopilotWorkspaceId}
+                        >
+                          {workspaces.filter((workspace) => canViewProductionPlanning(workspace.role)).map((workspace) => (
+                            <option key={workspace.id} value={workspace.id}>{workspace.name}</option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
+                    <div className="production-autopilot-toggle-row">
+                      <div>
+                        <strong>{autopilotEnabled ? "Autopilot is on" : "Autopilot is off"}</strong>
+                        <p>When on, new bookings and approved quote conversions receive a staged route and paper booking checklist. Turning it off stops planning new orders.</p>
+                      </div>
+                      <button
+                        aria-checked={autopilotEnabled}
+                        aria-label="Production Autopilot"
+                        className={`production-autopilot-switch${autopilotEnabled ? " is-on" : ""}`}
+                        disabled={!canEditAutopilot || autopilotLoading || autopilotSaving || !autopilotSupported}
+                        onClick={() => void setProductionAutopilot(!autopilotEnabled)}
+                        role="switch"
+                        type="button"
+                      >
+                        <span />
+                      </button>
+                    </div>
+                    {!autopilotSupported && !autopilotLoading && (
+                      <p className="production-autopilot-note">Autopilot settings are available for company workspaces.</p>
+                    )}
+                    {!canEditAutopilot && autopilotSupported && (
+                      <p className="production-autopilot-note">A production planner or production editor can change this setting.</p>
+                    )}
+                    {autopilotStatus && <p className="production-order-booking-status" role="status">{autopilotStatus}</p>}
+                  </section>
+                  <section className="production-kpi-grid" aria-label="Autopilot production signals">
+                    <article className="production-kpi-card">
+                      <span className="production-kpi-icon kpi-blue" aria-hidden="true"><FiZap /></span>
+                      <p>Jobs needing attention</p>
+                      <strong>{autopilotSignals.length}</strong>
+                      <small>Top {autopilotJobs.length} ranked jobs shown below</small>
+                    </article>
+                    <article className="production-kpi-card">
+                      <span className="production-kpi-icon kpi-red" aria-hidden="true"><FiAlertTriangle /></span>
+                      <p>Flagged blockers</p>
+                      <strong>{autopilotBlockedCount}</strong>
+                      <small>Resolve before committing the plan</small>
+                    </article>
+                    <article className="production-kpi-card">
+                      <span className="production-kpi-icon kpi-amber" aria-hidden="true"><FiCalendar /></span>
+                      <p>Due within 3 days</p>
+                      <strong>{autopilotUrgentCount}</strong>
+                      <small>Includes overdue jobs</small>
+                    </article>
+                  </section>
+                  <section className="production-panel production-list-panel">
+                    <div className="production-panel-heading">
+                      <div>
+                        <span className="production-panel-kicker">LIVE RULE BASED SCAN</span>
+                        <h2>Recommended next actions</h2>
+                      </div>
+                      <button className="production-primary-button" onClick={() => navigateTo("planning")} type="button">
+                        Review production plan
+                      </button>
+                    </div>
+                    <p className="production-autopilot-note">
+                      Autopilot ranks jobs using delivery dates, active flags, and missing schedules. When enabled, it also stores a proposed end-to-end route and paper booking checklist for each incoming order; machine times, reel issues, quality results, and production output still need staff confirmation.
+                    </p>
+                    {autopilotJobs.length ? (
+                      <div className="production-autopilot-list">
+                        {autopilotJobs.map(({ job, suggestedOperation, reason, daysUntilDelivery }) => (
+                          <article className="production-autopilot-item" key={job.id}>
+                            <div className="production-autopilot-job">
+                              <strong>{job.jobNo || "Unnumbered"} · {job.jobName || job.customer || "Untitled job"}</strong>
+                              <span>{job.workspaceName} · {job.workflowStage} · {formatDate(job.deliveryDate)}</span>
+                            </div>
+                            <div className={`production-autopilot-reason${job.flag || (daysUntilDelivery !== null && daysUntilDelivery <= 3) ? " is-urgent" : ""}`}>
+                              <strong>{reason}</strong>
+                              <span>{job.flag ? "Review blocker details" : `Next operation: ${suggestedOperation}`}</span>
+                            </div>
+                            <button className="production-text-action" onClick={() => openJob(job)} type="button">
+                              Open job
+                            </button>
+                          </article>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="production-empty-state">
+                        <span className="production-empty-mark" aria-hidden="true"><FiCheckCircle /></span>
+                        <h3>No production risks found</h3>
+                        <p>Jobs with a close delivery date, a blocker, a missing target date, or an unscheduled next operation will appear here.</p>
+                      </div>
+                    )}
+                  </section>
+                  <section className="production-panel production-list-panel">
+                    <div className="production-panel-heading">
+                      <div>
+                        <span className="production-panel-kicker">AUTOMATED ORDER ROUTING</span>
+                        <h2>Staged production plans</h2>
+                      </div>
+                      <span className="production-panel-total">{autopilotPlans.length} planned orders</span>
+                    </div>
+                    <p className="production-autopilot-note">
+                      Plans cover order intake, origination, paper booking, board production, printing, finishing, quality control, and packing. Paper reels, machine times, inspections, and actual production remain subject to staff confirmation and recording.
+                    </p>
+                    {autopilotPlans.length ? (
+                      <div className="production-autopilot-plans">
+                        {autopilotPlans.map((job) => {
+                          const plan = job.autopilotPlan;
+                          if (!plan) return null;
+                          return (
+                            <article className="production-autopilot-plan" key={job.id}>
+                              <header className="production-autopilot-plan-heading">
+                                <div>
+                                  <strong>{job.jobNo || "Unnumbered"} · {job.jobName || job.customer || "Untitled job"}</strong>
+                                  <small>{job.workspaceName} · {plan.status === "COMMITTED" ? `Committed ${plan.committedAt ? formatDate(plan.committedAt.slice(0, 10)) : ""}` : plan.status === "READY_FOR_REVIEW" ? "Draft · ready for review" : "Draft · needs input"}</small>
+                                </div>
+                                <span className="production-autopilot-route">{plan.route.join(" → ")}</span>
+                              </header>
+                              <div className="production-autopilot-plan-body">
+                                <p><strong>Paper booking:</strong> {plan.paperGrades.length ? plan.paperGrades.join(" / ") : "Paper grades missing"}</p>
+                                {plan.blockers.map((blocker) => <p className="production-autopilot-blocker" key={blocker}>{blocker}</p>)}
+                                {job.flag && <p className="production-autopilot-blocker">Resolve the active job flag: {job.flag.reason}</p>}
+                                <ol>
+                                  {plan.steps.map((step) => (
+                                    <li key={step.stage}>
+                                      <strong>{step.stage}</strong><span>{step.status.replaceAll("_", " ")}</span><small>{step.details}</small>
+                                    </li>
+                                  ))}
+                                </ol>
+                                <div className="production-autopilot-plan-actions">
+                                  <button className="production-text-action" onClick={() => openJob(job)} type="button">Open job details</button>
+                                  {plan.status !== "COMMITTED" && canEditAutopilotWorkspace(job.workspaceId) && (
+                                    <button
+                                      className="production-text-action"
+                                      disabled={autopilotActionJobId === job.id}
+                                      onClick={() => void runAutopilotPlanAction(job, "refresh")}
+                                      type="button"
+                                    >
+                                      {autopilotActionJobId === job.id ? "Updating…" : "Refresh preview"}
+                                    </button>
+                                  )}
+                                  {plan.status === "READY_FOR_REVIEW" && !job.flag && canEditAutopilotWorkspace(job.workspaceId) && (
+                                    <button
+                                      className="production-primary-button"
+                                      disabled={autopilotActionJobId === job.id}
+                                      onClick={() => void runAutopilotPlanAction(job, "commit")}
+                                      type="button"
+                                    >
+                                      {autopilotActionJobId === job.id ? "Committing…" : "Commit plan"}
+                                    </button>
+                                  )}
+                                  {(plan.status === "NEEDS_INPUT" || job.flag) && (
+                                    <span className="production-autopilot-blocker">Resolve blockers, then refresh the preview to commit.</span>
+                                  )}
+                                </div>
+                              </div>
+                            </article>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <div className="production-empty-state">
+                        <h3>No autopilot plans yet</h3>
+                        <p>Turn Autopilot on to create staged plans for incoming customer orders.</p>
+                      </div>
+                    )}
+                  </section>
+                </>
               ) : view === "planning" ? (
                 planningWorkspaceIds.size ? (
                   <PlanningBoard

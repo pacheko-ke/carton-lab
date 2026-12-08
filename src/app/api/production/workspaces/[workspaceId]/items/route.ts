@@ -20,6 +20,7 @@ const itemSelection = {
   id: true,
   itemCode: true,
   customerId: true,
+  active: true,
   name: true,
   boxType: true,
   closureType: true,
@@ -32,7 +33,7 @@ const itemSelection = {
   unit: true,
 } as const;
 
-export async function GET(_request: Request, { params }: RouteContext) {
+export async function GET(request: Request, { params }: RouteContext) {
   const user = await getVerifiedProductionUser();
   if (!user) {
     return NextResponse.json({ error: "Verified account required" }, { status: 401 });
@@ -51,8 +52,12 @@ export async function GET(_request: Request, { params }: RouteContext) {
     return NextResponse.json({ error: "Order Booker role required" }, { status: 403 });
   }
 
+  const includeInactive = new URL(request.url).searchParams.get("includeInactive") === "true";
+  if (includeInactive && !isAdmin) {
+    return NextResponse.json({ error: "Administrator access required" }, { status: 403 });
+  }
   const items = await prisma.productionItem.findMany({
-    where: { workspaceId },
+    where: includeInactive ? { workspaceId } : { workspaceId, active: true },
     orderBy: [{ itemCode: "asc" }, { name: "asc" }],
     select: itemSelection,
   });
@@ -92,7 +97,7 @@ export async function POST(request: Request, { params }: RouteContext) {
   }
 
   const customer = await prisma.productionCustomer.findFirst({
-    where: { id: body.customerId, workspaceId },
+    where: { id: body.customerId, workspaceId, active: true },
     select: { id: true },
   });
   if (!customer) {

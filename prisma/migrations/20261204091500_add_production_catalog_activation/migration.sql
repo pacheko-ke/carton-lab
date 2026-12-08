@@ -1,0 +1,5 @@
+ALTER TABLE "ProductionCustomer"
+ADD COLUMN "active" BOOLEAN NOT NULL DEFAULT true;
+
+ALTER TABLE "ProductionItem"
+ADD COLUMN "active" BOOLEAN NOT NULL DEFAULT true;
