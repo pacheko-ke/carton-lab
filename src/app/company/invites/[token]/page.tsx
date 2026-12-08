@@ -10,6 +10,8 @@ import { normalizeEmail } from "@/lib/email-otp";
 import { prisma } from "@/lib/prisma";
 import { acceptCompanyInvitation } from "../../actions";
 
+export const instant = false;
+
 type InvitationPageProps = {
   params: Promise<{ token: string }>;
 };

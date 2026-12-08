@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 
 type AccountPageProps = {
@@ -7,7 +8,15 @@ type AccountPageProps = {
   }>;
 };
 
-export default async function AccountPage({ searchParams }: AccountPageProps) {
+export default function AccountPage({ searchParams }: AccountPageProps) {
+  return (
+    <Suspense fallback={null}>
+      <AccountRedirect searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function AccountRedirect({ searchParams }: AccountPageProps) {
   const params = await searchParams;
   const dashboardParams = new URLSearchParams({ view: "account" });
   if (typeof params.billing === "string") {
@@ -16,5 +25,5 @@ export default async function AccountPage({ searchParams }: AccountPageProps) {
   if (typeof params.marketing === "string") {
     dashboardParams.set("marketing", params.marketing);
   }
-  redirect(`/production/admin?${dashboardParams.toString()}`);
+  return redirect(`/production/admin?${dashboardParams.toString()}`);
 }

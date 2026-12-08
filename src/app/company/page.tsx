@@ -1,5 +1,7 @@
 import CompanyContent from "./company-content";
 
+export const instant = false;
+
 type CompanyPageProps = {
   searchParams: Promise<{
     updated?: string | string[];
