@@ -161,7 +161,7 @@ export default function Home() {
           </p>
           <div className="hero-actions">
             <Link href="/signup" className="button button-large">
-              Try every feature free for 7 days <span>→</span>
+              Start free trial <span>→</span>
             </Link>
             <Link href="#how-it-works" className="text-link">Explore the platform <span>↗</span></Link>
           </div>
