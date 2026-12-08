@@ -94,10 +94,10 @@ type FoldingDefinition = {
   basePanel?: string;
   panels?: Array<{
     id: string;
-    kind?: "wall" | "top-flap" | "bottom-flap" | "glue-flap" | "panel";
-    points: Array<[FoldValue, FoldValue]>;
+    kind?: string;
+    points: FoldValue[][];
     parent?: string | null;
-    hinge?: [[FoldValue, FoldValue], [FoldValue, FoldValue]];
+    hinge?: FoldValue[][];
     angle?: FoldValue;
     order?: FoldValue;
     foldDepth?: FoldValue;
