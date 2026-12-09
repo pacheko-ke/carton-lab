@@ -117,7 +117,7 @@ export default function Home() {
           <BrandLogo className="brand-wordmark" />
         </Link>
         <nav className="header-desktop-nav" aria-label="Main navigation">
-          <Link href="#how-it-works">Platform</Link>
+          <Link href="/production/admin">Platform</Link>
           <Link href="#pricing">Pricing</Link>
           <Link href="/login">Sign in</Link>
           <Link href="/signup" className="button button-small">
@@ -131,7 +131,7 @@ export default function Home() {
             <span />
           </summary>
           <nav aria-label="Mobile navigation">
-            <Link href="#how-it-works">Platform</Link>
+            <Link href="/production/admin">Platform</Link>
             <Link href="#pricing">Pricing</Link>
             <Link href="/login">Sign in</Link>
             <Link href="/signup" className="button button-small">
@@ -163,7 +163,7 @@ export default function Home() {
             <Link href="/signup" className="button button-large">
               Start free trial <span>→</span>
             </Link>
-            <Link href="#how-it-works" className="text-link">Explore the platform <span>↗</span></Link>
+            <Link href="/production/admin" className="text-link">Explore the platform <span>↗</span></Link>
           </div>
           <div className="hero-note">
             <span className="note-icon">✳</span>

@@ -15651,7 +15651,8 @@ export default function ProductionDashboard({
               Metrics dashboard
             </Link>
           )}
-          <Link className="production-footer-link" href="/app">
+          <Link className="production-footer-link production-design-studio-link" href="/app">
+            <span className="production-nav-icon" aria-hidden="true"><FiPenTool /></span>
             Design Studio
           </Link>
           <button
@@ -16861,6 +16862,28 @@ export default function ProductionDashboard({
                 </section>
               ) : view === "autopilot" ? (
                 <>
+                  <section className="production-autopilot-overview" aria-label="Autopilot workflow overview">
+                    <div className="production-autopilot-overview-copy">
+                      <span className="production-autopilot-overview-icon" aria-hidden="true"><FiZap /></span>
+                      <div>
+                        <span className="production-panel-kicker">ORDER TO DELIVERY</span>
+                        <h2>Production, planned end to end</h2>
+                        <p>Review a complete production route and paper booking checklist for every incoming order before committing the plan.</p>
+                      </div>
+                      <span className={`production-autopilot-state${autopilotEnabled ? " is-on" : ""}`}>
+                        <i aria-hidden="true" />
+                        {autopilotLoading ? "Loading status" : autopilotEnabled ? "Planning active" : "Planning paused"}
+                      </span>
+                    </div>
+                    <ol className="production-autopilot-flow" aria-label="Production stages">
+                      {["Order intake", "Origination", "Paper booking", "Board production", "Printing", "Finishing", "Quality control", "Packing"].map((stage, index) => (
+                        <li key={stage}>
+                          <span>{String(index + 1).padStart(2, "0")}</span>
+                          <strong>{stage}</strong>
+                        </li>
+                      ))}
+                    </ol>
+                  </section>
                   <section className="production-panel production-autopilot-control">
                     <div className="production-panel-heading">
                       <div>
