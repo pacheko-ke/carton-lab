@@ -17,19 +17,19 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className="h-full" data-theme="light" suppressHydrationWarning>
+    <html lang="en" className="h-full" data-theme="dark" suppressHydrationWarning>
       <body className="h-full">
         <Script id="packstudio-theme-init" strategy="beforeInteractive">
           {`try {
   const savedTheme = localStorage.getItem("packstudio-theme");
   const theme = savedTheme === "light" || savedTheme === "dark"
     ? savedTheme
-    : "light";
+    : "dark";
   document.documentElement.dataset.theme = theme;
   document.documentElement.style.colorScheme = theme;
 } catch {
-  document.documentElement.dataset.theme = "light";
-  document.documentElement.style.colorScheme = "light";
+  document.documentElement.dataset.theme = "dark";
+  document.documentElement.style.colorScheme = "dark";
 }`}
         </Script>
         <InspectionGuard />

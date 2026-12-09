@@ -13,11 +13,11 @@ function isTheme(value: string | null | undefined): value is Theme {
 
 function getThemeSnapshot(): Theme {
   const currentTheme = document.documentElement.dataset.theme;
-  return isTheme(currentTheme) ? currentTheme : "light";
+  return isTheme(currentTheme) ? currentTheme : "dark";
 }
 
 function getServerThemeSnapshot(): Theme {
-  return "light";
+  return "dark";
 }
 
 function broadcastTheme(theme: Theme) {

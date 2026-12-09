@@ -9739,6 +9739,7 @@ input {
     gap: 7px;
     overflow-x: hidden;
     overflow-y: auto;
+    overscroll-behavior: contain;
     padding: 4px 0 9px;
   }
 
@@ -9768,8 +9769,13 @@ input {
   }
 
   .production-topbar {
+    position: sticky;
+    z-index: 39;
+    top: 0;
     min-height: 76px;
     padding: 13px 16px;
+    background: rgba(9, 22, 38, 0.94);
+    backdrop-filter: blur(12px);
   }
 
   .production-topbar-actions {
