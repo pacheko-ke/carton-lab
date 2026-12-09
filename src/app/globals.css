@@ -10224,6 +10224,8 @@ input {
   right: 18px;
   bottom: 18px;
   z-index: 10000;
+  box-sizing: border-box;
+  max-width: calc(100vw - 36px);
   display: inline-flex;
   min-height: 44px;
   align-items: center;
@@ -10262,6 +10264,10 @@ input {
 
 .theme-toggle-label {
   display: inline;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 @media (max-width: 760px) {
@@ -10274,6 +10280,7 @@ input {
     right: 16px;
     bottom: 72px;
     z-index: 10001;
+    max-width: calc(100vw - 32px);
     min-height: 48px;
   }
 }
