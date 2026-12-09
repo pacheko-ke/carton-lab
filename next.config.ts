@@ -4,6 +4,10 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return {
       beforeFiles: [
+        {
+          source: "/production",
+          destination: "/production/admin",
+        },
         { source: "/cartonlab/:path*", destination: "/packstudio/:path*" },
         { source: "/cartonlab-icon.png", destination: "/packstudio-icon.png" },
         { source: "/cartonlab-symbol.png", destination: "/packstudio-symbol.png" },
