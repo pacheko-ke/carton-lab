@@ -8,6 +8,10 @@ const nextConfig: NextConfig = {
           source: "/production",
           destination: "/production/admin",
         },
+        {
+          source: "/production/studio",
+          destination: "/app",
+        },
         { source: "/cartonlab/:path*", destination: "/packstudio/:path*" },
         { source: "/cartonlab-icon.png", destination: "/packstudio-icon.png" },
         { source: "/cartonlab-symbol.png", destination: "/packstudio-symbol.png" },

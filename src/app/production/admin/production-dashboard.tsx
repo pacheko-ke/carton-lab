@@ -15651,7 +15651,7 @@ export default function ProductionDashboard({
               Metrics dashboard
             </Link>
           )}
-          <Link className="production-footer-link production-design-studio-link" href="/app">
+          <Link className="production-footer-link production-design-studio-link" href="/production/studio">
             <span className="production-nav-icon" aria-hidden="true"><FiPenTool /></span>
             Design Studio
           </Link>
