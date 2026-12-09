@@ -281,3 +281,5 @@
   body.production-iframe-mode #designerTour,
   body.production-iframe-mode #studioSidebar,
   body.production-iframe-mode #bulkWorkspace{display:none!important}
+
+@media(max-width:760px){html,body{overflow-x:clip}}

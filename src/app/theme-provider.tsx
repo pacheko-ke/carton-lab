@@ -72,6 +72,9 @@ export default function ThemeProvider({ children }: { children: ReactNode }) {
         type="button"
       >
         {theme === "dark" ? <FiSun aria-hidden="true" /> : <FiMoon aria-hidden="true" />}
+        <span className="theme-toggle-label" aria-hidden="true">
+          {theme === "dark" ? "Light mode" : "Dark mode"}
+        </span>
       </button>
     </>
   );
