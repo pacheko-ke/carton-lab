@@ -10225,13 +10225,12 @@ input {
   bottom: 18px;
   z-index: 10000;
   box-sizing: border-box;
-  max-width: calc(100vw - 36px);
   display: inline-flex;
+  width: 44px;
   min-height: 44px;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  padding: 0 14px;
+  padding: 0;
   border: 1px solid rgba(102, 211, 232, 0.5);
   border-radius: 999px;
   background: linear-gradient(135deg, #102238, #18364f);
@@ -10260,14 +10259,6 @@ input {
 .theme-toggle:focus-visible {
   outline: 3px solid #39a9ed;
   outline-offset: 3px;
-}
-
-.theme-toggle-label {
-  display: inline;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 @media (max-width: 760px) {
