@@ -9,13 +9,21 @@
 </head>
 <body class="min-h-screen font-sans antialiased">
   <header id="appHeader" class="flex items-center gap-3 px-3 pt-5 md:px-6">
-    <img src="/packstudio-icon.png" alt="" class="h-9 w-9" />
-    <h1 id="appTitle" class="text-xl font-semibold tracking-tight">PackStudio</h1>
+    <img src="/packstudio-symbol.png" alt="" class="app-brand-mark" />
+    <h1 id="appTitle" class="app-brand-name">PackStudio</h1>
     <button id="designerHelp" type="button" class="designer-help-button" aria-label="Open the Studio quick tour" aria-controls="designerTour" aria-expanded="false" title="Take a quick Studio tour">
       <span aria-hidden="true">?</span> Help
     </button>
     <p id="offlineStatus" role="status" aria-live="polite" class="ml-auto text-xs text-slate-500 dark:text-slate-400"></p>
-    <a id="productionDashboardLink" class="workspace-route-link" href="/production" target="_top">Production dashboard</a>
+    <a id="productionDashboardLink" class="workspace-route-link workspace-route-link-production" href="/production" target="_top">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="3" y="3" width="8" height="8" rx="1.5" />
+        <rect x="13" y="3" width="8" height="5" rx="1.5" />
+        <rect x="13" y="10" width="8" height="11" rx="1.5" />
+        <rect x="3" y="13" width="8" height="8" rx="1.5" />
+      </svg>
+      <span>Production dashboard</span>
+    </a>
     <a id="studioDashboardLink" class="workspace-route-link" href="/app" target="_top" hidden>Back to Studio</a>
     <div id="appAccountControls" class="app-account-controls" hidden>
       <a id="appAccountPlan" class="app-account-plan" href="/account" target="_top">
