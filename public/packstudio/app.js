@@ -88,6 +88,7 @@ let creatorProfile = {
   role: "",
   contact: "",
   address: "",
+  logoUrl: null,
   qrCode: [],
 };
 let accountId = null;
@@ -142,7 +143,37 @@ function isProfile(value) {
     typeof value.companyName === "string" &&
     typeof value.role === "string" &&
     typeof value.contact === "string" &&
-    typeof value.address === "string";
+    typeof value.address === "string" &&
+    (typeof value.logoUrl === "undefined" ||
+      value.logoUrl === null ||
+      typeof value.logoUrl === "string");
+}
+
+async function preparePackStudioLogo(source) {
+  const response = await fetch(source);
+  if (!response.ok) throw new Error(`Logo request failed with status ${response.status}.`);
+  const bitmap = await createImageBitmap(await response.blob());
+  const canvas = document.createElement("canvas");
+  canvas.width = bitmap.width;
+  canvas.height = bitmap.height;
+  const context = canvas.getContext("2d");
+  if (!context) {
+    bitmap.close();
+    throw new Error("Could not prepare the PackStudio logo for the keyline.");
+  }
+  const logoUrl = new URL(source, window.location.origin);
+  const isPackStudioFallback =
+    logoUrl.origin === window.location.origin &&
+    logoUrl.pathname === "/packstudio-wordmark.png";
+  context.fillStyle = isPackStudioFallback ? "#0f172a" : "#ffffff";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(bitmap, 0, 0);
+  bitmap.close();
+  return {
+    dataUrl: canvas.toDataURL("image/jpeg", 0.96),
+    width: canvas.width,
+    height: canvas.height,
+  };
 }
 
 function setOfflineAccount(id, profile) {
@@ -285,6 +316,7 @@ window.addEventListener("message", (event) => {
     typeof event.data.profile.role !== "string" ||
     typeof event.data.profile.contact !== "string" ||
     typeof event.data.profile.address !== "string" ||
+    typeof event.data.profile.logoUrl !== "string" ||
     !Array.isArray(event.data.qrCode) ||
     event.data.qrCode.length < 21 ||
     event.data.qrCode.length > 177 ||
@@ -298,16 +330,42 @@ window.addEventListener("message", (event) => {
     return;
   }
 
-  creatorProfile = {
-    createdBy: event.data.profile.createdBy.slice(0, 100),
-    companyName: event.data.profile.companyName.slice(0, 100),
-    role: event.data.profile.role.slice(0, 100),
-    contact: event.data.profile.contact.slice(0, 120),
-    address: event.data.profile.address.slice(0, 120),
-    qrCode: event.data.qrCode,
-  };
-  setOfflineAccount(event.data.accountId, creatorProfile);
-  resolveProfile();
+  void (async () => {
+    let logoUrl = event.data.profile.logoUrl;
+    let logoWidth = 264;
+    let logoHeight = 41;
+    try {
+      const logo = await preparePackStudioLogo(logoUrl);
+      logoUrl = logo.dataUrl;
+      logoWidth = logo.width;
+      logoHeight = logo.height;
+    } catch (error) {
+      console.warn("Could not embed the company logo; using its source URL in the artwork.", error);
+      try {
+        const image = new Image();
+        image.src = logoUrl;
+        await image.decode();
+        logoWidth = image.naturalWidth || logoWidth;
+        logoHeight = image.naturalHeight || logoHeight;
+      } catch (imageError) {
+        console.error("Could not load the company logo dimensions:", imageError);
+      }
+    }
+
+    creatorProfile = {
+      createdBy: event.data.profile.createdBy.slice(0, 100),
+      companyName: event.data.profile.companyName.slice(0, 100),
+      role: event.data.profile.role.slice(0, 100),
+      contact: event.data.profile.contact.slice(0, 120),
+      address: event.data.profile.address.slice(0, 120),
+      logoUrl,
+      logoWidth,
+      logoHeight,
+      qrCode: event.data.qrCode,
+    };
+    setOfflineAccount(event.data.accountId, creatorProfile);
+    resolveProfile();
+  })();
 });
 // Values of the keyline-specific inputs (such as "Notch size"), as typed, in the unit in use:
 // { keylineId: { inputId: "text" } }

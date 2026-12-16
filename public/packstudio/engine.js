@@ -13,7 +13,7 @@
 
 const KC = typeof module !== "undefined"
   ? require("./core.js")
-  : { addDetailsFrame, finalizeModel, flattenSegs, fmt, fmtDate, tw };
+  : { addDetailsFrame, addLogoAtTop, finalizeModel, flattenSegs, fmt, fmtDate, tw };
 
 /* ---------- Expressions: numbers, + - * / % ^, ( ), names, functions ---------- */
 const EXPR_FUNCS = {
@@ -795,6 +795,13 @@ function buildKeylineModel(def, p, opts) {
       if (plan.detailY === undefined) detailY += plan.frameHeight + (plan.group ? th : 0);
     });
   }
+  const detailsFrame = items.find((item) =>
+    item.layer === "INFO" && item.t === "poly" && item.closed,
+  );
+  const detailsLeft = detailsFrame
+    ? Math.min(...detailsFrame.pts.map(([x]) => x))
+    : 0;
+  KC.addLogoAtTop(items, opts.profile, artW, th, detailsLeft);
   return KC.finalizeModel(items, u, size, th, artH, strokeScale);
 }
 

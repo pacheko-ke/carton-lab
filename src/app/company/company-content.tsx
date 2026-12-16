@@ -203,6 +203,7 @@ export default async function CompanyContent({
               <label className="account-profile-field" htmlFor="company-logo">
                 Company logo URL (optional)
                 <input defaultValue={company.logoUrl ?? ""} id="company-logo" maxLength={2048} name="logoUrl" placeholder="https://example.com/logo.png" type="url" />
+                <span>Recommended: SVG or transparent PNG, 400 × 120 px, under 250 KB. Use a public HTTPS URL; enable CORS for PDF export.</span>
               </label>
               <label className="account-profile-field" htmlFor="company-tax-pin">
                 Company tax PIN

@@ -202,7 +202,38 @@ function buildModel(g, opts) {
       qrCode: opts && opts.profile && opts.profile.qrCode,
     });
   }
+  const detailsFrame = items.find((item) =>
+    item.layer === "INFO" && item.t === "poly" && item.closed,
+  );
+  const detailsLeft = detailsFrame
+    ? Math.min(...detailsFrame.pts.map(([x]) => x))
+    : 0;
+  addLogoAtTop(items, opts && opts.profile, g.total, th, detailsLeft);
   return finalizeModel(items, u, size, th, g.Ht);
+}
+
+function addLogoAtTop(items, profile, artW, th, left = 0) {
+  if (typeof profile?.logoUrl !== "string" || !profile.logoUrl) return;
+  const pixelWidth = Number.isFinite(profile.logoWidth) && profile.logoWidth > 0
+    ? profile.logoWidth
+    : 264;
+  const pixelHeight = Number.isFinite(profile.logoHeight) && profile.logoHeight > 0
+    ? profile.logoHeight
+    : 41;
+  const aspectRatio = pixelWidth / pixelHeight;
+  const height = Math.min(th * 1.8, artW * 0.8 / aspectRatio);
+  const width = height * aspectRatio;
+  items.push({
+    t: "image",
+    layer: "INFO",
+    x: left,
+    y: -height - th * 0.8,
+    width,
+    height,
+    href: profile.logoUrl,
+    pixelWidth,
+    pixelHeight,
+  });
 }
 
 /* Details frame (title block) shared by every keyline type.
@@ -289,6 +320,10 @@ function finalizeModel(items, unit, size, th, artH, strokeScale = 1) {
     else if (it.t === "poly") it.pts.forEach((p) => add(p[0], p[1]));
     else if (it.t === "path") flattenSegs(it.segs).forEach((sp) => sp.pts.forEach((p) => add(p[0], p[1])));
     else if (it.t === "qr") { add(it.x, it.y); add(it.x + it.size, it.y + it.size); }
+    else if (it.t === "image") {
+      add(it.x, it.y);
+      add(it.x + it.width, it.y + it.height);
+    }
     else {
       const w = tw(it.s, it.size, it.bold);
       const sh = it.anchor === "middle" ? w / 2 : it.anchor === "end" ? w : 0;
@@ -309,7 +344,12 @@ function finalizeModel(items, unit, size, th, artH, strokeScale = 1) {
 }
 
 /* ---------- SVG ---------- */
-const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const esc = (s) => String(s)
+  .replace(/&/g, "&amp;")
+  .replace(/</g, "&lt;")
+  .replace(/>/g, "&gt;")
+  .replace(/"/g, "&quot;")
+  .replace(/'/g, "&#39;");
 
 function qrPath(item) {
   const count = item.matrix.length;
@@ -347,6 +387,7 @@ function toSVG(m, mode) {
     const body = m.items.map((i, index) => ({ i, index })).filter(({ i }) => i.layer === layer).map(({ i, index }) => {
       const edit = !exp && i.layer === "DIM" ? ` data-item-index="${index}"` : "";
       if (i.t === "qr") return `<path${edit} d="${qrPath(i)}" fill="#000" stroke="none"/>`;
+      if (i.t === "image") return `<image href="${esc(i.href)}" x="${r4(i.x)}" y="${r4(i.y)}" width="${r4(i.width)}" height="${r4(i.height)}" preserveAspectRatio="none"/>`;
       if (i.t === "line") return `<line${edit} x1="${r4(i.x1)}" y1="${r4(i.y1)}" x2="${r4(i.x2)}" y2="${r4(i.y2)}"/>`;
       if (i.t === "path") {
         const d = i.segs.map((sg) => sg[0] + sg.slice(1).map(r4).join(" ")).join(" ");
@@ -423,6 +464,7 @@ function toAnimatedSVG(m) {
       if (i.t === "text") frame.push(textEl(i));
       else if (i.t === "line") frame.push(`<path d="${seg2(i.x1, i.y1, i.x2, i.y2)}"/>`);
       else if (i.t === "qr") frame.push(`<path d="${qrPath(i)}" fill="#000" stroke="none"/>`);
+      else if (i.t === "image") frame.push(`<image href="${esc(i.href)}" x="${r4(i.x)}" y="${r4(i.y)}" width="${r4(i.width)}" height="${r4(i.height)}" preserveAspectRatio="none"/>`);
       else frame.push(`<path d="${dOf(i)}"/>`);
     }
   });
@@ -459,6 +501,7 @@ function toDXF(m) {
   m.items.forEach((i) => {
     if (i.layer === "FILL") return; // DXF carries cut/crease geometry, not carton fill.
     if (i.t === "line") seg(i.layer, i.x1, i.y1, i.x2, i.y2);
+    else if (i.t === "image") return;
     else if (i.t === "qr") {
       const moduleSize = i.size / (i.matrix.length + 8);
       i.matrix.forEach((row, rowIndex) => {
@@ -498,6 +541,35 @@ function toDXF(m) {
 }
 
 /* ---------- PDF (hand-written, 1:1 scale, vector) ---------- */
+function jpegImageBytes(image) {
+  const match = /^data:image\/jpeg;base64,([A-Za-z0-9+/]+={0,2})$/.exec(image.href);
+  if (!match) return null;
+  const binary = atob(match[1]);
+  return Uint8Array.from(binary, (character) => character.charCodeAt(0));
+}
+
+function encodeAscii85(bytes) {
+  let encoded = "";
+  for (let offset = 0; offset < bytes.length; offset += 4) {
+    const count = Math.min(4, bytes.length - offset);
+    let value = 0;
+    for (let index = 0; index < 4; index++) {
+      value = value * 256 + (index < count ? bytes[offset + index] : 0);
+    }
+    if (count === 4 && value === 0) {
+      encoded += "z";
+      continue;
+    }
+    const digits = Array(5);
+    for (let index = 4; index >= 0; index--) {
+      digits[index] = String.fromCharCode((value % 85) + 33);
+      value = Math.floor(value / 85);
+    }
+    encoded += digits.slice(0, count + 1).join("");
+  }
+  return encoded;
+}
+
 function renderPDFPage(m) {
   const mm = m.unit === "mm";
   const k = mm ? 72 / 25.4 : 72;
@@ -531,6 +603,9 @@ function renderPDFPage(m) {
     ops.push(`${st.rgb} RG ${n(st.w)} w ${st.d}`);
     its.forEach((i) => {
       if (i.t === "line") ops.push(`${n(X(i.x1))} ${n(Y(i.y1))} m ${n(X(i.x2))} ${n(Y(i.y2))} l S`);
+      else if (i.t === "image" && jpegImageBytes(i)) {
+        ops.push(`q ${n(i.width * k)} 0 0 ${n(i.height * k)} ${n(X(i.x))} ${n(Y(i.y + i.height))} cm /Logo Do Q`);
+      }
       else if (i.t === "qr") {
         const moduleSize = i.size / (i.matrix.length + 8);
         const rects = [];
@@ -582,7 +657,12 @@ function renderPDFPage(m) {
   ops.push(`BT 0 0 0 rg /F1 ${n(headerFontSize)} Tf 1 0 0 1 ${n(headerRight - headerWidth)} ${n(ph + headerMargin)} Tm (${pdfStr(header)}) Tj ET`);
   const content = ops.join("\n");
 
-  return { content, pageWidth: pw, pageHeight: ph + headerHeight };
+  return {
+    content,
+    pageWidth: pw,
+    pageHeight: ph + headerHeight,
+    hasLogo: m.items.some((item) => item.t === "image" && jpegImageBytes(item)),
+  };
 }
 
 function toPDF(input) {
@@ -592,6 +672,10 @@ function toPDF(input) {
   }
   const pdfPages = models.map(renderPDFPage);
   const firstFontObject = 3 + pdfPages.length * 2;
+  const logoItem = models.flatMap((model) => model.items).find((item) =>
+    item.t === "image" && jpegImageBytes(item),
+  );
+  const logoObject = logoItem ? firstFontObject + 2 : null;
   const pageRefs = pdfPages.map((_, index) => `${3 + index * 2} 0 R`).join(" ");
   const objs = [
     null,
@@ -601,8 +685,11 @@ function toPDF(input) {
   pdfPages.forEach((page, index) => {
     const pageObject = 3 + index * 2;
     const contentObject = pageObject + 1;
+    const xObjects = page.hasLogo && logoObject
+      ? ` /XObject << /Logo ${logoObject} 0 R >>`
+      : "";
     objs.push(
-      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${(+page.pageWidth.toFixed(3)).toString()} ${(+page.pageHeight.toFixed(3)).toString()}] /Contents ${contentObject} 0 R /Resources << /Font << /F1 ${firstFontObject} 0 R /F2 ${firstFontObject + 1} 0 R >> >> >>`,
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${(+page.pageWidth.toFixed(3)).toString()} ${(+page.pageHeight.toFixed(3)).toString()}] /Contents ${contentObject} 0 R /Resources << /Font << /F1 ${firstFontObject} 0 R /F2 ${firstFontObject + 1} 0 R >>${xObjects} >> >>`,
       `<< /Length ${page.content.length} >>\nstream\n${page.content}\nendstream`,
     );
   });
@@ -610,6 +697,14 @@ function toPDF(input) {
     "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
     "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>",
   );
+  if (logoItem && logoObject) {
+    const imageBytes = jpegImageBytes(logoItem);
+    if (!imageBytes) throw new Error("Could not encode the PackStudio logo in the PDF.");
+    const imageStream = `${encodeAscii85(imageBytes)}~>`;
+    objs.push(
+      `<< /Type /XObject /Subtype /Image /Width ${logoItem.pixelWidth} /Height ${logoItem.pixelHeight} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter [/ASCII85Decode /DCTDecode] /Length ${imageStream.length} >>\nstream\n${imageStream}\nendstream`,
+    );
+  }
   let pdf = "%PDF-1.4\n";
   const offs = [];
   for (let i = 1; i < objs.length; i++) {
@@ -624,5 +719,5 @@ function toPDF(input) {
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { compute, buildModel, addDetailsFrame, finalizeModel, flattenSegs, toSVG, toAnimatedSVG, toDXF, toPDF, fmt, fmtDate, tw };
+  module.exports = { compute, buildModel, addDetailsFrame, addLogoAtTop, finalizeModel, flattenSegs, toSVG, toAnimatedSVG, toDXF, toPDF, fmt, fmtDate, tw };
 }

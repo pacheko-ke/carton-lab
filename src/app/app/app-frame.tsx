@@ -15,6 +15,7 @@ type AppFrameProps = {
     role: string;
     contact: string;
     address: string;
+    logoUrl: string;
   };
   profileQrCode: boolean[][];
 };

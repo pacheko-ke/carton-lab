@@ -1,9 +1,10 @@
 "use strict";
 
-const CACHE_NAME = "packstudio-studio-v13";
+const CACHE_NAME = "packstudio-studio-v20";
 const APP_ASSETS = [
   "/offline.html",
   "/packstudio-icon.png",
+  "/packstudio-wordmark.png",
   "/packstudio/app.html",
   "/packstudio/app.css",
   "/packstudio/account-controls.css",
