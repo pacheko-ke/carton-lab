@@ -45,7 +45,8 @@ const authConfig = {
       if (
         request.nextUrl.pathname.startsWith("/app") ||
         request.nextUrl.pathname.startsWith("/packstudio") ||
-        request.nextUrl.pathname.startsWith("/cartonlab")
+        request.nextUrl.pathname.startsWith("/cartonlab") ||
+        request.nextUrl.pathname === "/production/studio"
       ) {
         return Boolean(auth?.user?.id);
       }

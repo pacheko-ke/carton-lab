@@ -134,7 +134,7 @@ export default async function AuthForm({
               <p>
                 Signed in as <b>{session.user.name || session.user.email}</b>
               </p>
-              <Link href="/app" className="button auth-submit">
+              <Link href={redirectTo} className="button auth-submit">
                 Open the Studio <span>→</span>
               </Link>
               <form action={signOutOfPackStudio}>
@@ -171,7 +171,9 @@ export default async function AuthForm({
           )}
           <div className="auth-switch">
             {isSignup ? "Already have an account?" : "New to PackStudio?"}{" "}
-            <Link href={isSignup ? "/login" : "/signup"}>
+            <Link
+              href={`${isSignup ? "/login" : "/signup"}?callbackUrl=${encodeURIComponent(redirectTo)}`}
+            >
               {isSignup ? "Log in" : "Create an account"}
             </Link>
           </div>
