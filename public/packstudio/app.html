@@ -169,10 +169,8 @@
 
       <section id="bulkWorkspace" class="batch-workspace" role="tabpanel" aria-labelledby="bulkTab" hidden>
         <header class="batch-heading">
-          <p class="batch-eyebrow">BATCH WORKFLOW</p>
           <h2>Generate keylines in bulk</h2>
-          <p>Upload a spreadsheet or text file and download production-ready PDFs for up to 500 boxes.</p>
-          <p class="batch-context-note">Uses the units and print settings currently selected in Studio.</p>
+          <p>Upload a file to create up to 500 PDFs using your current Studio settings.</p>
         </header>
 
         <p id="bulkPremiumNotice" hidden class="batch-premium-notice">
@@ -182,14 +180,14 @@
 
         <div id="bulkControls" class="batch-card">
           <div class="batch-form-grid">
-            <label class="field">1. Choose a keyline
+            <label class="field">Keyline
               <select id="bulkKeyline" class="input" required>
                 <option value="">Choose a keyline</option>
               </select>
             </label>
 
             <div class="batch-file-section">
-              <label class="field" for="bulkFile">2. Upload your data file</label>
+              <label class="field" for="bulkFile">Data file</label>
               <input id="bulkFile" type="file" accept=".xlsx,.csv,.txt" aria-describedby="bulkFileHelp" class="input" />
               <p id="bulkFileHelp" class="batch-file-hint">Excel (.xlsx), CSV or TXT · Up to 500 rows</p>
               <a id="bulkSample" href="/api/keylines/bulk-template?unit=mm" download class="batch-sample-link">Download sample Excel</a>
@@ -201,7 +199,7 @@
           </div>
 
           <fieldset class="batch-output">
-            <legend>3. Choose your PDF format</legend>
+            <legend>PDF format</legend>
             <div class="batch-output-options">
               <label class="batch-output-option">
                 <input type="radio" name="bulkOutput" value="combined" checked />

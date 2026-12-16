@@ -611,8 +611,8 @@ body aside > .batch-workspace {
 
 body .batch-heading {
   max-width: 650px;
-  margin: 0 auto 1.5rem;
-  text-align: center;
+  margin: 0 auto 1rem;
+  text-align: left;
 }
 
 body aside .batch-heading {
@@ -668,14 +668,14 @@ body .batch-premium-notice {
 body .batch-card {
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
-  padding: clamp(1rem, 3vw, 1.75rem);
+  gap: 1rem;
+  padding: clamp(0.85rem, 2vw, 1.25rem);
 }
 
 body .batch-form-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1.5rem;
+  gap: 1rem;
 }
 
 body aside .batch-form-grid,
@@ -688,7 +688,7 @@ body .batch-file-section {
   min-width: 0;
   flex-direction: column;
   align-items: flex-start;
-  gap: 0.65rem;
+  gap: 0.4rem;
 }
 
 body .batch-file-section > .field {
@@ -740,7 +740,7 @@ body .batch-output {
 }
 
 body .batch-output legend {
-  margin-bottom: 0.65rem;
+  margin-bottom: 0.45rem;
   color: #c4d2df;
   font-size: 0.82rem;
   font-weight: 600;
@@ -749,15 +749,15 @@ body .batch-output legend {
 body .batch-output-options {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.75rem;
+  gap: 0.5rem;
 }
 
 body .batch-output-option {
   display: flex;
-  min-height: 72px;
-  align-items: flex-start;
-  gap: 0.65rem;
-  padding: 0.85rem;
+  min-height: 56px;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.65rem 0.75rem;
   border: 1px solid rgba(165, 190, 214, 0.2);
   border-radius: 9px;
   background: #091626;
@@ -793,9 +793,9 @@ body .batch-output-option small {
 }
 
 body .batch-generate-button {
-  min-height: 46px;
+  min-height: 42px;
   align-self: flex-start;
-  padding: 0 1.25rem;
+  padding: 0 1rem;
   font-weight: 700;
 }
 
