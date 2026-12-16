@@ -5,6 +5,7 @@ import { MPESA_PROVIDER_PLAN_ID } from "@/lib/billing";
 import { getEmailCampaignAudienceCounts } from "@/lib/email-campaigns";
 import { prisma } from "@/lib/prisma";
 import EmailCampaignComposer from "./email-campaign-composer";
+import MetricsLineChart from "./metrics-line-chart";
 import BrandLogo from "../brand-logo";
 import SignOutButton from "@/app/sign-out-button";
 
@@ -94,6 +95,11 @@ async function AdminDashboard({ searchParams }: AdminPageProps) {
     totalAccounts,
     verifiedAccounts,
     premiumAccounts,
+    unverifiedAccounts,
+    accountsWithoutCompany,
+    companyWorkspaces,
+    companyMembers,
+    pendingInvitations,
     activePaystackSubscriptions,
     activeMpesaSubscriptions,
     endingSubscriptions,
@@ -106,6 +112,8 @@ async function AdminDashboard({ searchParams }: AdminPageProps) {
     recentSubscriptions,
     recentCheckouts,
     emailAudienceCounts,
+    paymentTrendRows,
+    productionTrendRows,
   ] = await Promise.all([
     prisma.user.count(),
     prisma.user.count({ where: { emailVerified: { not: null } } }),
@@ -122,6 +130,17 @@ async function AdminDashboard({ searchParams }: AdminPageProps) {
             },
           },
         ],
+      },
+    }),
+    prisma.user.count({ where: { emailVerified: null } }),
+    prisma.user.count({ where: { companyMembership: { is: null } } }),
+    prisma.company.count(),
+    prisma.companyMembership.count(),
+    prisma.companyInvitation.count({
+      where: {
+        acceptedAt: null,
+        declinedAt: null,
+        expiresAt: { gt: now },
       },
     }),
     paystackPlanCode
@@ -206,7 +225,81 @@ async function AdminDashboard({ searchParams }: AdminPageProps) {
       },
     }),
     getEmailCampaignAudienceCounts(),
+    prisma.$queryRaw<Array<{ bucket: Date; status: string; count: number }>>`
+      SELECT date_trunc('day', "createdAt")::date AS bucket,
+        status,
+        COUNT(*)::int AS count
+      FROM "BillingPayment"
+      WHERE "createdAt" >= ${thirtyDaysAgo}
+      GROUP BY 1, 2
+      ORDER BY 1 ASC
+    `,
+    prisma.$queryRaw<Array<{ bucket: Date; category: string; count: number }>>`
+      SELECT bucket, category, SUM(count)::int AS count
+      FROM (
+        SELECT date_trunc('week', "createdAt")::date AS bucket,
+          'Jobs'::text AS category, COUNT(*)::int AS count
+        FROM "ProductionJob"
+        WHERE "createdAt" >= ${new Date(now.getTime() - 12 * 7 * 24 * 60 * 60 * 1000)}
+        GROUP BY 1
+        UNION ALL
+        SELECT date_trunc('week', "createdAt")::date AS bucket,
+          'Quotes'::text AS category, COUNT(*)::int AS count
+        FROM "ProductionQuote"
+        WHERE "createdAt" >= ${new Date(now.getTime() - 12 * 7 * 24 * 60 * 60 * 1000)}
+        GROUP BY 1
+        UNION ALL
+        SELECT date_trunc('week', "createdAt")::date AS bucket,
+          'Invoices'::text AS category, COUNT(*)::int AS count
+        FROM "ProductionInvoice"
+        WHERE "createdAt" >= ${new Date(now.getTime() - 12 * 7 * 24 * 60 * 60 * 1000)}
+        GROUP BY 1
+      ) AS weekly_activity
+      GROUP BY bucket, category
+      ORDER BY bucket ASC, category ASC
+    `,
   ]);
+  const dateKey = (date: Date) => date.toISOString().slice(0, 10);
+  const shortDate = new Intl.DateTimeFormat("en-KE", {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  });
+  const paymentDates = Array.from({ length: 30 }, (_, index) => {
+    const date = new Date(now);
+    date.setUTCHours(0, 0, 0, 0);
+    date.setUTCDate(date.getUTCDate() - 29);
+    date.setUTCDate(date.getUTCDate() + index);
+    return date;
+  });
+  const paymentTrend = [
+    { label: "Successful", color: "#49c9a2", values: [] as number[] },
+    { label: "Failed", color: "#f17f83", values: [] as number[] },
+  ];
+  const paymentCounts = new Map(
+    paymentTrendRows.map((row) => [`${dateKey(row.bucket)}:${row.status}`, row.count]),
+  );
+  paymentDates.forEach((date) => {
+    const key = dateKey(date);
+    paymentTrend[0].values.push(paymentCounts.get(`${key}:success`) ?? 0);
+    paymentTrend[1].values.push(paymentCounts.get(`${key}:failed`) ?? 0);
+  });
+  const currentWeek = new Date(now);
+  currentWeek.setUTCHours(0, 0, 0, 0);
+  currentWeek.setUTCDate(currentWeek.getUTCDate() - ((currentWeek.getUTCDay() + 6) % 7));
+  const productionWeeks = Array.from({ length: 12 }, (_, index) => {
+    const date = new Date(currentWeek);
+    date.setUTCDate(date.getUTCDate() - (11 - index) * 7);
+    return date;
+  });
+  const productionCounts = new Map(
+    productionTrendRows.map((row) => [`${dateKey(row.bucket)}:${row.category}`, row.count]),
+  );
+  const productionTrend = ["Jobs", "Quotes", "Invoices"].map((category, index) => ({
+    label: category,
+    color: ["#55b9f2", "#c491f0", "#f4b95f"][index],
+    values: productionWeeks.map((date) => productionCounts.get(`${dateKey(date)}:${category}`) ?? 0),
+  }));
   const paymentRevenue = paymentTotals
     .map(
       (total) =>
@@ -239,46 +332,84 @@ async function AdminDashboard({ searchParams }: AdminPageProps) {
           <span className="eyebrow"><span /> SYSTEM OVERVIEW</span>
           <h1>Dashboard</h1>
           <p>
-            Accounts, premium access, billing activity, and recent payment
-            events. Revenue and payment counts cover the last 30 days.
+            Account verification, company adoption, Studio and production usage,
+            Premium access, and billing activity.
           </p>
         </div>
 
         <section
           id="system-metrics"
-          className="admin-metrics"
-          aria-label="Account metrics"
+          className="admin-panel admin-metrics-panel"
+          aria-label="Account, company and billing metrics"
         >
-          <Metric label="Accounts" value={totalAccounts} />
-          <Metric label="Verified accounts" value={verifiedAccounts} />
-          <Metric label="Premium access" value={premiumAccounts} />
-          <Metric
-            label="Active Paystack subscriptions"
-            value={activePaystackSubscriptions}
-          />
-          <Metric
-            label="Active M-Pesa periods"
-            value={activeMpesaSubscriptions}
-          />
-          <Metric
-            label="Subscriptions ending"
-            value={endingSubscriptions}
-          />
-          <Metric label="Payment attention" value={attentionSubscriptions} />
-          <Metric
-            label="Checkouts started (30d)"
-            value={pendingCheckouts}
-          />
-          <Metric
-            label="Successful payments (30d)"
-            value={successfulPayments}
-            detail={
-              paymentRevenue === "No confirmed payments"
-                ? paymentRevenue
-                : `Collected: ${paymentRevenue}`
-            }
-          />
-          <Metric label="Failed payments (30d)" value={failedPayments} />
+          <div className="admin-panel-heading">
+            <div>
+              <span className="account-plan-kicker">PLATFORM OVERVIEW</span>
+              <h2>Accounts, workspaces and billing</h2>
+            </div>
+            <span>Payments and checkouts cover the last 30 days</span>
+          </div>
+          <div className="admin-metrics">
+            <Metric label="Accounts" value={totalAccounts} />
+            <Metric label="Verified accounts" value={verifiedAccounts} detail={`${totalAccounts ? Math.round(verifiedAccounts / totalAccounts * 100) : 0}% of accounts`} />
+            <Metric label="Unverified accounts" value={unverifiedAccounts} />
+            <Metric label="Accounts without a company" value={accountsWithoutCompany} />
+            <Metric label="Company workspaces" value={companyWorkspaces} />
+            <Metric label="Company members" value={companyMembers} />
+            <Metric label="Pending invitations" value={pendingInvitations} />
+            <Metric label="Premium access" value={premiumAccounts} />
+            <Metric
+              label="Active Paystack subscriptions"
+              value={activePaystackSubscriptions}
+            />
+            <Metric
+              label="Active M-Pesa periods"
+              value={activeMpesaSubscriptions}
+            />
+            <Metric
+              label="Subscriptions ending"
+              value={endingSubscriptions}
+            />
+            <Metric label="Payment attention" value={attentionSubscriptions} />
+            <Metric
+              label="Checkouts started (30d)"
+              value={pendingCheckouts}
+            />
+            <Metric
+              label="Successful payments (30d)"
+              value={successfulPayments}
+              detail={
+                paymentRevenue === "No confirmed payments"
+                  ? paymentRevenue
+                  : `Collected: ${paymentRevenue}`
+              }
+            />
+            <Metric label="Failed payments (30d)" value={failedPayments} />
+          </div>
+        </section>
+
+        <section className="admin-panel" aria-labelledby="metrics-charts-heading">
+          <div className="admin-panel-heading">
+            <div>
+              <span className="account-plan-kicker">TRENDS</span>
+              <h2 id="metrics-charts-heading">Activity over time</h2>
+            </div>
+            <span>Daily payments and weekly production records</span>
+          </div>
+          <div className="admin-chart-grid">
+            <MetricsLineChart
+              title="Payment outcomes"
+              description="Billing payment records per day · last 30 days"
+              labels={paymentDates.map((date) => shortDate.format(date))}
+              series={paymentTrend}
+            />
+            <MetricsLineChart
+              title="Production activity"
+              description="Jobs, quotes and invoices created per week · last 12 weeks"
+              labels={productionWeeks.map((date) => shortDate.format(date))}
+              series={productionTrend}
+            />
+          </div>
         </section>
 
         <section className="admin-panel" aria-labelledby="email-campaign-heading">

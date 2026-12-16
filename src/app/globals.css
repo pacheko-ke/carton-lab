@@ -1848,6 +1848,118 @@ input {
   margin-top: 30px;
 }
 
+.admin-metrics-panel > .admin-metrics {
+  margin-top: 16px;
+}
+
+.admin-chart-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 18px;
+}
+
+.admin-chart {
+  min-width: 0;
+  margin: 0;
+  padding: 15px;
+  border: 1px solid rgba(163, 194, 220, 0.14);
+  border-radius: 11px;
+  background: rgba(7, 20, 33, 0.52);
+}
+
+.admin-chart figcaption {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+
+.admin-chart figcaption strong {
+  color: #eff6fc;
+  font-size: 13px;
+}
+
+.admin-chart figcaption span,
+.admin-chart-empty {
+  color: #96aabe;
+  font-size: 11px;
+}
+
+.admin-chart-svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.admin-chart-svg line {
+  stroke: rgba(163, 194, 220, 0.16);
+  stroke-dasharray: 3 5;
+}
+
+.admin-chart-svg text {
+  fill: #96aabe;
+  font-family: inherit;
+  font-size: 10px;
+}
+
+.admin-chart-svg polyline {
+  fill: none;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.admin-chart-svg circle {
+  stroke: #102236;
+  stroke-width: 1.5;
+}
+
+.admin-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.admin-chart-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #b6c9d9;
+  font-size: 10px;
+}
+
+.admin-chart-legend i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.admin-chart-empty {
+  margin: 20px 0;
+}
+
+:root[data-theme="light"] .admin-chart {
+  border-color: #d8e2ec;
+  background: #f6f9fc;
+}
+
+:root[data-theme="light"] .admin-chart figcaption strong {
+  color: #20384f;
+}
+
+:root[data-theme="light"] .admin-chart figcaption span,
+:root[data-theme="light"] .admin-chart-empty,
+:root[data-theme="light"] .admin-chart-svg text,
+:root[data-theme="light"] .admin-chart-legend span {
+  fill: #536a80;
+  color: #536a80;
+}
+
+:root[data-theme="light"] .admin-chart-svg circle {
+  stroke: #f6f9fc;
+}
+
 .admin-metric {
   display: grid;
   min-height: 124px;
@@ -3285,6 +3397,10 @@ input {
 @media (max-width: 900px) {
   .admin-metrics {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .admin-chart-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .access-control-layout {
