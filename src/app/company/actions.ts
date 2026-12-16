@@ -60,15 +60,15 @@ function redirectCompanyMemberNotice(
     | "invite-url-missing"
     | "already-pending",
 ): never {
-  redirect(`/production/admin?view=access-control&inviteNotice=${notice}`);
+  redirect(`/production/admin?view=company&inviteNotice=${notice}`);
 }
 
 function redirectCompanyInvitationCreated(): never {
-  redirect("/production/admin?view=access-control&invited=1");
+  redirect("/production/admin?view=company&invited=1");
 }
 
 function redirectCompanyMembershipRevoked(): never {
-  redirect("/production/admin?view=access-control&membershipRevoked=1");
+  redirect("/production/admin?view=company&membershipRevoked=1");
 }
 
 function finishCompanyDeliverySetup(formData: FormData): never {
@@ -89,7 +89,7 @@ async function requireCompanyOwnerForDeliverySetup() {
   return membership;
 }
 
-function companyFields(formData: FormData) {
+function companyFields(formData: FormData, currentLogoUrl: string | null = null) {
   const name = readText(formData, "name", 120);
   const country = readText(formData, "country", 100);
   const contactEmail = normalizeEmail(readText(formData, "contactEmail", 254));
@@ -97,7 +97,11 @@ function companyFields(formData: FormData) {
   const address = readText(formData, "address", 300);
   const timezone = readText(formData, "timezone", 100);
   const currency = readText(formData, "currency", 3).toUpperCase();
-  const logoUrl = readText(formData, "logoUrl", 2048);
+  const logoValue = formData.get("logoUrl");
+  if (logoValue !== null && typeof logoValue !== "string") {
+    throw new Error("Company logo must be text.");
+  }
+  const logoUrl = typeof logoValue === "string" ? logoValue.trim() : currentLogoUrl ?? "";
   const taxPinValue = formData.get("taxPin");
   if (taxPinValue !== null && typeof taxPinValue !== "string") {
     throw new Error("Company tax PIN must be text.");
@@ -118,7 +122,7 @@ function companyFields(formData: FormData) {
   } catch {
     throw new Error("Choose a valid timezone.");
   }
-  if (logoUrl) {
+  if (logoUrl && !logoUrl.startsWith("company/")) {
     let parsedLogoUrl: URL;
     try {
       parsedLogoUrl = new URL(logoUrl);
@@ -279,7 +283,7 @@ export async function updateCompanyDetails(formData: FormData) {
     throw new Error("Only the company owner can update company details.");
   }
 
-  const details = companyFields(formData);
+  const details = companyFields(formData, membership.company.logoUrl);
   if (
     hasPremiumSubscriptionAccess(membership.company.subscriptions) &&
     details.taxPin === DEFAULT_COMPANY_TRIAL_TAX_PIN
@@ -545,7 +549,7 @@ export async function updateCompanyMemberTitle(formData: FormData) {
 
   revalidatePath("/company");
   revalidatePath("/production/admin");
-  redirect("/production/admin?view=access-control&memberTitleUpdated=1");
+  redirect("/production/admin?view=company&memberTitleUpdated=1");
 }
 
 export async function revokeCompanyMember(formData: FormData) {

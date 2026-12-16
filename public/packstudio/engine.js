@@ -801,7 +801,10 @@ function buildKeylineModel(def, p, opts) {
   const detailsLeft = detailsFrame
     ? Math.min(...detailsFrame.pts.map(([x]) => x))
     : 0;
-  KC.addLogoAtTop(items, opts.profile, artW, th, detailsLeft);
+  const detailsLength = detailsFrame
+    ? Math.max(...detailsFrame.pts.map(([x]) => x)) - detailsLeft
+    : artW;
+  KC.addLogoAtTop(items, opts.profile, detailsLength, th, detailsLeft);
   return KC.finalizeModel(items, u, size, th, artH, strokeScale);
 }
 

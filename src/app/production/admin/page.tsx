@@ -302,6 +302,9 @@ async function AuthenticatedProductionAdminPage({
   if (params.view === "access-control" && !isAdmin && !isCompanyOwner) {
     redirect("/production/admin");
   }
+  if (params.view === "access-control" && isCompanyOwner && !isAdmin) {
+    redirect("/production/admin?view=company");
+  }
   if (params.view === "company" && !isCompanyOwner) {
     redirect("/production/admin?view=account");
   }
@@ -398,7 +401,9 @@ async function AuthenticatedProductionAdminPage({
   const workspaces: ProductionDashboardWorkspace[] = companies.map((company) => ({
     id: company.id,
     name: company.name,
-    logoUrl: company.logoUrl,
+    logoUrl: company.logoUrl?.startsWith(`company/${company.id}/logo`)
+      ? "/api/company/logo"
+      : company.logoUrl,
     role,
     employeeNumberNext: company.employeeNumberNext,
     hrDepartments: company.hrDepartments,
@@ -1822,34 +1827,32 @@ async function AuthenticatedProductionAdminPage({
       companyContent={
         isCompanyOwner
           ? (
-            <CompanyContent
-              embedded
-              searchParams={Promise.resolve({
-                updated: params.updated,
-                hrSettingsUpdated: params.hrSettingsUpdated,
-                productionSettingsUpdated: params.productionSettingsUpdated,
-                taxPinRequired: params.taxPinRequired,
-                deliverySetupUpdated: params.deliverySetupUpdated,
-              })}
-            />
+            <>
+              <CompanyContent
+                embedded
+                searchParams={Promise.resolve({
+                  updated: params.updated,
+                  hrSettingsUpdated: params.hrSettingsUpdated,
+                  productionSettingsUpdated: params.productionSettingsUpdated,
+                  taxPinRequired: params.taxPinRequired,
+                  deliverySetupUpdated: params.deliverySetupUpdated,
+                })}
+              />
+              <CompanyTeamAccessContent
+                invited={params.invited === "1"}
+                membershipRevoked={params.membershipRevoked === "1"}
+                memberTitleUpdated={params.memberTitleUpdated === "1"}
+                inviteNotice={
+                  typeof params.inviteNotice === "string" ? params.inviteNotice : ""
+                }
+              />
+            </>
           )
           : null
       }
       companyInvitationsContent={companyInvitationsContent}
       accessControlContent={
-        <>
-          {isCompanyOwner && (
-            <CompanyTeamAccessContent
-              invited={params.invited === "1"}
-              membershipRevoked={params.membershipRevoked === "1"}
-              memberTitleUpdated={params.memberTitleUpdated === "1"}
-              inviteNotice={
-                typeof params.inviteNotice === "string" ? params.inviteNotice : ""
-              }
-            />
-          )}
-          {isAdmin ? <AccessControlContent /> : null}
-        </>
+        isAdmin ? <AccessControlContent /> : null
       }
       isCompanyOwner={isCompanyOwner}
       companyWorkspaceId={user.companyMembership?.company.id ?? ""}

@@ -403,17 +403,6 @@ async function AccountContentView({ searchParams, embedded }: AccountPageProps) 
                   ))}
                 </select>
               </label>
-              <label className="account-profile-field" htmlFor="company-logo">
-                Company logo URL (optional)
-                <input
-                  id="company-logo"
-                  maxLength={2048}
-                  name="logoUrl"
-                  placeholder="https://example.com/logo.png"
-                  type="url"
-                />
-                <span>Recommended: SVG or transparent PNG, 400 × 120 px, under 250 KB. Use a public HTTPS URL; enable CORS for PDF export.</span>
-              </label>
               <button className="production-primary-button account-profile-save" type="submit">
                 Create company workspace
               </button>

@@ -19,7 +19,7 @@ document.addEventListener("keydown", (event) => {
 
   if (devToolsShortcut) event.preventDefault();
 }, true);
-const FIELDS = ["boxType", "L", "W", "H", "unit", "ply", "crease", "bwadd", "glue", "slot", "showDetails", "dims", "prec", "color"];
+const FIELDS = ["boxType", "L", "W", "H", "unit", "ply", "crease", "bwadd", "glue", "slot", "showDetails", "showQrCode", "dims", "prec", "color"];
 const BOOKMARK_FIELD_IDS = new Set([...FIELDS, "date", "job"]);
 const NUMERIC = ["L", "W", "H", "crease", "bwadd", "glue", "slot"];
 const STORE_KEY = "rscKeyline.v4"; // bumped so new defaults (e.g. brown carton colour) replace old saved values
@@ -334,21 +334,23 @@ window.addEventListener("message", (event) => {
     let logoUrl = event.data.profile.logoUrl;
     let logoWidth = 264;
     let logoHeight = 41;
-    try {
-      const logo = await preparePackStudioLogo(logoUrl);
-      logoUrl = logo.dataUrl;
-      logoWidth = logo.width;
-      logoHeight = logo.height;
-    } catch (error) {
-      console.warn("Could not embed the company logo; using its source URL in the artwork.", error);
+    if (logoUrl) {
       try {
-        const image = new Image();
-        image.src = logoUrl;
-        await image.decode();
-        logoWidth = image.naturalWidth || logoWidth;
-        logoHeight = image.naturalHeight || logoHeight;
-      } catch (imageError) {
-        console.error("Could not load the company logo dimensions:", imageError);
+        const logo = await preparePackStudioLogo(logoUrl);
+        logoUrl = logo.dataUrl;
+        logoWidth = logo.width;
+        logoHeight = logo.height;
+      } catch (error) {
+        console.warn("Could not embed the company logo; using its source URL in the artwork.", error);
+        try {
+          const image = new Image();
+          image.src = logoUrl;
+          await image.decode();
+          logoWidth = image.naturalWidth || logoWidth;
+          logoHeight = image.naturalHeight || logoHeight;
+        } catch (imageError) {
+          console.error("Could not load the company logo dimensions:", imageError);
+        }
       }
     }
 
@@ -412,6 +414,7 @@ function readParams() {
     date: $("date").value,
     job: $("job").value,
     showDetails: !premiumFeaturesEnabled || $("showDetails").checked,
+    showQrCode: premiumFeaturesEnabled && $("showQrCode").checked,
     dims: premiumFeaturesEnabled && $("dims").checked,
     prec: premiumFeaturesEnabled ? parseInt($("prec").value, 10) : 1,
     color: premiumFeaturesEnabled ? $("color").value : "brown",
@@ -422,6 +425,7 @@ function readParams() {
 
 function applyPremiumFeatureAccess() {
   $("showDetails").disabled = !premiumFeaturesEnabled;
+  $("showQrCode").disabled = !premiumFeaturesEnabled;
   $("dims").disabled = !premiumFeaturesEnabled;
   $("color").disabled = !premiumFeaturesEnabled;
   $("prec").disabled = !premiumFeaturesEnabled;
@@ -430,6 +434,7 @@ function applyPremiumFeatureAccess() {
   $("bulkPremiumNotice").hidden = premiumFeaturesEnabled;
   if (!premiumFeaturesEnabled) {
     $("showDetails").checked = true;
+    $("showQrCode").checked = false;
     $("dims").checked = false;
     $("color").value = "brown";
   }
@@ -1919,7 +1924,7 @@ function buildDrawingModel(p) {
     dims: p.dims,
     prec: p.prec,
     color: p.color,
-    profile: creatorProfile,
+    profile: { ...creatorProfile, qrCode: p.showQrCode ? creatorProfile.qrCode : [] },
     showDetails: p.showDetails,
   };
   if (p.type === "rsc") {
@@ -2481,6 +2486,7 @@ $("unit").addEventListener("change", () => {
 $("dims").addEventListener("change", () => render());
 $("bulkPremiumUpgrade").addEventListener("click", requestPremiumUpgrade);
 $("showDetails").addEventListener("change", () => render());
+$("showQrCode").addEventListener("change", () => render());
 $("prec").addEventListener("change", () => render());
 $("color").addEventListener("change", () => render());
 $("bulkKeyline").addEventListener("change", () => {

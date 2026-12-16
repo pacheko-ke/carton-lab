@@ -208,11 +208,14 @@ function buildModel(g, opts) {
   const detailsLeft = detailsFrame
     ? Math.min(...detailsFrame.pts.map(([x]) => x))
     : 0;
-  addLogoAtTop(items, opts && opts.profile, g.total, th, detailsLeft);
+  const detailsLength = detailsFrame
+    ? Math.max(...detailsFrame.pts.map(([x]) => x)) - detailsLeft
+    : g.total;
+  addLogoAtTop(items, opts && opts.profile, detailsLength, th, detailsLeft);
   return finalizeModel(items, u, size, th, g.Ht);
 }
 
-function addLogoAtTop(items, profile, artW, th, left = 0) {
+function addLogoAtTop(items, profile, detailsLength, th, left = 0) {
   if (typeof profile?.logoUrl !== "string" || !profile.logoUrl) return;
   const pixelWidth = Number.isFinite(profile.logoWidth) && profile.logoWidth > 0
     ? profile.logoWidth
@@ -221,13 +224,13 @@ function addLogoAtTop(items, profile, artW, th, left = 0) {
     ? profile.logoHeight
     : 41;
   const aspectRatio = pixelWidth / pixelHeight;
-  const height = Math.min(th * 1.8, artW * 0.8 / aspectRatio);
-  const width = height * aspectRatio;
+  const width = detailsLength / 4;
+  const height = width / aspectRatio;
   items.push({
     t: "image",
     layer: "INFO",
     x: left,
-    y: -height - th * 0.8,
+    y: -height - th * 1.1,
     width,
     height,
     href: profile.logoUrl,

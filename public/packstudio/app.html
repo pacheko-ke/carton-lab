@@ -106,7 +106,11 @@
           <div id="kInputs" class="grid grid-cols-2 gap-2 empty:hidden"></div>
           <label class="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
             <input id="showDetails" type="checkbox" checked disabled aria-describedby="premiumFeaturesNotice" class="h-4 w-4 rounded accent-brand" />
-            Show details table and QR code
+            Show details table
+          </label>
+          <label class="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
+            <input id="showQrCode" type="checkbox" disabled aria-describedby="premiumFeaturesNotice" class="h-4 w-4 rounded accent-brand" />
+            Show QR code on artboard
           </label>
           <label class="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
             <input id="dims" type="checkbox" disabled aria-describedby="premiumFeaturesNotice" class="h-4 w-4 rounded accent-brand" />
@@ -119,7 +123,7 @@
             </select>
           </label>
           <p id="premiumFeaturesNotice" hidden class="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-            Premium users can hide the details table and QR, show dimension marks, and choose carton color.
+            Premium users can hide the details table, show the QR code, show dimension marks, and choose carton color.
           </p>
           <label class="field">Dimension marking precision
             <select id="prec" disabled aria-describedby="premiumFeaturesNotice" class="input">

@@ -7169,14 +7169,14 @@ input {
   display: grid;
   justify-items: start;
   gap: 6px;
-  width: 220px;
-  min-height: 64px;
+  width: 280px;
+  min-height: 84px;
 }
 
 .production-invoice-brand img {
   display: block;
-  width: 220px;
-  height: 64px;
+  width: 280px;
+  height: 84px;
   object-fit: contain;
   object-position: left center;
 }

@@ -29,6 +29,7 @@ import {
   PRODUCTION_ARTWORK_VERSION_FORMATS,
 } from "@/lib/production-data";
 import { MAX_WAREHOUSE_PACKING_SIZE } from "@/lib/production-warehouse-data";
+import CompanyLogoUpload from "./logo-upload";
 
 type CompanyPageProps = {
   searchParams?: Promise<{
@@ -200,11 +201,7 @@ export default async function CompanyContent({
                   ))}
                 </select>
               </label>
-              <label className="account-profile-field" htmlFor="company-logo">
-                Company logo URL (optional)
-                <input defaultValue={company.logoUrl ?? ""} id="company-logo" maxLength={2048} name="logoUrl" placeholder="https://example.com/logo.png" type="url" />
-                <span>Recommended: SVG or transparent PNG, 400 × 120 px, under 250 KB. Use a public HTTPS URL; enable CORS for PDF export.</span>
-              </label>
+              <CompanyLogoUpload />
               <label className="account-profile-field" htmlFor="company-tax-pin">
                 Company tax PIN
                 <span>

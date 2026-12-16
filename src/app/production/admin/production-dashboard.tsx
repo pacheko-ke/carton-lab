@@ -15256,7 +15256,7 @@ export default function ProductionDashboard({
   const selectedReportNavItem = PRODUCTION_REPORT_NAV_ITEMS.find((item) => item.id === view);
   const pageTitle =
     view === "access-control" ? "Roles and permissions"
-      : view === "company" ? "Company workspace"
+      : view === "company" ? "Manage company"
       : view === "account" ? "Account"
       : view === "overview"
         ? overviewDashboard === "production"
@@ -15291,7 +15291,7 @@ export default function ProductionDashboard({
     view === "access-control"
       ? "Manage global roles, permissions, and user access."
       : view === "company"
-      ? "Manage company details and team access."
+      ? "Manage company settings, members, and team access."
       : view === "account"
       ? "Manage your profile, company workspace, and Premium plan."
       : view === "overview"
@@ -15634,7 +15634,18 @@ export default function ProductionDashboard({
         </nav>
 
         <div className="production-sidebar-footer">
-          {(canManageAccess || isCompanyOwner) && (
+          {isCompanyOwner && (
+            <button
+              aria-current={view === "company" ? "page" : undefined}
+              className={`production-footer-link${view === "company" ? " is-active" : ""}`}
+              onClick={() => navigateTo("company")}
+              type="button"
+            >
+              <span className="production-nav-icon" aria-hidden="true"><FiUsers /></span>
+              Manage company
+            </button>
+          )}
+          {canManageAccess && (
             <button
               aria-current={view === "access-control" ? "page" : undefined}
               className={`production-footer-link${view === "access-control" ? " is-active" : ""}`}

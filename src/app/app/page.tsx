@@ -28,7 +28,9 @@ async function AuthenticatedPackStudioApp() {
     role: (user.role ?? "").slice(0, 100),
     contact: (company.contactPhone || company.contactEmail).slice(0, 120),
     address: company.address.slice(0, 120),
-    logoUrl: company.logoUrl || "/packstudio-wordmark.png",
+    logoUrl: company.logoUrl?.startsWith(`company/${company.id}/logo`)
+      ? "/api/company/logo"
+      : company.logoUrl || "",
   };
   const qr = QRCode.create(JSON.stringify(profile), { errorCorrectionLevel: "M" });
   const profileQrCode = Array.from({ length: qr.modules.size }, (_, row) =>
