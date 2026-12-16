@@ -34,14 +34,24 @@ export function AccessControlContent() {
 }
 
 async function AccessControlDashboard({ embedded }: { embedded?: boolean }) {
-  await requireAdminUser();
+  const admin = await requireAdminUser();
+  const companyMembership = await prisma.companyMembership.findUnique({
+    where: { userId: admin.id },
+    select: { companyId: true, role: true },
+  });
+  const isCompanyOwner = companyMembership?.role === "OWNER";
   const [roles, users] = await Promise.all([
     prisma.accessRole.findMany({
       orderBy: [{ isSuperAdmin: "desc" }, { name: "asc" }],
       include: { _count: { select: { assignments: true } } },
     }),
     prisma.user.findMany({
-      where: { emailVerified: { not: null } },
+      where: {
+        emailVerified: { not: null },
+        ...(isCompanyOwner
+          ? { companyMembership: { is: { companyId: companyMembership?.companyId } } }
+          : {}),
+      },
       orderBy: { email: "asc" },
       select: {
         id: true,
@@ -232,13 +242,15 @@ async function AccessControlDashboard({ embedded }: { embedded?: boolean }) {
         <section id="user-access" className="production-panel access-control-panel" aria-labelledby="assign-role-heading">
           <div className="production-panel-heading">
             <div>
-              <span className="production-panel-kicker">USER ACCESS</span>
+              <span className="production-panel-kicker">
+                {isCompanyOwner ? "COMPANY USER ACCESS" : "USER ACCESS"}
+              </span>
               <h2 id="assign-role-heading">Assign a role</h2>
             </div>
           </div>
           <form action={assignAccessRole} className="admin-production-form">
             <label className="admin-production-field">
-              <span>Verified account email</span>
+              <span>{isCompanyOwner ? "Verified company member email" : "Verified account email"}</span>
               <input name="email" type="email" maxLength={254} required />
             </label>
             <label className="admin-production-field">

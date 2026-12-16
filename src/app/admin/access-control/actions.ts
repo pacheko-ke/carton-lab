@@ -127,13 +127,20 @@ export async function assignAccessRole(formData: FormData) {
     throw new Error("Enter a valid email address.");
   }
 
-  const [user, role] = await Promise.all([
+  const [adminMembership, user, role] = await Promise.all([
+    prisma.companyMembership.findUnique({
+      where: { userId: admin.id },
+      select: { companyId: true, role: true },
+    }),
     prisma.user.findFirst({
       where: {
         email: { equals: email, mode: "insensitive" },
         emailVerified: { not: null },
       },
-      select: { id: true },
+      select: {
+        id: true,
+        companyMembership: { select: { companyId: true } },
+      },
     }),
     prisma.accessRole.findUnique({
       where: { id: roleId },
@@ -141,6 +148,12 @@ export async function assignAccessRole(formData: FormData) {
     }),
   ]);
   if (!user) throw new Error("A registered, verified account is required.");
+  if (
+    adminMembership?.role === "OWNER" &&
+    user.companyMembership?.companyId !== adminMembership.companyId
+  ) {
+    throw new Error("Company owners can only assign roles to members of their own company.");
+  }
   if (!role) throw new Error("Choose a valid role.");
 
   await prisma.userAccessRole.upsert({
@@ -156,6 +169,19 @@ export async function removeAccessRole(formData: FormData) {
   const userId = readRequiredField(formData, "userId", 100);
   const roleId = readRequiredField(formData, "roleId", 100);
   await prisma.$transaction(async (transaction) => {
+    const adminMembership = await transaction.companyMembership.findUnique({
+      where: { userId: admin.id },
+      select: { companyId: true, role: true },
+    });
+    if (adminMembership?.role === "OWNER") {
+      const targetMembership = await transaction.companyMembership.findUnique({
+        where: { userId },
+        select: { companyId: true },
+      });
+      if (targetMembership?.companyId !== adminMembership.companyId) {
+        throw new Error("Company owners can only manage users in their own company.");
+      }
+    }
     const assignment = await transaction.userAccessRole.findUnique({
       where: { userId_roleId: { userId, roleId } },
       select: { role: { select: { isSuperAdmin: true } } },
