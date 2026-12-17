@@ -89,7 +89,11 @@ async function requireCompanyOwnerForDeliverySetup() {
   return membership;
 }
 
-function companyFields(formData: FormData, currentLogoUrl: string | null = null) {
+function companyFields(
+  formData: FormData,
+  currentLogoUrl: string | null = null,
+  currentPlateCostPerSquareInch = 0,
+) {
   const name = readText(formData, "name", 120);
   const country = readText(formData, "country", 100);
   const contactEmail = normalizeEmail(readText(formData, "contactEmail", 254));
@@ -97,6 +101,10 @@ function companyFields(formData: FormData, currentLogoUrl: string | null = null)
   const address = readText(formData, "address", 300);
   const timezone = readText(formData, "timezone", 100);
   const currency = readText(formData, "currency", 3).toUpperCase();
+  const plateCostValue = formData.get("plateCostPerSquareInch");
+  const plateCostPerSquareInch = typeof plateCostValue === "string" && plateCostValue.trim()
+    ? Number(plateCostValue)
+    : currentPlateCostPerSquareInch;
   const logoValue = formData.get("logoUrl");
   if (logoValue !== null && typeof logoValue !== "string") {
     throw new Error("Company logo must be text.");
@@ -116,6 +124,9 @@ function companyFields(formData: FormData, currentLogoUrl: string | null = null)
   }
   if (!/^[A-Z]{3}$/.test(currency)) {
     throw new Error("Currency must be a three-letter ISO currency code.");
+  }
+  if (!Number.isFinite(plateCostPerSquareInch) || plateCostPerSquareInch < 0 || plateCostPerSquareInch > 1_000_000_000) {
+    throw new Error("Plate cost per square inch must be a valid non-negative amount.");
   }
   try {
     new Intl.DateTimeFormat("en-US", { timeZone: timezone });
@@ -142,6 +153,7 @@ function companyFields(formData: FormData, currentLogoUrl: string | null = null)
     address,
     timezone,
     currency,
+    plateCostPerSquareInch,
     logoUrl: logoUrl || null,
     taxPin,
   };
@@ -283,7 +295,11 @@ export async function updateCompanyDetails(formData: FormData) {
     throw new Error("Only the company owner can update company details.");
   }
 
-  const details = companyFields(formData, membership.company.logoUrl);
+  const details = companyFields(
+    formData,
+    membership.company.logoUrl,
+    Number(membership.company.plateCostPerSquareInch),
+  );
   if (
     hasPremiumSubscriptionAccess(membership.company.subscriptions) &&
     details.taxPin === DEFAULT_COMPANY_TRIAL_TAX_PIN

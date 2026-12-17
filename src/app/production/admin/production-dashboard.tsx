@@ -54,6 +54,8 @@ import {
 } from "react-icons/fi";
 import Image from "next/image";
 import BrandLogo from "@/app/brand-logo";
+import { ThemeToggleButton } from "@/app/theme-provider";
+import PlateCostCalculator from "./plate-cost-calculator";
 import {
   getProductionOperationBalance,
   MAX_ARTWORK_FILE_BYTES,
@@ -843,6 +845,8 @@ type Props = {
   accessControlContent: ReactNode;
   isCompanyOwner: boolean;
   companyWorkspaceId: string;
+  companyCurrency: string;
+  plateCostPerSquareInch: number;
   openAccountOnLoad: boolean;
   openCompanyOnLoad: boolean;
   openStationsOnLoad: boolean;
@@ -9501,6 +9505,46 @@ function formatQuoteAmount(amount: string | number, currency: string): string {
   }).format(Number(amount) || 0);
 }
 
+function printProductionQuote(quote: ProductionDashboardQuote) {
+  const printWindow = window.open("", "_blank", "width=1000,height=800");
+  if (!printWindow) {
+    notifyToast("Allow pop-ups to print or download this quote.", "error");
+    return;
+  }
+  const escapeHtml = (value: string) => value.replace(/[&<>\"']/g, (character) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    "\"": "&quot;",
+    "'": "&#39;",
+  })[character] ?? character);
+  const lines = quote.lines.map((line) => `
+    <tr>
+      <td><strong>${escapeHtml(line.itemCode)}</strong><br>${escapeHtml(line.itemName)}</td>
+      <td>${escapeHtml(quoteLineSpec(line))}</td>
+      <td class="number">${line.quantity.toLocaleString("en-KE")}</td>
+      <td class="number">${escapeHtml(formatQuoteAmount(line.unitPrice, quote.currency))}</td>
+      <td class="number">${escapeHtml(formatQuoteAmount(line.linePriceTotal, quote.currency))}</td>
+    </tr>`).join("");
+  printWindow.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(quote.quoteNo)} quote</title>
+    <style>
+      body{font:14px Arial,sans-serif;color:#18212b;margin:40px}h1{font-size:26px;margin:0 0 4px}h2{font-size:16px;margin:0 0 18px;color:#596575}
+      .top{display:flex;justify-content:space-between;border-bottom:2px solid #b98b2f;padding-bottom:18px;margin-bottom:22px}.meta{display:grid;grid-template-columns:1fr 1fr;gap:9px 24px;margin:20px 0 26px}.meta span{color:#647080}
+      table{width:100%;border-collapse:collapse}th,td{padding:10px 8px;border-bottom:1px solid #dbe0e6;text-align:left;vertical-align:top}th{background:#f3f5f7;font-size:12px;text-transform:uppercase}.number{text-align:right;white-space:nowrap}
+      .total{margin:20px 0 0 auto;width:260px;display:flex;justify-content:space-between;font-size:18px;font-weight:bold;border-top:2px solid #18212b;padding-top:12px}.notes{margin-top:24px;white-space:pre-wrap}.footer{margin-top:44px;color:#737e8b;font-size:11px}
+      @media print{body{margin:16mm}.no-print{display:none}}
+    </style></head><body>
+    <div class="top"><div><h1>Quotation</h1><h2>${escapeHtml(quote.workspaceName)}</h2></div><div><strong>${escapeHtml(quote.quoteNo)} · v${quote.version}</strong><br>${escapeHtml(quote.status)}</div></div>
+    <div class="meta"><div><span>Customer</span><br><strong>${escapeHtml(quote.customer.name)}</strong></div><div><span>Valid until</span><br><strong>${escapeHtml(formatDate(quote.validUntil.slice(0, 10)))}</strong></div>
+      <div><span>Prepared by</span><br><strong>${escapeHtml(quote.createdByName)}</strong></div><div><span>Reference</span><br><strong>${escapeHtml(quote.inquiryReference || "—")}</strong></div></div>
+    <table><thead><tr><th>Item</th><th>Carton / board specification</th><th class="number">Quantity</th><th class="number">Unit price</th><th class="number">Line total</th></tr></thead><tbody>${lines}</tbody></table>
+    <div class="total"><span>Quote total</span><span>${escapeHtml(formatQuoteAmount(quote.totalPrice, quote.currency))}</span></div>
+    ${quote.notes ? `<div class="notes"><strong>Notes</strong><br>${escapeHtml(quote.notes)}</div>` : ""}
+    <div class="footer">Generated from ${escapeHtml(quote.workspaceName)}.</div>
+    <script>window.addEventListener("load",()=>window.print());</script></body></html>`);
+  printWindow.document.close();
+}
+
 function formatInvoiceUnitPrice(amount: string, currency: string): string {
   return new Intl.NumberFormat("en-KE", {
     style: "currency",
@@ -14488,6 +14532,8 @@ export default function ProductionDashboard({
   accessControlContent,
   isCompanyOwner,
   companyWorkspaceId,
+  companyCurrency,
+  plateCostPerSquareInch,
   openAccountOnLoad,
   openCompanyOnLoad,
   companyDetailsUpdated,
@@ -15706,6 +15752,7 @@ export default function ProductionDashboard({
             </div>
           </div>
           <div className="production-topbar-actions">
+            <ThemeToggleButton className="theme-toggle theme-toggle-inline" />
             <ProductionNotificationBell />
             {view === "account" && isCompanyOwner && (
               <button
@@ -16644,6 +16691,17 @@ export default function ProductionDashboard({
                   </section>
                 </>
               ) : view === "origination" ? (
+                <>
+                <PlateCostCalculator
+                  currency={companyCurrency}
+                  customers={customers}
+                  ratePerSquareInch={plateCostPerSquareInch}
+                  companyLogoUrl={
+                    workspaces.find((workspace) => workspace.id === companyWorkspaceId)?.logoUrl ??
+                    workspaces[0]?.logoUrl ??
+                    null
+                  }
+                />
                 <section className="production-panel production-list-panel">
                   <div className="production-panel-heading">
                     <div>
@@ -16700,6 +16758,7 @@ export default function ProductionDashboard({
                     </>
                   )}
                 </section>
+                </>
               ) : view === "customers" ? (
                 <section className="production-panel production-list-panel">
                   <div className="production-panel-heading">

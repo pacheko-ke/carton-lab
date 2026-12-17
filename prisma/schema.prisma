@@ -91,6 +91,7 @@ model Company {
   address                   String              @default("")
   timezone                  String              @default("Africa/Nairobi")
   currency                  String              @default("KES")
+  plateCostPerSquareInch    Decimal             @default(0) @db.Decimal(14, 4)
   logoUrl                   String?
   taxPin                    String              @default("A000000000")
   employeeNumberNext        Int                 @default(1)

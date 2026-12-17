@@ -1,0 +1,2 @@
+ALTER TABLE "Company"
+ADD COLUMN "plateCostPerSquareInch" DECIMAL(14, 4) NOT NULL DEFAULT 0;

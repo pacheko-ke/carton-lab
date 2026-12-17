@@ -1856,6 +1856,8 @@ async function AuthenticatedProductionAdminPage({
       }
       isCompanyOwner={isCompanyOwner}
       companyWorkspaceId={user.companyMembership?.company.id ?? ""}
+      companyCurrency={user.companyMembership?.company.currency ?? "KES"}
+      plateCostPerSquareInch={Number(user.companyMembership?.company.plateCostPerSquareInch ?? 0)}
       openAccountOnLoad={openAccountOnLoad}
       openCompanyOnLoad={openCompanyOnLoad}
       openStationsOnLoad={openStationsOnLoad}

@@ -201,6 +201,19 @@ export default async function CompanyContent({
                   ))}
                 </select>
               </label>
+              <label className="account-profile-field" htmlFor="company-plate-cost-rate">
+                Origination cost per square inch
+                <span>Used by the Plate Cost calculator for all company origination quotes.</span>
+                <input
+                  defaultValue={company.plateCostPerSquareInch.toString()}
+                  id="company-plate-cost-rate"
+                  min="0"
+                  name="plateCostPerSquareInch"
+                  required
+                  step="0.0001"
+                  type="number"
+                />
+              </label>
               <CompanyLogoUpload />
               <label className="account-profile-field" htmlFor="company-tax-pin">
                 Company tax PIN

@@ -11,6 +11,7 @@ export const companyDetailsSelect = {
   address: true,
   timezone: true,
   currency: true,
+  plateCostPerSquareInch: true,
   logoUrl: true,
   taxPin: true,
   employeeNumberNext: true,

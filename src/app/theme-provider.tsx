@@ -45,7 +45,7 @@ function subscribeToTheme(onChange: () => void) {
   };
 }
 
-export default function ThemeProvider({ children }: { children: ReactNode }) {
+export function ThemeToggleButton({ className = "theme-toggle" }: { className?: string }) {
   const theme = useSyncExternalStore(
     subscribeToTheme,
     getThemeSnapshot,
@@ -62,17 +62,23 @@ export default function ThemeProvider({ children }: { children: ReactNode }) {
   };
 
   return (
+    <button
+      aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
+      className={className}
+      onClick={toggleTheme}
+      title={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
+      type="button"
+    >
+      {theme === "dark" ? <FiSun aria-hidden="true" /> : <FiMoon aria-hidden="true" />}
+    </button>
+  );
+}
+
+export default function ThemeProvider({ children }: { children: ReactNode }) {
+  return (
     <>
       {children}
-      <button
-        aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
-        className="theme-toggle"
-        onClick={toggleTheme}
-        title={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
-        type="button"
-      >
-        {theme === "dark" ? <FiSun aria-hidden="true" /> : <FiMoon aria-hidden="true" />}
-      </button>
+      <ThemeToggleButton />
     </>
   );
 }
