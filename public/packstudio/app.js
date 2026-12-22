@@ -2650,13 +2650,6 @@ async function init() {
     });
   }
 
-  Object.keys(KEYLINES).forEach((id) => {
-    const opt = document.createElement("option");
-    opt.value = id;
-    opt.textContent = KEYLINES[id].name || id;
-    $("boxType").appendChild(opt);
-  });
-
   loadInputs();
   fillBulkKeylineOptions();
   $("bulkGenerate").addEventListener("click", generateBulkKeylines);
@@ -2664,7 +2657,7 @@ async function init() {
     event.currentTarget.href = `/api/keylines/bulk-template?unit=${encodeURIComponent($("unit").value)}`;
   });
   applyPremiumFeatureAccess();
-  if (!$("boxType").value) $("boxType").value = "rsc"; // a saved type that no longer exists
+  if (!Object.prototype.hasOwnProperty.call(KEYLINES, $("boxType").value)) $("boxType").value = "rsc";
   activeKeylineCategory = keylineCategoryFor($("boxType").value);
   renderKeylinePicker();
   $("gridSpacing").value = $("unit").value === "in" ? (10 / 25.4).toFixed(3) : "10";
