@@ -76,26 +76,6 @@
   background: #102238;
 }
 
-.workspace-route-link.workspace-route-link-production {
-  border-color: rgba(251, 191, 36, 0.58);
-  background: linear-gradient(110deg, #fcd34d, #f59e0b);
-  color: #30200b;
-  font-weight: 750;
-  box-shadow: 0 5px 16px rgba(245, 158, 11, 0.2);
-}
-
-.workspace-route-link.workspace-route-link-production:hover {
-  border-color: #fbbf24;
-  background: linear-gradient(110deg, #fde68a, #fbbf24);
-  color: #241707;
-  box-shadow: 0 7px 20px rgba(245, 158, 11, 0.3);
-}
-
-.workspace-route-link.workspace-route-link-production:focus-visible {
-  outline: 2px solid #fcd34d;
-  outline-offset: 2px;
-}
-
 .app-brand-mark {
   display: block;
   box-sizing: border-box;
@@ -115,12 +95,6 @@
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   clip-path: inset(50%);
-}
-
-.workspace-route-link-production svg {
-  width: 16px;
-  height: 16px;
-  flex: none;
 }
 
 @media (max-width: 640px) {
@@ -657,9 +631,7 @@ body aside > .batch-workspace {
 }
 
 body #workspaceLayout[data-workspace="bulk"] #studioSidebar,
-body #workspaceLayout[data-workspace="designer"] #bulkWorkspace,
-body #workspaceLayout[data-workspace="job-sheet"] #studioSidebar,
-body #workspaceLayout[data-workspace="job-sheet"] #bulkWorkspace {
+body #workspaceLayout[data-workspace="designer"] #bulkWorkspace {
   display: none !important;
 }
 

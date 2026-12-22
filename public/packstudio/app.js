@@ -71,11 +71,6 @@ const DESIGNER_TOUR_STEPS = [
     title: "Generate a batch",
     description: "Open Bulk generate to create up to 500 keylines from an Excel, CSV or TXT file.",
   },
-  {
-    targets: ["#productionDashboardLink"],
-    title: "Open the Production dashboard",
-    description: "Create shared jobs, follow the production workflow, and attach artwork in the dedicated Production dashboard.",
-  },
 ];
 const PLY_DEFAULTS_MM = { 3: { crease: 2, bwadd: 4 }, 5: { crease: 3, bwadd: 6 } };
 
@@ -2260,32 +2255,19 @@ function fillBulkKeylineOptions() {
 
 function selectWorkspaceTab(workspace, moveFocus = false) {
   const isDesigner = workspace === "designer";
-  const isJobSheet = workspace === "job-sheet";
   const designerTab = $("designerTab");
   const bulkTab = $("bulkTab");
   designerTab.setAttribute("aria-selected", String(isDesigner));
-  bulkTab.setAttribute("aria-selected", String(!isDesigner && !isJobSheet));
+  bulkTab.setAttribute("aria-selected", String(!isDesigner));
   designerTab.tabIndex = isDesigner ? 0 : -1;
-  bulkTab.tabIndex = !isDesigner && !isJobSheet ? 0 : -1;
-  $("workspaceLayout").dataset.workspace = isJobSheet ? "job-sheet" : isDesigner ? "designer" : "bulk";
-  $("workspaceLayout").hidden = isJobSheet;
-  $("jobSheetWorkspace").hidden = !isJobSheet;
+  bulkTab.tabIndex = isDesigner ? -1 : 0;
+  $("workspaceLayout").dataset.workspace = isDesigner ? "designer" : "bulk";
   $("studioSidebar").hidden = !isDesigner;
-  $("bulkWorkspace").hidden = isDesigner || isJobSheet;
+  $("bulkWorkspace").hidden = isDesigner;
   if (moveFocus) (isDesigner ? designerTab : bulkTab).focus();
 }
 
 function initializeWorkspaceTabs() {
-  const isProductionDashboard =
-    new URLSearchParams(window.location.search).get("workspace") === "production";
-  $("studioWorkspaceMain").hidden = isProductionDashboard;
-  $("appHeader").hidden = isProductionDashboard;
-  document.body.classList.toggle("production-iframe-mode", isProductionDashboard);
-  $("appTitle").textContent = isProductionDashboard ? "Production dashboard" : "PackStudio";
-  $("productionDashboardLink").hidden = isProductionDashboard;
-  $("designerHelp").hidden = isProductionDashboard;
-  if (isProductionDashboard) document.title = "Production dashboard | PackStudio";
-
   const tabs = [$("designerTab"), $("bulkTab")];
   tabs.forEach((tab) => {
     tab.addEventListener("click", () => {
@@ -2305,30 +2287,7 @@ function initializeWorkspaceTabs() {
       selectWorkspaceTab(tabs[nextIndex] === $("designerTab") ? "designer" : "bulk", true);
     }
   });
-  selectWorkspaceTab(isProductionDashboard ? "job-sheet" : "designer");
-}
-
-function jobSheetStudioContext() {
-  const params = readParams();
-  const typeName = params.type === "rsc"
-    ? "RSC 0201"
-    : (KEYLINES[params.type] && KEYLINES[params.type].name) || params.type;
-  let geometry = null;
-  if (params.type === "rsc") {
-    const result = compute(params);
-    if (!result.error) geometry = result;
-  }
-  return {
-    params,
-    model: current && current.model,
-    profile: creatorProfile,
-    typeName,
-    boardLength: geometry ? geometry.boardLen : undefined,
-    boardWidth: geometry ? geometry.boardWid : undefined,
-    creasing: geometry
-      ? `${fmt(geometry.creaseFlap, params.unit)} - ${fmt(geometry.H, params.unit)} - ${fmt(geometry.creaseFlap, params.unit)}`
-      : undefined,
-  };
+  selectWorkspaceTab("designer");
 }
 
 async function generateBulkKeylines() {
@@ -2770,7 +2729,6 @@ async function init() {
   applyKeylineDefaults($("boxType").value);
   buildKeylineInputs();
   render(true);
-  window.PackStudioJobSheet.initializeJobSheet(jobSheetStudioContext);
   try {
     await loadBookmarks();
   } catch (error) {
