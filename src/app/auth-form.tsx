@@ -67,7 +67,7 @@ function GoogleMark() {
 export default async function AuthForm({
   mode,
   error,
-  redirectTo = "/production/admin",
+  redirectTo = "/production/studio",
 }: AuthFormProps) {
   const isSignup = mode === "signup";
   const hasAccessDeniedError =

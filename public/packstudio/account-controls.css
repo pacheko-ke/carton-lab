@@ -656,6 +656,13 @@ body aside > .batch-workspace {
   padding: 0;
 }
 
+body #workspaceLayout[data-workspace="bulk"] #studioSidebar,
+body #workspaceLayout[data-workspace="designer"] #bulkWorkspace,
+body #workspaceLayout[data-workspace="job-sheet"] #studioSidebar,
+body #workspaceLayout[data-workspace="job-sheet"] #bulkWorkspace {
+  display: none !important;
+}
+
 body .batch-heading {
   max-width: 650px;
   margin: 0 auto 1rem;

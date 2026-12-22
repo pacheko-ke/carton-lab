@@ -430,7 +430,12 @@ function applyPremiumFeatureAccess() {
   $("color").disabled = !premiumFeaturesEnabled;
   $("prec").disabled = !premiumFeaturesEnabled;
   $("premiumFeaturesNotice").hidden = premiumFeaturesEnabled;
-  $("bulkControls").hidden = !premiumFeaturesEnabled;
+  const bulkControls = $("bulkControls");
+  bulkControls.hidden = false;
+  bulkControls.setAttribute("aria-disabled", String(!premiumFeaturesEnabled));
+  bulkControls.querySelectorAll("input, select, button").forEach((control) => {
+    control.disabled = !premiumFeaturesEnabled;
+  });
   $("bulkPremiumNotice").hidden = premiumFeaturesEnabled;
   if (!premiumFeaturesEnabled) {
     $("showDetails").checked = true;
@@ -1141,9 +1146,19 @@ function renderKeylinePicker() {
 }
 
 function showError(msg) {
-  const err = $("error");
-  err.textContent = msg;
-  err.hidden = false;
+  const message = typeof msg === "string" ? msg.trim() : "";
+  let err = $("error");
+  if (message && !err) {
+    err = document.createElement("div");
+    err.id = "error";
+    err.className = "mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 ring-1 ring-red-200";
+    $("preview").parentElement.before(err);
+  }
+  if (err) {
+    err.textContent = message;
+    err.hidden = !message;
+    if (!message) err.remove();
+  }
   $("preview").innerHTML = "";
   const carton3DViewer = $("carton3dViewer");
   if (carton3DViewer) carton3DViewer.hidden = true;
@@ -1948,7 +1963,7 @@ function render(animate) {
   } catch (error) {
     return showError(error.message);
   }
-  $("error").hidden = true;
+  $("error")?.remove();
   const hasFoldRule = hasCartonFoldRule(p.type);
   $("carton3dOpen").disabled = !hasFoldRule;
   $("carton3dOpen").title = hasFoldRule
@@ -2252,6 +2267,7 @@ function selectWorkspaceTab(workspace, moveFocus = false) {
   bulkTab.setAttribute("aria-selected", String(!isDesigner && !isJobSheet));
   designerTab.tabIndex = isDesigner ? 0 : -1;
   bulkTab.tabIndex = !isDesigner && !isJobSheet ? 0 : -1;
+  $("workspaceLayout").dataset.workspace = isJobSheet ? "job-sheet" : isDesigner ? "designer" : "bulk";
   $("workspaceLayout").hidden = isJobSheet;
   $("jobSheetWorkspace").hidden = !isJobSheet;
   $("studioSidebar").hidden = !isDesigner;
@@ -2267,7 +2283,6 @@ function initializeWorkspaceTabs() {
   document.body.classList.toggle("production-iframe-mode", isProductionDashboard);
   $("appTitle").textContent = isProductionDashboard ? "Production dashboard" : "PackStudio";
   $("productionDashboardLink").hidden = isProductionDashboard;
-  $("studioDashboardLink").hidden = !isProductionDashboard;
   $("designerHelp").hidden = isProductionDashboard;
   if (isProductionDashboard) document.title = "Production dashboard | PackStudio";
 
@@ -2651,9 +2666,12 @@ async function init() {
   initializeCarton3D();
   $("addBookmark").addEventListener("click", addBookmark);
   if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("/service-worker.js").catch((error) => {
-      console.error("Could not enable offline Studio support:", error);
-    });
+    navigator.serviceWorker
+      .register("/service-worker.js", { updateViaCache: "none" })
+      .then((registration) => registration.update())
+      .catch((error) => {
+        console.error("Could not enable offline Studio support:", error);
+      });
   }
   const accountControls = $("appAccountControls");
   window.addEventListener("offline", () => {

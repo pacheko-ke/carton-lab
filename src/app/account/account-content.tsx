@@ -189,9 +189,6 @@ async function AccountContentView({ searchParams, embedded }: AccountPageProps) 
                 Dashboard
               </Link>
             )}
-            <Link href="/app" className="account-back-link">
-              Back to Studio
-            </Link>
             <SignOutButton />
           </nav>
         </header>

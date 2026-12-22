@@ -113,7 +113,6 @@ export default async function CompanyContent({
             <BrandLogo className="brand-wordmark" />
           </Link>
           <nav className="account-header-links" aria-label="Company navigation">
-            <Link href="/app" className="account-back-link">Back to Studio</Link>
             <Link href="/production/admin?view=account" className="account-back-link">Account</Link>
             <SignOutButton />
           </nav>

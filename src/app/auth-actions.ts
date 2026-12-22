@@ -29,7 +29,7 @@ export async function signInWithGoogle(formData: FormData) {
     throw new Error("Google authentication has not been configured.");
   }
   await signIn("google", {
-    redirectTo: getSafeReturnPath(formData.get("redirectTo")),
+    redirectTo: getSafeReturnPath(formData.get("redirectTo"), "/production/studio"),
   });
 }
 
@@ -121,7 +121,7 @@ export async function verifyEmailOtp(
 
   const email = normalizeEmail(rawEmail);
   const code = rawCode.trim();
-  const redirectTo = getSafeReturnPath(formData.get("redirectTo"));
+  const redirectTo = getSafeReturnPath(formData.get("redirectTo"), "/production/studio");
   if (!isValidEmail(email) || !/^\d{6}$/.test(code)) {
     return {
       status: "error",
