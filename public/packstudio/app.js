@@ -71,11 +71,6 @@ const DESIGNER_TOUR_STEPS = [
     title: "Generate a batch",
     description: "Open Bulk generate to create up to 500 keylines from an Excel, CSV or TXT file.",
   },
-  {
-    targets: ["#productionDashboardLink"],
-    title: "Open the Production dashboard",
-    description: "Create shared jobs, follow the production workflow, and attach artwork in the dedicated Production dashboard.",
-  },
 ];
 const PLY_DEFAULTS_MM = { 3: { crease: 2, bwadd: 4 }, 5: { crease: 3, bwadd: 6 } };
 
@@ -2176,9 +2171,13 @@ function selectWorkspaceTab(workspace, moveFocus = false) {
   designerTab.tabIndex = isDesigner ? 0 : -1;
   bulkTab.tabIndex = !isDesigner && !isJobSheet ? 0 : -1;
   $("workspaceLayout").hidden = isJobSheet;
+  $("workspaceLayout").style.display = isJobSheet ? "none" : "";
   $("jobSheetWorkspace").hidden = !isJobSheet;
+  $("jobSheetWorkspace").style.display = isJobSheet ? "flex" : "none";
   $("studioSidebar").hidden = !isDesigner;
+  $("studioSidebar").style.display = isDesigner ? "" : "none";
   $("bulkWorkspace").hidden = isDesigner || isJobSheet;
+  $("bulkWorkspace").style.display = isDesigner || isJobSheet ? "none" : "";
   if (moveFocus) (isDesigner ? designerTab : bulkTab).focus();
 }
 
@@ -2186,8 +2185,8 @@ function initializeWorkspaceTabs() {
   const isProductionDashboard =
     new URLSearchParams(window.location.search).get("workspace") === "production";
   $("studioWorkspaceMain").hidden = isProductionDashboard;
+  $("studioWorkspaceMain").style.display = isProductionDashboard ? "none" : "";
   $("appTitle").textContent = isProductionDashboard ? "Production dashboard" : "PackStudio";
-  $("productionDashboardLink").hidden = isProductionDashboard;
   $("studioDashboardLink").hidden = !isProductionDashboard;
   $("designerHelp").hidden = isProductionDashboard;
   if (isProductionDashboard) document.title = "Production dashboard | PackStudio";

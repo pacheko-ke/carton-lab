@@ -136,6 +136,7 @@
   .workspace-tab[aria-selected=true]:after{transform:scaleX(1)}
   .workspace-tab:focus-visible{outline:2px solid #0f6cbd;outline-offset:2px}
   .job-sheet-workspace{display:flex;flex-direction:column;gap:14px;padding:clamp(14px,2vw,26px);border:1px solid #dbe7f2;border-radius:18px;background:linear-gradient(180deg,#f8fbff 0%,#f2f7fc 100%)}
+  .job-sheet-workspace[hidden]{display:none}
   .job-sheet-heading{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:20px 22px;border:1px solid #dbeafe;border-radius:14px;background:linear-gradient(115deg,#fff 0%,#eff7ff 100%);box-shadow:0 5px 16px rgba(15,45,75,.06)}
   .job-sheet-heading .batch-eyebrow{margin-bottom:7px;color:#0f6cbd;font-size:10px;font-weight:750;letter-spacing:.12em}
   .job-sheet-heading h2{margin:0 0 6px;font-size:25px;font-weight:750;letter-spacing:-.035em;color:#0f172a}
