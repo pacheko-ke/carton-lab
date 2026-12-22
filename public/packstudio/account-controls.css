@@ -548,8 +548,7 @@ body .text-red-700 {
 
 body #studioSidebar[hidden],
 body #bulkWorkspace[hidden],
-body #bulkControls[hidden],
-body #bulkPremiumNotice[hidden] {
+body #bulkControls[hidden] {
   display: none;
 }
 
@@ -598,9 +597,9 @@ body .workspace-tab:focus-visible {
 }
 
 body .batch-workspace {
-  max-width: 880px;
+  max-width: 1120px;
   margin: 0 auto;
-  padding: clamp(0.5rem, 3vw, 2rem) 0;
+  padding: clamp(1rem, 3vw, 2rem) 0 3rem;
 }
 
 body aside > .batch-workspace {
@@ -610,26 +609,26 @@ body aside > .batch-workspace {
 }
 
 body .batch-heading {
-  max-width: 650px;
-  margin: 0 auto 1.5rem;
-  text-align: center;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.5rem;
+  margin: 0 0 1.25rem;
 }
 
 body aside .batch-heading {
-  margin: 0 0 1rem;
-  text-align: left;
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 0.65rem;
+  margin-bottom: 1rem;
 }
 
-body aside .batch-heading h2 {
-  font-size: 1.3rem;
-}
-
-body aside .batch-heading > p:last-child {
-  font-size: 0.76rem;
+body .batch-heading-copy {
+  min-width: 0;
 }
 
 body .batch-eyebrow {
-  margin: 0 0 0.45rem;
+  margin: 0 0 0.4rem;
   color: #66d3e8;
   font-size: 0.7rem;
   font-weight: 700;
@@ -639,26 +638,27 @@ body .batch-eyebrow {
 body .batch-heading h2 {
   margin: 0;
   color: #e8f0f8;
-  font-size: clamp(1.35rem, 3vw, 1.8rem);
+  font-size: clamp(1.5rem, 3vw, 2rem);
   font-weight: 700;
   letter-spacing: -0.025em;
 }
 
-body .batch-heading > p:last-child {
-  margin: 0.5rem 0 0;
+body aside .batch-heading h2 {
+  font-size: 1.3rem;
+}
+
+body .batch-heading-copy > p:last-child {
+  margin: 0.45rem 0 0;
   color: #9aacc0;
   font-size: 0.9rem;
   line-height: 1.55;
 }
 
-body .batch-heading > p.batch-context-note {
-  margin-top: 0.35rem;
-  color: #8299ae;
+body aside .batch-heading-copy > p:last-child {
   font-size: 0.76rem;
 }
 
-body .batch-card,
-body .batch-premium-notice {
+body .batch-card {
   border: 1px solid rgba(165, 190, 214, 0.16);
   border-radius: 14px;
   background: #102238;
@@ -668,14 +668,15 @@ body .batch-premium-notice {
 body .batch-card {
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
-  padding: clamp(1rem, 3vw, 1.75rem);
+  gap: 1.25rem;
+  padding: clamp(1rem, 2.5vw, 1.5rem);
 }
 
 body .batch-form-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1.5rem;
+  grid-template-columns: minmax(220px, 0.8fr) minmax(0, 1.5fr);
+  gap: 1.25rem;
+  align-items: stretch;
 }
 
 body aside .batch-form-grid,
@@ -683,16 +684,51 @@ body aside .batch-output-options {
   grid-template-columns: minmax(0, 1fr);
 }
 
+body .batch-keyline-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+body .batch-field-hint {
+  color: #8299ae;
+  font-size: 0.76rem;
+  font-weight: 400;
+}
+
 body .batch-file-section {
   display: flex;
   min-width: 0;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 0.65rem;
+  align-items: stretch;
+  gap: 0.7rem;
+  padding: 1rem;
+  border: 1px dashed rgba(165, 190, 214, 0.28);
+  border-radius: 12px;
+  background: #0c1b2c;
 }
 
 body .batch-file-section > .field {
   width: 100%;
+}
+
+body .batch-file-section .input[type="file"] {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.55rem;
+  border: 1px solid rgba(165, 190, 214, 0.16);
+  border-radius: 8px;
+  background: #102238;
+  color: #c4d2df;
+  font-size: 0.8rem;
+}
+
+body .batch-file-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
 }
 
 body .batch-file-hint {
@@ -723,7 +759,7 @@ body .batch-file-details {
 }
 
 body .batch-file-details summary {
-  padding-top: 0.65rem;
+  padding-top: 0.7rem;
   color: #c4d2df;
   cursor: pointer;
   font-weight: 600;
@@ -735,12 +771,14 @@ body .batch-file-details p {
 
 body .batch-output {
   margin: 0;
-  padding: 0;
+  padding-top: 1rem;
   border: 0;
+  border-top: 1px solid rgba(165, 190, 214, 0.14);
 }
 
 body .batch-output legend {
-  margin-bottom: 0.65rem;
+  padding: 0 0.5rem 0 0;
+  margin-bottom: 0.7rem;
   color: #c4d2df;
   font-size: 0.82rem;
   font-weight: 600;
@@ -754,15 +792,16 @@ body .batch-output-options {
 
 body .batch-output-option {
   display: flex;
-  min-height: 72px;
+  min-height: 64px;
   align-items: flex-start;
   gap: 0.65rem;
-  padding: 0.85rem;
+  padding: 0.8rem 0.9rem;
   border: 1px solid rgba(165, 190, 214, 0.2);
-  border-radius: 9px;
+  border-radius: 10px;
   background: #091626;
   color: #c4d2df;
   cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease;
 }
 
 body .batch-output-option:has(input:checked) {
@@ -794,7 +833,6 @@ body .batch-output-option small {
 
 body .batch-generate-button {
   min-height: 46px;
-  align-self: flex-start;
   padding: 0 1.25rem;
   font-weight: 700;
 }
@@ -808,50 +846,43 @@ body .batch-generate-button:disabled {
   opacity: 0.65;
 }
 
+body .batch-action-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-top: 0.25rem;
+}
+
 body .batch-status {
-  min-height: 1.1rem;
-  margin: -1rem 0 0;
+  min-height: 0;
+  margin: 0;
   color: #9aacc0;
   font-size: 0.8rem;
+}
+
+body .batch-status:empty {
+  display: none;
 }
 
 body .batch-status.text-red-600 {
   color: #fca5a5;
 }
 
-body .batch-premium-notice {
-  max-width: 880px;
-  margin: 0 auto;
-  padding: 1.25rem;
-  color: #c4d2df;
-  line-height: 1.5;
-  text-align: center;
-}
-
-body aside .batch-premium-notice {
-  max-width: none;
-  margin: 0;
-  text-align: left;
-}
-
-body .batch-premium-notice button {
-  margin-left: 0.25rem;
-  border: 0;
-  background: transparent;
-  color: #66d3e8;
-  cursor: pointer;
-  font: inherit;
-  font-weight: 700;
-}
-
-body .batch-premium-notice button:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+body aside .batch-action-row {
+  align-items: stretch;
+  flex-direction: column-reverse;
 }
 
 @media (max-width: 640px) {
   body .workspace-tabs {
     gap: 1.25rem;
+  }
+
+  body .batch-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 0.85rem;
   }
 
   body .batch-form-grid,
@@ -861,6 +892,11 @@ body .batch-premium-notice button:hover {
 
   body .batch-card {
     gap: 1.25rem;
+  }
+
+  body .batch-action-row {
+    align-items: stretch;
+    flex-direction: column-reverse;
   }
 
   body .batch-generate-button {

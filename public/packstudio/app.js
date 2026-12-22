@@ -350,7 +350,6 @@ function applyPremiumFeatureAccess() {
   $("prec").disabled = !premiumFeaturesEnabled;
   $("premiumFeaturesNotice").hidden = premiumFeaturesEnabled;
   $("bulkControls").hidden = !premiumFeaturesEnabled;
-  $("bulkPremiumNotice").hidden = premiumFeaturesEnabled;
   if (!premiumFeaturesEnabled) {
     $("showDetails").checked = true;
     $("dims").checked = false;
@@ -1062,6 +1061,7 @@ function showError(msg) {
   const err = $("error");
   err.textContent = msg;
   err.hidden = false;
+  err.style.display = "block";
   $("preview").innerHTML = "";
   const carton3DViewer = $("carton3dViewer");
   if (carton3DViewer) carton3DViewer.hidden = true;
@@ -1867,6 +1867,7 @@ function render(animate) {
     return showError(error.message);
   }
   $("error").hidden = true;
+  $("error").style.display = "none";
   const hasFoldRule = hasCartonFoldRule(p.type);
   $("carton3dOpen").disabled = !hasFoldRule;
   $("carton3dOpen").title = hasFoldRule
@@ -2163,13 +2164,14 @@ function fillBulkKeylineOptions() {
 
 function selectWorkspaceTab(workspace, moveFocus = false) {
   const isDesigner = workspace === "designer";
+  const isBulk = workspace === "bulk";
   const isJobSheet = workspace === "job-sheet";
   const designerTab = $("designerTab");
   const bulkTab = $("bulkTab");
   designerTab.setAttribute("aria-selected", String(isDesigner));
-  bulkTab.setAttribute("aria-selected", String(!isDesigner && !isJobSheet));
+  bulkTab.setAttribute("aria-selected", String(isBulk));
   designerTab.tabIndex = isDesigner ? 0 : -1;
-  bulkTab.tabIndex = !isDesigner && !isJobSheet ? 0 : -1;
+  bulkTab.tabIndex = isBulk ? 0 : -1;
   $("workspaceLayout").hidden = isJobSheet;
   $("workspaceLayout").style.display = isJobSheet ? "none" : "";
   $("jobSheetWorkspace").hidden = !isJobSheet;
@@ -2178,7 +2180,7 @@ function selectWorkspaceTab(workspace, moveFocus = false) {
   $("studioSidebar").style.display = isDesigner ? "" : "none";
   $("bulkWorkspace").hidden = isDesigner || isJobSheet;
   $("bulkWorkspace").style.display = isDesigner || isJobSheet ? "none" : "";
-  if (moveFocus) (isDesigner ? designerTab : bulkTab).focus();
+  if (moveFocus) (isBulk ? bulkTab : designerTab).focus();
 }
 
 function initializeWorkspaceTabs() {
@@ -2188,6 +2190,7 @@ function initializeWorkspaceTabs() {
   $("studioWorkspaceMain").style.display = isProductionDashboard ? "none" : "";
   $("appTitle").textContent = isProductionDashboard ? "Production dashboard" : "PackStudio";
   $("studioDashboardLink").hidden = !isProductionDashboard;
+  $("studioDashboardLink").style.display = isProductionDashboard ? "inline-flex" : "none";
   $("designerHelp").hidden = isProductionDashboard;
   if (isProductionDashboard) document.title = "Production dashboard | PackStudio";
 
@@ -2404,7 +2407,6 @@ $("unit").addEventListener("change", () => {
 ["L", "W", "H", "glue", "slot"].forEach((id) => $(id).addEventListener("input", redrawSoon));
 ["crease", "bwadd", "date", "job"].forEach((id) => $(id).addEventListener("input", () => render()));
 $("dims").addEventListener("change", () => render());
-$("bulkPremiumUpgrade").addEventListener("click", requestPremiumUpgrade);
 $("showDetails").addEventListener("change", () => render());
 $("prec").addEventListener("change", () => render());
 $("color").addEventListener("change", () => render());

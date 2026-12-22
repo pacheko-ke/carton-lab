@@ -15,7 +15,7 @@
       <span aria-hidden="true">?</span> Help
     </button>
     <p id="offlineStatus" role="status" aria-live="polite" class="ml-auto text-xs text-slate-500 dark:text-slate-400"></p>
-    <a id="studioDashboardLink" class="workspace-route-link" href="/app" target="_top" hidden>Back to Studio</a>
+    <a id="studioDashboardLink" class="workspace-route-link" href="/app" target="_top" hidden style="display:none">Back to Studio</a>
     <div id="appAccountControls" class="app-account-controls" hidden>
       <a id="appAccountPlan" class="app-account-plan" href="/account" target="_top">
         <span class="app-account-plan-indicator" aria-hidden="true"></span>
@@ -162,41 +162,40 @@
 
       </div>
 
-      <section id="bulkWorkspace" class="batch-workspace" role="tabpanel" aria-labelledby="bulkTab" hidden>
+      <section id="bulkWorkspace" class="batch-workspace" role="tabpanel" aria-labelledby="bulkTab" hidden style="display:none">
         <header class="batch-heading">
-          <p class="batch-eyebrow">BATCH WORKFLOW</p>
-          <h2>Generate keylines in bulk</h2>
-          <p>Upload a spreadsheet or text file and download production-ready PDFs for up to 500 boxes.</p>
-          <p class="batch-context-note">Uses the units and print settings currently selected in Studio.</p>
+          <div class="batch-heading-copy">
+            <p class="batch-eyebrow">BULK GENERATION</p>
+            <h2>Generate keylines in bulk</h2>
+            <p>Create production-ready PDFs from a spreadsheet or text file.</p>
+          </div>
         </header>
-
-        <p id="bulkPremiumNotice" hidden class="batch-premium-notice">
-          Bulk generation is included with Premium.
-          <button id="bulkPremiumUpgrade" type="button">View Premium</button>
-        </p>
 
         <div id="bulkControls" class="batch-card">
           <div class="batch-form-grid">
-            <label class="field">1. Choose a keyline
+            <label class="field batch-keyline-field">Keyline
               <select id="bulkKeyline" class="input" required>
                 <option value="">Choose a keyline</option>
               </select>
+              <span class="batch-field-hint">Select the box style to use for every row.</span>
             </label>
 
             <div class="batch-file-section">
-              <label class="field" for="bulkFile">2. Upload your data file</label>
+              <label class="field" for="bulkFile">Data file</label>
               <input id="bulkFile" type="file" accept=".xlsx,.csv,.txt" aria-describedby="bulkFileHelp" class="input" />
-              <p id="bulkFileHelp" class="batch-file-hint">Excel (.xlsx), CSV or TXT · Up to 500 rows</p>
-              <a id="bulkSample" href="/api/keylines/bulk-template?unit=mm" download class="batch-sample-link">Download sample Excel</a>
+              <div class="batch-file-meta">
+                <p id="bulkFileHelp" class="batch-file-hint">Excel, CSV or TXT · Up to 500 rows</p>
+                <a id="bulkSample" href="/api/keylines/bulk-template?unit=mm" download class="batch-sample-link">Download sample</a>
+              </div>
               <details class="batch-file-details">
-                <summary>What should my file include?</summary>
+                <summary>File requirements</summary>
                 <p>The first row needs L, W and H column headers. You can also add Job and keyline input ID columns (such as notch or strapDiameter). CSV and TXT files can be comma- or tab-delimited. Use the selected units; blank optional inputs use your saved settings or keyline defaults.</p>
               </details>
             </div>
           </div>
 
           <fieldset class="batch-output">
-            <legend>3. Choose your PDF format</legend>
+            <legend>PDF format</legend>
             <div class="batch-output-options">
               <label class="batch-output-option">
                 <input type="radio" name="bulkOutput" value="combined" checked />
@@ -209,14 +208,17 @@
             </div>
           </fieldset>
 
-          <button id="bulkGenerate" type="button" class="btn btn-primary batch-generate-button">Generate PDFs</button>
-          <p id="bulkStatus" role="status" aria-live="polite" class="batch-status"></p>
+          <div class="batch-action-row">
+            <p id="bulkStatus" role="status" aria-live="polite" class="batch-status"></p>
+            <button id="bulkGenerate" type="button" class="btn btn-primary batch-generate-button">Generate PDFs</button>
+          </div>
         </div>
       </section>
+
       </aside>
 
       <section class="min-w-0 lg:sticky lg:top-4">
-      <div id="error" hidden class="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 ring-1 ring-red-200"></div>
+      <div id="error" hidden style="display:none" class="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 ring-1 ring-red-200"></div>
       <div class="relative">
         <div data-tour="zoom-tools" class="absolute bottom-3 right-3 z-10 flex items-center gap-0.5 rounded-lg border border-slate-200 bg-white/95 p-1 text-slate-700 shadow-sm">
           <button id="zoomOut" type="button" class="tool" title="Zoom out (-)" aria-label="Zoom out">
