@@ -2592,7 +2592,6 @@ function updateBarcodeFormatDefaults() {
   const format = barcodeFormats.find((entry) => entry.bcid === $("barcodeFormat").value);
   if (!format) return;
   $("barcodeFormatHint").textContent = `Example: ${format.example}`;
-  $("barcodeGenerate").disabled = false;
   updateBarcodeInputGuidance();
 }
 
@@ -2629,7 +2628,6 @@ async function loadBarcodeCatalog() {
       $("barcodeCatalogStatus").textContent =
         friendlyBarcodeError(error instanceof Error ? error.message : "");
       $("barcodeFormat").disabled = true;
-      $("barcodeGenerate").disabled = true;
     } finally {
       barcodeCatalogRequest = null;
     }
@@ -2898,7 +2896,6 @@ function initializeBarcodeGenerator() {
     (id) => $(id).addEventListener("change", () => queueBarcodePreview()),
   );
   $("barcodeTextFont").addEventListener("change", () => queueBarcodePreview());
-  $("barcodeGenerate").addEventListener("click", () => queueBarcodePreview(0));
   $("barcodeDownloadSvg").addEventListener("click", () => {
     void downloadBarcode("svg");
   });
