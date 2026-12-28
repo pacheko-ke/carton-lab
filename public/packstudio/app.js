@@ -299,6 +299,7 @@ window.addEventListener("message", (event) => {
 // { keylineId: { inputId: "text" } }
 let kvals = {};
 let savedBookmarks = [];
+let bookmarkDataReady = false;
 let bookmarkSaving = false;
 
 function todayISO() {
@@ -482,7 +483,7 @@ function renderBookmarks(bookmarks) {
 function updateBookmarkButton() {
   const keylineId = $("boxType").value;
   const alreadyBookmarked = savedBookmarks.some((bookmark) => bookmark.keylineId === keylineId);
-  $("addBookmark").disabled = bookmarkSaving || alreadyBookmarked;
+  $("addBookmark").disabled = !bookmarkDataReady || bookmarkSaving || alreadyBookmarked;
   $("addBookmark").title = alreadyBookmarked ? "Keyline already bookmarked" : "Bookmark current keyline";
   $("addBookmark").setAttribute(
     "aria-label",
@@ -780,6 +781,7 @@ const KEYLINE_CATEGORY_ORDER = ["RSC", "Pizza", "Chicken Box", "Slotted Boxes", 
 const FREE_KEYLINE_CATEGORIES = new Set(["RSC", "Pizza", "Chicken Box"]);
 const LOCKED_KEYLINES = {};
 const keylineThumbnailCache = new Map();
+let keylinePickerGeneration = 0;
 let activeKeylineCategory = "RSC";
 
 function createPremiumBadge() {
@@ -953,8 +955,17 @@ function createKeylinePreview(id, def, locked) {
   if (locked) return createLockedKeylinePreview();
 
   const preview = document.createElement("span");
-  preview.className = "keyline-choice-preview";
+  preview.className = "keyline-choice-preview keyline-choice-preview-pending";
   preview.setAttribute("aria-hidden", "true");
+  const skeleton = document.createElement("span");
+  skeleton.className = "keyline-preview-skeleton";
+  preview.appendChild(skeleton);
+  return preview;
+}
+
+function renderKeylinePreview(preview, id, def) {
+  if (!preview.isConnected) return;
+
   const image = document.createElement("img");
   image.className = "keyline-choice-thumbnail";
   image.alt = "";
@@ -965,19 +976,58 @@ function createKeylinePreview(id, def, locked) {
   try {
     const svg = keylineThumbnailSvg(id, def);
     image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-    preview.appendChild(image);
+    preview.classList.remove("keyline-choice-preview-pending");
+    preview.replaceChildren(image);
   } catch (error) {
     console.error(`Could not render a preview for keyline "${id}":`, error);
     preview.classList.add("keyline-choice-preview-unavailable");
+    preview.classList.remove("keyline-choice-preview-pending");
     preview.textContent = "Preview unavailable";
   }
-  return preview;
+}
+
+function scheduleKeylinePreviews(tasks, generation) {
+  let index = 0;
+  const finish = () => {
+    if (generation === keylinePickerGeneration) {
+      $("keylineChoices").removeAttribute("aria-busy");
+    }
+  };
+  const renderNext = () => {
+    if (generation !== keylinePickerGeneration) return;
+    if (index >= tasks.length) {
+      finish();
+      return;
+    }
+    renderKeylinePreview(...tasks[index]);
+    index += 1;
+    if (index < tasks.length) {
+      if (typeof window.requestIdleCallback === "function") {
+        window.requestIdleCallback(renderNext, { timeout: 200 });
+      } else {
+        window.setTimeout(renderNext, 32);
+      }
+    } else {
+      finish();
+    }
+  };
+
+  if (!tasks.length) {
+    finish();
+    return;
+  }
+  if (typeof window.requestIdleCallback === "function") {
+    window.requestIdleCallback(renderNext, { timeout: 200 });
+  } else {
+    window.setTimeout(renderNext, 32);
+  }
 }
 
 function renderKeylinePicker() {
   const tabs = $("keylineTabs");
   const choices = $("keylineChoices");
   if (!tabs || !choices) return;
+  const generation = ++keylinePickerGeneration;
 
   const { groups, order } = keylineGroups();
   const selectedType = $("boxType").value || "rsc";
@@ -985,6 +1035,7 @@ function renderKeylinePicker() {
   if (!groups.has(activeKeylineCategory)) activeKeylineCategory = "RSC";
   choices.classList.toggle("keyline-choices-flower", activeKeylineCategory === "Flower");
   choices.classList.toggle("keyline-choices-slotted", activeKeylineCategory === "Slotted Boxes");
+  choices.setAttribute("aria-busy", "true");
 
   tabs.replaceChildren();
   const tabButtons = [];
@@ -1033,6 +1084,7 @@ function renderKeylinePicker() {
   heading.className = "keyline-choice-heading";
   heading.textContent = `${keylineCategoryLabel(activeKeylineCategory)} keylines`;
   choices.appendChild(heading);
+  const previewTasks = [];
   ids.forEach((id) => {
     const def = id === "rsc"
       ? { id, name: "RSC" }
@@ -1048,7 +1100,9 @@ function renderKeylinePicker() {
       button.setAttribute("aria-label", `${def.name || id}, Premium keyline`);
     }
 
-    button.appendChild(createKeylinePreview(id, def, locked));
+    const preview = createKeylinePreview(id, def, locked);
+    button.appendChild(preview);
+    if (!locked) previewTasks.push([preview, id, def]);
     const label = document.createElement("span");
     label.className = "keyline-choice-label";
     const name = document.createElement("span");
@@ -1060,9 +1114,27 @@ function renderKeylinePicker() {
     button.addEventListener("click", () => selectKeyline(id));
     choices.appendChild(button);
   });
+  previewTasks.sort(
+    ([, leftId], [, rightId]) =>
+      Number(rightId === selectedType) - Number(leftId === selectedType),
+  );
+  scheduleKeylinePreviews(previewTasks, generation);
+}
+
+function hideKeylineLoading() {
+  const loader = $("keylineLoading");
+  if (loader) loader.hidden = true;
+}
+
+function hideEngineLoading() {
+  hideKeylineLoading();
+  const loader = $("previewLoading");
+  if (loader) loader.hidden = true;
+  $("preview").removeAttribute("aria-busy");
 }
 
 function showError(msg) {
+  hideEngineLoading();
   const err = $("error");
   err.textContent = msg;
   err.hidden = false;
@@ -2585,29 +2657,14 @@ async function init() {
     });
   }
   const accountControls = $("appAccountControls");
-  window.addEventListener("offline", () => {
-    accountControls.hidden = true;
-    updateOfflineStatus("Offline · changes are saved on this device.");
-  });
-  window.addEventListener("online", () => {
-    accountControls.hidden =
-      offlineShell || usingOfflineCatalog ||
-      (window.PACKSTUDIO_PLAN !== "free" && window.PACKSTUDIO_PLAN !== "premium");
-    if (offlineState.pending.length) syncPendingChanges();
-    else updateOfflineStatus("Online.");
-  });
-  await profileReady;
-  void checkAccountSession();
-  window.setInterval(checkAccountSession, 10 * 60 * 1000);
-  window.addEventListener("online", checkAccountSession);
-  window.addEventListener("focus", checkAccountSession);
   updateOfflineStatus(navigator.onLine ? "" : "Offline · changes are saved on this device.");
-  // Fetch only the definitions permitted by the server-verified account plan.
   let loadErrors = [];
+  let catalogLoadedOnline = false;
   try {
     loadErrors = await loadKeylines("/api/keylines");
-    cacheOnlineCatalog();
+    catalogLoadedOnline = true;
   } catch (error) {
+    await profileReady;
     if ((!navigator.onLine || error instanceof TypeError) && restoreOfflineCatalog()) {
       usingOfflineCatalog = true;
       updateOfflineStatus("Offline · using your last synced Studio data.");
@@ -2623,12 +2680,53 @@ async function init() {
   const plan = window.PACKSTUDIO_PLAN;
   const trialActive = window.PACKSTUDIO_TRIAL_ACTIVE === true;
   premiumFeaturesEnabled = plan === "premium";
+
+  loadInputs();
+  fillBulkKeylineOptions();
+  $("bulkGenerate").addEventListener("click", generateBulkKeylines);
+  $("bulkSample").addEventListener("click", (event) => {
+    event.currentTarget.href = `/api/keylines/bulk-template?unit=${encodeURIComponent($("unit").value)}`;
+  });
+  applyPremiumFeatureAccess();
+  if (!Object.prototype.hasOwnProperty.call(KEYLINES, $("boxType").value)) $("boxType").value = "rsc";
+  activeKeylineCategory = keylineCategoryFor($("boxType").value);
+  renderKeylinePicker();
+  hideKeylineLoading();
+  await new Promise((resolve) =>
+    window.requestAnimationFrame(() => window.setTimeout(resolve, 0)),
+  );
+  $("gridSpacing").value = $("unit").value === "in" ? (10 / 25.4).toFixed(3) : "10";
+  $("date").value = todayISO(); // date is never persisted: always starts as today
+  lastUnit = $("unit").value;
+  applyKeylineDefaults($("boxType").value);
+  buildKeylineInputs();
+  render(true);
+  hideEngineLoading();
+  await profileReady;
+  if (catalogLoadedOnline) cacheOnlineCatalog();
+
   if (typeof window.PACKSTUDIO_TRIAL_ENDS_AT === "string") {
     const expiresIn = Date.parse(window.PACKSTUDIO_TRIAL_ENDS_AT) - Date.now();
     if (Number.isFinite(expiresIn) && expiresIn > 0) {
       window.setTimeout(() => window.location.reload(), expiresIn);
     }
   }
+  window.addEventListener("offline", () => {
+    accountControls.hidden = true;
+    updateOfflineStatus("Offline · changes are saved on this device.");
+  });
+  window.addEventListener("online", () => {
+    accountControls.hidden =
+      offlineShell || usingOfflineCatalog ||
+      (window.PACKSTUDIO_PLAN !== "free" && window.PACKSTUDIO_PLAN !== "premium");
+    if (offlineState.pending.length) syncPendingChanges();
+    else updateOfflineStatus("Online.");
+  });
+  void checkAccountSession();
+  window.setInterval(checkAccountSession, 10 * 60 * 1000);
+  window.addEventListener("online", checkAccountSession);
+  window.addEventListener("focus", checkAccountSession);
+  updateOfflineStatus(navigator.onLine ? "" : "Offline · changes are saved on this device.");
   if (plan === "free" || plan === "premium") {
     accountControls.hidden = offlineShell || usingOfflineCatalog || !navigator.onLine;
     $("appAccountPlanLabel").textContent =
@@ -2657,23 +2755,6 @@ async function init() {
       );
     });
   }
-
-  loadInputs();
-  fillBulkKeylineOptions();
-  $("bulkGenerate").addEventListener("click", generateBulkKeylines);
-  $("bulkSample").addEventListener("click", (event) => {
-    event.currentTarget.href = `/api/keylines/bulk-template?unit=${encodeURIComponent($("unit").value)}`;
-  });
-  applyPremiumFeatureAccess();
-  if (!Object.prototype.hasOwnProperty.call(KEYLINES, $("boxType").value)) $("boxType").value = "rsc";
-  activeKeylineCategory = keylineCategoryFor($("boxType").value);
-  renderKeylinePicker();
-  $("gridSpacing").value = $("unit").value === "in" ? (10 / 25.4).toFixed(3) : "10";
-  $("date").value = todayISO(); // date is never persisted: always starts as today
-  lastUnit = $("unit").value;
-  applyKeylineDefaults($("boxType").value);
-  buildKeylineInputs();
-  render(true);
   window.PackStudioJobSheet.initializeJobSheet(jobSheetStudioContext);
   try {
     await loadBookmarks();
@@ -2690,6 +2771,8 @@ async function init() {
       $("bookmarkStatus").textContent = error.message || "Could not load bookmarks.";
     }
   }
+  bookmarkDataReady = true;
+  updateBookmarkButton();
   if (loadErrors.length) console.warn("Keyline definitions not loaded:", loadErrors);
   if (navigator.onLine && offlineState.pending.length) syncPendingChanges();
 }

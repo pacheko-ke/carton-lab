@@ -38,7 +38,12 @@
       <details class="card" data-tour="box-type" open>
         <summary class="card-title"><span role="heading" aria-level="2">Box type</span></summary>
         <div id="keylineTabs" class="keyline-tabs" role="tablist" aria-label="Keyline categories"></div>
-        <div id="keylineChoices" class="keyline-choices" role="tabpanel" aria-live="polite"></div>
+        <div id="keylineChoices" class="keyline-choices" role="tabpanel" aria-live="polite" aria-busy="true"></div>
+        <div id="keylineLoading" class="engine-section-loading" role="status" aria-live="polite">
+          <img src="/packstudio-symbol.png" alt="" class="engine-loading-box" />
+          <span>Loading engine</span>
+          <span class="engine-loading-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+        </div>
         <input id="boxType" type="hidden" value="rsc" aria-hidden="true" />
       </details>
 
@@ -233,7 +238,7 @@
           <button id="zoomActual" type="button" class="tool !w-auto px-1.5 text-xs font-semibold" title="Actual size, 1:1 (1)" aria-label="Actual size">1:1</button>
         </div>
         <div class="artboard-actions">
-          <button id="addBookmark" type="button" class="artboard-bookmark-button" data-tour="bookmark" title="Bookmark current keyline" aria-label="Bookmark current keyline">
+          <button id="addBookmark" type="button" class="artboard-bookmark-button" data-tour="bookmark" title="Bookmark current keyline" aria-label="Bookmark current keyline" disabled>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4.5a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v16l-6-3.5-6 3.5v-16Z"/></svg>
           </button>
           <button id="carton3dOpen" type="button" class="carton3d-launch" aria-controls="carton3dViewer" aria-expanded="false" disabled>
@@ -263,7 +268,13 @@
           <label title="Show or hide the drawing grid"><input id="showGrid" type="checkbox" checked> Grid</label>
           <label title="Grid spacing in the selected unit">Step <input id="gridSpacing" type="number" min="0.01" step="any" value="1"></label>
         </div>
-        <div id="preview" data-tour="preview" tabindex="0" aria-label="Keyline preview" class="relative h-[calc(100vh-7rem)] min-h-[420px] cursor-grab touch-none select-none overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-brand/40 active:cursor-grabbing dark:border-slate-700 [&_svg]:block [&_svg]:h-full [&_svg]:w-full"></div>
+        <div id="preview" data-tour="preview" tabindex="0" aria-label="Keyline preview" aria-busy="true" class="relative h-[calc(100vh-7rem)] min-h-[420px] cursor-grab touch-none select-none overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-brand/40 active:cursor-grabbing dark:border-slate-700 [&_svg]:block [&_svg]:h-full [&_svg]:w-full">
+          <div id="previewLoading" class="engine-section-loading engine-preview-loading" role="status" aria-live="polite">
+            <img src="/packstudio-symbol.png" alt="" class="engine-loading-box" />
+            <span>Loading engine</span>
+            <span class="engine-loading-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+          </div>
+        </div>
       </div>
       </section>
     </div>
