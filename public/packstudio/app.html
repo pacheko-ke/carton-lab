@@ -540,7 +540,7 @@
     </div>
   </section>
 
-  <aside id="designerTour" class="designer-tour" role="region" aria-label="Studio quick tour" hidden>
+  <dialog id="designerTour" class="designer-tour" aria-label="Studio quick tour" aria-labelledby="designerTourTitle" aria-describedby="designerTourDescription" aria-modal="false">
     <div class="designer-tour-heading" aria-live="polite" aria-atomic="true">
       <p id="designerTourProgress" class="designer-tour-progress"></p>
       <h2 id="designerTourTitle"></h2>
@@ -553,7 +553,7 @@
         <button id="designerTourNext" type="button" class="designer-tour-primary">Next</button>
       </div>
     </div>
-  </aside>
+  </dialog>
 
   <div id="printArea" hidden aria-hidden="true"></div>
   <script src="core.js"></script>

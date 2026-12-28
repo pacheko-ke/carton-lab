@@ -1119,17 +1119,18 @@ function renderKeylinePicker() {
       Number(rightId === selectedType) - Number(leftId === selectedType),
   );
   scheduleKeylinePreviews(previewTasks, generation);
+  hideKeylineLoading();
 }
 
 function hideKeylineLoading() {
   const loader = $("keylineLoading");
-  if (loader) loader.hidden = true;
+  if (loader) loader.remove();
 }
 
 function hideEngineLoading() {
   hideKeylineLoading();
   const loader = $("previewLoading");
-  if (loader) loader.hidden = true;
+  if (loader) loader.remove();
   $("preview").removeAttribute("aria-busy");
 }
 
@@ -2540,7 +2541,8 @@ function showDesignerTourStep(index) {
 
 function startDesignerTour(returnFocus = false) {
   designerTourReturnFocus = returnFocus;
-  $("designerTour").hidden = false;
+  const tour = $("designerTour");
+  if (!tour.open) tour.show();
   $("designerHelp").setAttribute("aria-expanded", "true");
   showDesignerTourStep(0);
 }
@@ -2548,7 +2550,8 @@ function startDesignerTour(returnFocus = false) {
 function closeDesignerTour() {
   designerTourTargets.forEach((target) => target.classList.remove("designer-tour-highlight"));
   designerTourTargets = [];
-  $("designerTour").hidden = true;
+  const tour = $("designerTour");
+  if (tour.open) tour.close();
   $("designerHelp").setAttribute("aria-expanded", "false");
   try {
     localStorage.setItem(DESIGNER_TOUR_KEY, "dismissed");
@@ -2570,7 +2573,7 @@ function initializeDesignerTour() {
     else showDesignerTourStep(designerTourStep + 1);
   });
   document.addEventListener("keydown", (event) => {
-    if (!$("designerTour").hidden && event.key === "Escape") closeDesignerTour();
+    if ($("designerTour").open && event.key === "Escape") closeDesignerTour();
   });
 
   let dismissed = false;
@@ -2691,7 +2694,6 @@ async function init() {
   if (!Object.prototype.hasOwnProperty.call(KEYLINES, $("boxType").value)) $("boxType").value = "rsc";
   activeKeylineCategory = keylineCategoryFor($("boxType").value);
   renderKeylinePicker();
-  hideKeylineLoading();
   await new Promise((resolve) =>
     window.requestAnimationFrame(() => window.setTimeout(resolve, 0)),
   );
