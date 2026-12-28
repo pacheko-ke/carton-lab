@@ -22,6 +22,26 @@ bwipjs.loadFont(
   "Lora",
   readFileSync(join(barcodeFontsDirectory, "Lora", "Lora.ttf")),
 );
+bwipjs.loadFont(
+  "Carlito",
+  readFileSync(join(barcodeFontsDirectory, "Carlito", "Carlito.ttf")),
+);
+bwipjs.loadFont(
+  "OpenSans",
+  readFileSync(join(barcodeFontsDirectory, "OpenSans", "OpenSans.ttf")),
+);
+bwipjs.loadFont(
+  "Montserrat",
+  readFileSync(join(barcodeFontsDirectory, "Montserrat", "Montserrat.ttf")),
+);
+bwipjs.loadFont(
+  "Tinos",
+  readFileSync(join(barcodeFontsDirectory, "Tinos", "Tinos.ttf")),
+);
+bwipjs.loadFont(
+  "Inconsolata",
+  readFileSync(join(barcodeFontsDirectory, "Inconsolata", "Inconsolata.ttf")),
+);
 
 const formats = new Map(bwipjs.symbolList.map((format) => [format.bcid, format]));
 const noStoreHeaders = { "Cache-Control": "private, no-store" };
@@ -29,6 +49,7 @@ const reservedOptions = new Set([
   "backgroundcolor",
   "barcolor",
   "bcid",
+  "includecheckintext",
   "includetext",
   "scale",
   "text",
@@ -36,11 +57,16 @@ const reservedOptions = new Set([
 ]);
 const supportedTextFonts = new Set([
   "Arimo",
+  "Carlito",
   "Cousine",
+  "Inconsolata",
   "Lora",
+  "Montserrat",
+  "OpenSans",
   "OCR-A",
   "OCR-B",
   "Roboto",
+  "Tinos",
 ]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -278,6 +304,7 @@ export async function POST(request: Request) {
     text,
     scale,
     includetext: includeText,
+    includecheckintext: true,
     textfont: textFont,
     barcolor: barColor,
     backgroundcolor: backgroundColor,
