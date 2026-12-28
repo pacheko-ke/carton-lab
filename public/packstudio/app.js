@@ -28,6 +28,7 @@ const DESIGNER_TOUR_KEY = "packstudio.designer-tour.dismissed.v1";
 const OFFLINE_STORAGE_PREFIX = "packstudio.studio.offline.v1";
 const OFFLINE_ACCOUNT_KEY = "packstudio.studio.last-account.v1";
 const LEGACY_DESIGNER_TOUR_KEY = "cartonlab.designer-tour.dismissed.v1";
+const THEME_STORAGE_KEY = "packstudio.theme.v1";
 const LEGACY_OFFLINE_STORAGE_PREFIX = "cartonlab.studio.offline.v1.";
 const LEGACY_OFFLINE_ACCOUNT_KEY = "cartonlab.studio.last-account.v1";
 const DESIGNER_TOUR_STEPS = [
@@ -3348,6 +3349,42 @@ function selectWorkspaceTab(workspace, moveFocus = false) {
   if (isQr) queueQrPreview(0);
 }
 
+function setStudioTheme(theme, persist = false) {
+  document.documentElement.dataset.theme = theme;
+  const nextTheme = theme === "dark" ? "light" : "dark";
+  const toggle = $("themeToggle");
+  $("themeIconSun").hidden = theme !== "dark";
+  $("themeIconMoon").hidden = theme !== "light";
+  toggle.setAttribute("aria-checked", String(theme === "light"));
+  toggle.title = `Switch to ${nextTheme} mode`;
+
+  if (persist) {
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch (error) {
+      console.error("Could not save the Studio theme preference:", error);
+    }
+  }
+}
+
+function initializeTheme() {
+  let theme = "dark";
+  try {
+    const savedTheme = localStorage.getItem(THEME_STORAGE_KEY);
+    if (savedTheme === "light" || savedTheme === "dark") theme = savedTheme;
+  } catch (error) {
+    console.error("Could not load the Studio theme preference:", error);
+  }
+
+  setStudioTheme(theme);
+  $("themeToggle").addEventListener("click", () => {
+    setStudioTheme(
+      document.documentElement.dataset.theme === "dark" ? "light" : "dark",
+      true,
+    );
+  });
+}
+
 function initializeWorkspaceTabs() {
   const isProductionDashboard =
     new URLSearchParams(window.location.search).get("workspace") === "production";
@@ -3746,6 +3783,7 @@ function initializeCarton3D() {
 }
 
 async function init() {
+  initializeTheme();
   initializeWorkspaceTabs();
   initializeCarton3D();
   initializeDesignerTour();

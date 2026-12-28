@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -9,10 +9,14 @@
 </head>
 <body class="min-h-screen font-sans antialiased">
   <header class="flex items-center gap-3 px-3 pt-5 md:px-6">
-    <img src="/packstudio-symbol.png" alt="PackStudio" class="h-9 w-9" />
+    <img src="/packstudio-icon.png" alt="PackStudio" class="h-9 w-9" />
     <h1 id="appTitle" class="text-xl font-semibold tracking-tight"></h1>
     <button id="designerHelp" type="button" class="designer-help-button" aria-label="Open the Studio quick tour" aria-controls="designerTour" aria-expanded="false" title="Take a quick Studio tour">
       <span aria-hidden="true">?</span> Help
+    </button>
+    <button id="themeToggle" type="button" role="switch" aria-checked="false" class="theme-toggle" aria-label="Color theme" title="Switch to light mode">
+      <svg id="themeIconSun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
+      <svg id="themeIconMoon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><path d="M20.985 12.486A9 9 0 1 1 11.514 3.015c.264-.046.457.247.352.493a6.5 6.5 0 0 0 8.626 8.626c.246-.105.539.088.493.352Z"/></svg>
     </button>
     <p id="offlineStatus" role="status" aria-live="polite" class="ml-auto text-xs text-slate-500 dark:text-slate-400"></p>
     <a id="studioDashboardLink" class="workspace-route-link" href="/studio" target="_top" hidden style="display:none">Back to Studio</a>
