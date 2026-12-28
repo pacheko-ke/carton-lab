@@ -73,8 +73,21 @@ const DESIGNER_TOUR_STEPS = [
   },
   {
     targets: ['[data-tour="bulk-workspace-tab"]'],
+    workspace: "bulk",
     title: "Generate a batch",
     description: "Premium bulk generation accepts Excel, CSV or TXT files with up to 500 rows. Download the sample to see the required columns, then choose one combined PDF or separate PDFs in a ZIP.",
+  },
+  {
+    targets: ["#barcodeTab"],
+    workspace: "barcode",
+    title: "Create barcodes",
+    description: "Encode up to 50 values, one per line, then preview and download barcodes as SVG or PNG.",
+  },
+  {
+    targets: ["#qrTab"],
+    workspace: "qr",
+    title: "Create QR codes",
+    description: "Create QR codes for websites, text or social profiles, then preview and download them as SVG or PNG.",
   },
 ];
 const PLY_DEFAULTS_MM = { 3: { crease: 2, bwadd: 4 }, 5: { crease: 3, bwadd: 6 } };
@@ -3600,6 +3613,7 @@ function showDesignerTourStep(index) {
   const step = DESIGNER_TOUR_STEPS[index];
   if (!step) return;
 
+  selectWorkspaceTab(step.workspace || "designer");
   designerTourTargets.forEach((target) => target.classList.remove("designer-tour-highlight"));
   designerTourStep = index;
   designerTourTargets = step.targets
