@@ -638,7 +638,8 @@ body .batch-eyebrow {
   letter-spacing: 0.12em;
 }
 
-body .batch-heading h2 {
+body .batch-heading h2,
+body .barcode-heading h2 {
   margin: 0;
   color: #e8f0f8;
   font-size: clamp(1.5rem, 3vw, 2rem);
@@ -933,14 +934,6 @@ body .barcode-preview-heading {
 
 body .barcode-heading {
   margin-bottom: 0.5rem;
-}
-
-body .barcode-heading h2 {
-  margin: 0;
-  color: #e8f0f8;
-  font-size: clamp(1.5rem, 3vw, 2rem);
-  font-weight: 700;
-  letter-spacing: -0.025em;
 }
 
 body .barcode-heading > div > p:last-child,
