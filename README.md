@@ -12,6 +12,15 @@ reopen at `/studio` or `/app` offline; offline bookmark additions and removals
 are queued and synced to that account when the Studio is online again. Bulk spreadsheet
 processing, account changes, and other server-backed actions still require a
 connection.
+The Barcode generator loads its supported format catalog on demand and uses the
+server to render standalone SVG or PNG files, so barcode creation requires a
+connection. Enter one barcode value per line to create a batch of up to 50;
+multiple downloads are provided as ZIP archives. Human-readable barcode text
+can use Arial-compatible (Arimo), Roboto, Lora, Courier New-compatible
+(Cousine), OCR-A, or OCR-B fonts. Known fixed-length formats show an input
+pattern and check-digit guidance without altering entered values; other
+formats retain encoder validation. Downloaded barcode files use the encoded
+data as their filename.
 
 The `/login` and `/signup` pages support Google OAuth. Passwordless email
 sign-in with a one-time verification code is disabled by default; set

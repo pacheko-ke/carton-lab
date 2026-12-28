@@ -28,7 +28,8 @@
   <main id="studioWorkspaceMain" class="px-3 py-5 md:px-6">
     <nav id="workspaceTabs" class="workspace-tabs" role="tablist" aria-label="Studio workspace">
       <button id="designerTab" class="workspace-tab" type="button" role="tab" aria-selected="true" aria-controls="studioSidebar" tabindex="0">Studio</button>
-      <button id="bulkTab" class="workspace-tab" type="button" role="tab" aria-selected="false" aria-controls="bulkWorkspace" tabindex="-1" data-tour="bulk-workspace-tab">Bulk generate</button>
+      <button id="bulkTab" class="workspace-tab" type="button" role="tab" aria-selected="false" aria-controls="bulkWorkspace" tabindex="-1" data-tour="bulk-workspace-tab">Bulk generate keylines</button>
+      <button id="barcodeTab" class="workspace-tab" type="button" role="tab" aria-selected="false" aria-controls="barcodeWorkspace" tabindex="-1">Barcode generator</button>
     </nav>
 
     <div id="workspaceLayout" class="grid items-start gap-5 lg:grid-cols-[340px_minmax(0,1fr)]">
@@ -278,6 +279,80 @@
       </div>
       </section>
     </div>
+
+    <section id="barcodeWorkspace" class="barcode-workspace" role="tabpanel" aria-labelledby="barcodeTab" hidden style="display:none">
+      <header class="barcode-heading">
+        <div>
+          <h2>Generate Barcodes</h2>
+        </div>
+        <div class="barcode-catalog-tools">
+          <p id="barcodeCatalogStatus" class="barcode-status" role="status" aria-live="polite" hidden></p>
+        </div>
+      </header>
+
+      <div class="barcode-grid">
+        <section class="barcode-card barcode-settings-sidebar" aria-labelledby="barcodeSettingsTitle">
+          <h3 id="barcodeSettingsTitle">Set up your barcode</h3>
+          <label class="field" for="barcodeFormat">Barcode format
+            <select id="barcodeFormat" class="input" disabled>
+              <option value="">Loading formats…</option>
+            </select>
+          </label>
+          <label class="field" for="barcodeData">Data to encode - Each line creates a barcode</label>
+          <textarea id="barcodeData" class="input barcode-data" rows="4" maxlength="2048" placeholder="Enter one barcode value per line"></textarea>
+          <p class="barcode-hint">Up to 50 lines; blank lines are ignored.</p>
+          <p id="barcodeInputGuidance" class="barcode-hint" role="status" aria-live="polite"></p>
+          <p id="barcodeFormatHint" class="barcode-hint">Select a format to see its example.</p>
+
+          <label class="field" for="barcodeTextFont">Human-readable text font
+            <select id="barcodeTextFont" class="input">
+              <optgroup label="Sans serif">
+                <option value="Arimo">Arial-compatible (Arimo)</option>
+                <option value="Roboto">Roboto</option>
+              </optgroup>
+              <optgroup label="Serif">
+                <option value="Lora">Lora</option>
+              </optgroup>
+              <optgroup label="Monospace">
+                <option value="Cousine">Courier New-compatible (Cousine)</option>
+              </optgroup>
+              <optgroup label="Barcode">
+                <option value="OCR-A">OCR-A</option>
+                <option value="OCR-B">OCR-B</option>
+              </optgroup>
+            </select>
+          </label>
+
+          <div class="barcode-color-row">
+            <label class="field" for="barcodeBarColor">Bar / code color
+              <input id="barcodeBarColor" type="color" value="#000000" />
+            </label>
+            <label class="field" for="barcodeBackgroundColor">Background color
+              <input id="barcodeBackgroundColor" type="color" value="#ffffff" />
+            </label>
+          </div>
+
+          <button id="barcodeGenerate" type="button" class="btn btn-primary barcode-generate-button" disabled>Generate Barcodes</button>
+        </section>
+
+        <section class="barcode-card barcode-preview-card" aria-labelledby="barcodePreviewTitle">
+          <div class="barcode-preview-heading">
+            <div>
+              <h3 id="barcodePreviewTitle">Preview</h3>
+            </div>
+            <p id="barcodePreviewStatus" class="barcode-status" role="status" aria-live="polite" hidden></p>
+          </div>
+          <div id="barcodePreviewStage" class="barcode-preview-stage">
+            <div id="barcodePreviewGrid" class="barcode-preview-grid" hidden></div>
+          </div>
+          <p id="barcodeError" class="barcode-error" role="alert" hidden></p>
+          <div class="barcode-downloads">
+            <button id="barcodeDownloadSvg" type="button" class="btn btn-secondary" disabled>Download SVG</button>
+            <button id="barcodeDownloadPng" type="button" class="btn btn-secondary" disabled>Download PNG</button>
+          </div>
+        </section>
+      </div>
+    </section>
 
   </main>
 

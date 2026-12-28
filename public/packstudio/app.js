@@ -78,8 +78,17 @@ const DESIGNER_TOUR_STEPS = [
   },
 ];
 const PLY_DEFAULTS_MM = { 3: { crease: 2, bwadd: 4 }, 5: { crease: 3, bwadd: 6 } };
+const MAX_BARCODE_BATCH_SIZE = 50;
+const BARCODE_REQUEST_CONCURRENCY = 4;
 
 let premiumFeaturesEnabled = false;
+let barcodeFormats = [];
+let barcodeCatalogRequest = null;
+let barcodeRenderTimer = null;
+let barcodeRequestId = 0;
+let barcodeRequestController = null;
+let barcodePreviewUrls = [];
+let barcodePreviewItems = [];
 let lastUnit = "mm";
 let current = null; // { model }
 let creatorProfile = {
@@ -2163,7 +2172,7 @@ function zipCrc32(bytes) {
   return (crc ^ 0xffffffff) >>> 0;
 }
 
-function createPdfZip(files) {
+function createZip(files) {
   const encoder = new TextEncoder();
   const localParts = [];
   const centralParts = [];
@@ -2171,7 +2180,7 @@ function createPdfZip(files) {
   let centralSize = 0;
   files.forEach(({ name, content }) => {
     const filename = encoder.encode(name);
-    const data = encoder.encode(content);
+    const data = content instanceof Uint8Array ? content : encoder.encode(content);
     const crc = zipCrc32(data);
     const local = new Uint8Array(30 + filename.length);
     const localView = new DataView(local.buffer);
@@ -2243,25 +2252,689 @@ function fillBulkKeylineOptions() {
   select.value = Array.from(select.options).some((option) => option.value === selected) ? selected : "";
 }
 
+function barcodeRequestBody(output, text = $("barcodeData").value) {
+  return {
+    bcid: $("barcodeFormat").value,
+    text,
+    scale: 2,
+    includeText: true,
+    textFont: $("barcodeTextFont").value,
+    barColor: $("barcodeBarColor").value,
+    backgroundColor: $("barcodeBackgroundColor").value,
+    output,
+  };
+}
+
+function friendlyBarcodeError(message, status = 0) {
+  const value = typeof message === "string" ? message.trim() : "";
+  if (/failed to fetch|networkerror|load failed/i.test(value)) {
+    return "Couldn't connect to the barcode service. Check your connection and try again.";
+  }
+  if (status === 401) return "Please sign in to generate barcodes.";
+  if (status === 403) return "Verify your email to generate barcodes.";
+  if (status === 413) {
+    return "This barcode is too large to export. Try reducing the scale or shortening the data.";
+  }
+  if (status >= 500) {
+    return "The barcode service is temporarily unavailable. Please try again shortly.";
+  }
+
+  const bwippError = value.match(/^bwipp\.[^:]+:\s*(.*)$/i);
+  if (bwippError) {
+    return (
+      bwippError[1].trim() ||
+      "This value doesn't match the selected barcode format. Check it and try again."
+    );
+  }
+  if (
+    /^(?:TypeError|ReferenceError|RangeError):|Cannot read properties|is not defined|Unexpected (?:token|end)/i.test(
+      value,
+    )
+  ) {
+    return "The barcode service couldn't process this request. Check the data and try again.";
+  }
+  if (value) return value;
+  if (status === 422) {
+    return "This value doesn't match the selected barcode format. Check its requirements and try again.";
+  }
+  if (status === 404) {
+    return "The barcode service could not be reached. Reload the page and try again.";
+  }
+  return "The barcode couldn't be generated. Check the data and try again.";
+}
+
+function setBarcodeError(message) {
+  const error = $("barcodeError");
+  error.textContent = message;
+  error.hidden = !message;
+}
+
+function setBarcodePreviewStatus(message) {
+  const status = $("barcodePreviewStatus");
+  status.textContent = message;
+  status.hidden = !message;
+}
+
+function setBarcodeDownloadsEnabled(enabled) {
+  $("barcodeDownloadSvg").disabled = !enabled;
+  $("barcodeDownloadPng").disabled = !enabled;
+  const itemCount = barcodePreviewItems.length
+    ? barcodePreviewItems.filter((item) => item.blob).length
+    : getBarcodeDataLines().length;
+  const isBatch = itemCount > 1;
+  $("barcodeDownloadSvg").textContent = isBatch
+    ? "Download SVGs (ZIP)"
+    : "Download SVG";
+  $("barcodeDownloadPng").textContent = isBatch
+    ? "Download PNGs (ZIP)"
+    : "Download PNG";
+}
+
+function clearBarcodePreview() {
+  barcodePreviewUrls.forEach((url) => URL.revokeObjectURL(url));
+  barcodePreviewUrls = [];
+  barcodePreviewItems = [];
+  $("barcodePreviewGrid").replaceChildren();
+  $("barcodePreviewGrid").hidden = true;
+  setBarcodeDownloadsEnabled(false);
+}
+
+function getBarcodeDataLines() {
+  return $("barcodeData").value
+    .split(/\r?\n/)
+    .filter((line) => line.trim().length > 0);
+}
+
+const BARCODE_INPUT_RULES = {
+  ean2: { type: "digits", length: 2, pattern: "2 digits" },
+  ean5: { type: "digits", length: 5, pattern: "5 digits" },
+  ean8: { type: "gtin", length: 8, pattern: "8 digits with a valid check digit" },
+  ean13: { type: "gtin", length: 13, pattern: "13 digits with a valid check digit" },
+  upca: { type: "gtin", length: 12, pattern: "12 digits with a valid check digit" },
+  upce: { type: "upce", length: 8, pattern: "8 digits; number system 0 or 1; valid check digit" },
+  ean14: { type: "gtin", length: 14, pattern: "14 digits with a valid check digit" },
+  itf14: { type: "gtin", length: 14, pattern: "14 digits with a valid check digit" },
+  sscc18: { type: "gtin", length: 18, pattern: "18 digits with a valid check digit" },
+  isbn: { type: "isbn", pattern: "ISBN-10 or ISBN-13 with a valid check digit" },
+  issn: { type: "issn", pattern: "7 digits followed by a valid check digit (digit or X)" },
+  ean8composite: { type: "gtin", length: 8, composite: true, pattern: "8-digit EAN-8, then | and composite data" },
+  ean13composite: { type: "gtin", length: 13, composite: true, pattern: "13-digit EAN-13, then | and composite data" },
+  upcacomposite: { type: "gtin", length: 12, composite: true, pattern: "12-digit UPC-A, then | and composite data" },
+  upcecomposite: { type: "upce", length: 8, composite: true, pattern: "8-digit UPC-E, then | and composite data" },
+};
+const GS1_DATABAR_FORMATS = new Set([
+  "databaromni",
+  "databarstacked",
+  "databarstackedomni",
+  "databartruncated",
+  "databarlimited",
+  "databarexpanded",
+  "databarexpandedstacked",
+  "databaromnicomposite",
+  "databarstackedcomposite",
+  "databarstackedomnicomposite",
+  "databartruncatedcomposite",
+  "databarlimitedcomposite",
+  "databarexpandedcomposite",
+  "databarexpandedstackedcomposite",
+]);
+
+function calculateGtinCheckDigit(digits) {
+  const sum = Array.from(digits).reverse().reduce(
+    (total, digit, index) => total + Number(digit) * (index % 2 === 0 ? 3 : 1),
+    0,
+  );
+  return String((10 - (sum % 10)) % 10);
+}
+
+function getExpectedUpceCheckDigit(value) {
+  const numberSystem = value[0];
+  const body = value.slice(1, 7);
+  const lastDigit = Number(body[5]);
+  if (numberSystem !== "0" && numberSystem !== "1") return null;
+
+  let upcBody;
+  if (lastDigit <= 2) {
+    upcBody = `${numberSystem}${body.slice(0, 2)}${body[5]}0000${body.slice(2, 5)}`;
+  } else if (lastDigit === 3) {
+    upcBody = `${numberSystem}${body.slice(0, 3)}00000${body.slice(3, 5)}`;
+  } else if (lastDigit === 4) {
+    upcBody = `${numberSystem}${body.slice(0, 4)}00000${body[4]}`;
+  } else {
+    upcBody = `${numberSystem}${body.slice(0, 5)}0000${body[5]}`;
+  }
+  return calculateGtinCheckDigit(upcBody);
+}
+
+function validateBarcodeInputLine(bcid, line) {
+  const rule = BARCODE_INPUT_RULES[bcid] ||
+    (GS1_DATABAR_FORMATS.has(bcid)
+      ? {
+          type: "gs1gtin",
+          length: 14,
+          pattern: "GS1 AI (01) followed by a 14-digit GTIN with a valid check digit",
+          composite: bcid.endsWith("composite"),
+        }
+      : null);
+  if (!rule) return null;
+
+  let primary = line.trim();
+  if (rule.composite) {
+    const separator = primary.indexOf("|");
+    if (separator < 0 || !primary.slice(separator + 1).trim()) {
+      return "Add | and the composite data after the primary barcode value.";
+    }
+    primary = primary.slice(0, separator).trim();
+  }
+
+  let value;
+  if (rule.type === "isbn" || rule.type === "issn") {
+    value = primary.split(/\s+/, 1)[0].replace(/-/g, "").toUpperCase();
+  } else if (rule.type === "gs1gtin") {
+    const compact = primary.replace(/\s+/g, "");
+    const match = compact.match(/^(?:\(01\)|01)(\d{14})/);
+    if (!match) return `Expected ${rule.pattern}.`;
+    value = match[1];
+  } else {
+    value = primary
+      .replace(/^\((?:00|01)\)\s*/i, "")
+      .replace(/[\s-]/g, "")
+      .toUpperCase();
+  }
+
+  if (rule.type === "isbn") {
+    if (/^\d{13}$/.test(value)) {
+      const expected = calculateGtinCheckDigit(value.slice(0, 12));
+      return value[12] === expected ? null : `The ISBN check digit should be ${expected}.`;
+    }
+    if (/^\d{9}[\dX]$/.test(value)) {
+      const sum = Array.from(value.slice(0, 9)).reduce(
+        (total, digit, index) => total + Number(digit) * (10 - index),
+        0,
+      );
+      const remainder = (11 - (sum % 11)) % 11;
+      const expected = remainder === 10 ? "X" : String(remainder);
+      return value[9] === expected ? null : `The ISBN check digit should be ${expected}.`;
+    }
+    return "Enter a 10-character ISBN-10 or 13-digit ISBN-13 with a valid check digit.";
+  }
+
+  if (rule.type === "issn") {
+    if (!/^\d{7}[\dX]$/.test(value)) {
+      return "Enter 7 ISSN digits followed by a check digit from 0 to 9 or X.";
+    }
+    const sum = Array.from(value.slice(0, 7)).reduce(
+      (total, digit, index) => total + Number(digit) * (8 - index),
+      0,
+    );
+    const remainder = (11 - (sum % 11)) % 11;
+    const expected = remainder === 10 ? "X" : String(remainder);
+    return value[7] === expected ? null : `The ISSN check digit should be ${expected}.`;
+  }
+
+  if (!/^\d+$/.test(value)) return `Use digits only. Expected ${rule.pattern}.`;
+  if (value.length !== rule.length) {
+    return `Expected ${rule.pattern}; this value has ${value.length} digits.`;
+  }
+  if (rule.type === "digits") return null;
+  if (rule.type === "upce") {
+    const expected = getExpectedUpceCheckDigit(value);
+    if (expected === null) return "UPC-E must start with number system 0 or 1.";
+    return value[7] === expected ? null : `The UPC-E check digit should be ${expected}.`;
+  }
+
+  const expected = calculateGtinCheckDigit(value.slice(0, -1));
+  return value[value.length - 1] === expected
+    ? null
+    : `The check digit should be ${expected}.`;
+}
+
+function updateBarcodeInputGuidance() {
+  const guidance = $("barcodeInputGuidance");
+  const bcid = $("barcodeFormat").value;
+  const rule = BARCODE_INPUT_RULES[bcid] ||
+    (GS1_DATABAR_FORMATS.has(bcid)
+      ? {
+          pattern: "GS1 AI (01) followed by a 14-digit GTIN with a valid check digit",
+        }
+      : null);
+  if (!rule) {
+    guidance.dataset.state = "neutral";
+    guidance.textContent = "No fixed input pattern for this format. Use the example above; barcode errors will identify invalid data.";
+    return;
+  }
+
+  const lines = getBarcodeDataLines();
+  if (!lines.length) {
+    guidance.dataset.state = "neutral";
+    guidance.textContent = `Expected pattern: ${rule.pattern}.`;
+    return;
+  }
+
+  const errors = lines
+    .map((line, index) => ({
+      index: index + 1,
+      error: validateBarcodeInputLine(bcid, line),
+    }))
+    .filter((entry) => entry.error);
+  if (errors.length) {
+    guidance.dataset.state = "invalid";
+    const details = errors
+      .slice(0, 3)
+      .map((entry) => `Value ${entry.index}: ${entry.error}`)
+      .join(" ");
+    guidance.textContent = errors.length > 3
+      ? `${details} ${errors.length - 3} more value${errors.length === 4 ? "" : "s"} need attention.`
+      : details;
+    return;
+  }
+
+  guidance.dataset.state = "valid";
+  guidance.textContent = `All ${lines.length} value${lines.length === 1 ? "" : "s"} match the expected pattern.`;
+}
+
+function formatBarcodeDisplayData(bcid, text) {
+  const groups = {
+    ean13: [1, 6, 6],
+    ean8: [4, 4],
+    upca: [1, 5, 5, 1],
+    upce: [1, 6, 1],
+    issn: [4, 4],
+  }[bcid];
+  if (!groups) return text;
+  if (bcid === "issn" ? !/^\d{7}[\dX]$/i.test(text) : !/^\d+$/.test(text)) {
+    return text;
+  }
+  if (groups.reduce((sum, size) => sum + size, 0) !== text.length) {
+    return text;
+  }
+
+  let offset = 0;
+  return groups
+    .map((size) => {
+      const group = text.slice(offset, offset + size);
+      offset += size;
+      return group;
+    })
+    .join("-");
+}
+
+function renderBarcodeFormatOptions() {
+  const select = $("barcodeFormat");
+  const selected = select.value;
+  const groups = new Map();
+  barcodeFormats.forEach((format) => {
+    if (!groups.has(format.category)) groups.set(format.category, []);
+    groups.get(format.category).push(format);
+  });
+
+  select.replaceChildren();
+  if (!barcodeFormats.length) {
+    select.disabled = true;
+    return;
+  }
+
+  groups.forEach((formats, category) => {
+    const group = document.createElement("optgroup");
+    group.label = category;
+    formats.forEach((format) => {
+      group.appendChild(new Option(format.description, format.bcid));
+    });
+    select.appendChild(group);
+  });
+  select.disabled = false;
+  select.value = barcodeFormats.some((format) => format.bcid === selected)
+    ? selected
+    : barcodeFormats[0].bcid;
+}
+
+function updateBarcodeFormatDefaults() {
+  const format = barcodeFormats.find((entry) => entry.bcid === $("barcodeFormat").value);
+  if (!format) return;
+  $("barcodeFormatHint").textContent = `Example: ${format.example}`;
+  $("barcodeGenerate").disabled = false;
+  updateBarcodeInputGuidance();
+}
+
+async function loadBarcodeCatalog() {
+  if (barcodeFormats.length || barcodeCatalogRequest) return barcodeCatalogRequest;
+
+  $("barcodeCatalogStatus").hidden = false;
+  $("barcodeCatalogStatus").textContent = "Loading supported barcode formats…";
+  barcodeCatalogRequest = (async () => {
+    try {
+      const response = await fetch("/api/barcodes", { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(
+          friendlyBarcodeError(result.error, response.status),
+        );
+      }
+      if (!Array.isArray(result.formats) || result.formats.length === 0) {
+        throw new Error("The barcode format list is empty.");
+      }
+
+      barcodeFormats = result.formats;
+      renderBarcodeFormatOptions();
+      const initialFormat =
+        barcodeFormats.find((format) => format.bcid === "code128") ||
+        barcodeFormats[0];
+      $("barcodeFormat").value = initialFormat.bcid;
+      $("barcodeData").value = initialFormat.example;
+      updateBarcodeFormatDefaults();
+      $("barcodeCatalogStatus").textContent = "";
+      $("barcodeCatalogStatus").hidden = true;
+      queueBarcodePreview(0);
+    } catch (error) {
+      $("barcodeCatalogStatus").textContent =
+        friendlyBarcodeError(error instanceof Error ? error.message : "");
+      $("barcodeFormat").disabled = true;
+      $("barcodeGenerate").disabled = true;
+    } finally {
+      barcodeCatalogRequest = null;
+    }
+  })();
+  return barcodeCatalogRequest;
+}
+
+function queueBarcodePreview(delay = 350) {
+  clearTimeout(barcodeRenderTimer);
+  if (barcodeRequestController) barcodeRequestController.abort();
+  const requestId = ++barcodeRequestId;
+  clearBarcodePreview();
+  setBarcodeError("");
+
+  const lines = getBarcodeDataLines();
+  if (!lines.length) {
+    setBarcodePreviewStatus("");
+    return;
+  }
+  if (lines.length > MAX_BARCODE_BATCH_SIZE) {
+    setBarcodeError(`Enter no more than ${MAX_BARCODE_BATCH_SIZE} barcode lines at once.`);
+    setBarcodePreviewStatus("Too many barcodes to preview.");
+    return;
+  }
+  setBarcodePreviewStatus(lines.length === 1
+    ? "Updating preview…"
+    : `Preparing ${lines.length} barcode previews…`);
+  barcodeRenderTimer = window.setTimeout(
+    () => void renderBarcodePreview(requestId),
+    delay,
+  );
+}
+
+async function barcodeResponseError(response) {
+  let message = "";
+  try {
+    const result = await response.json();
+    if (typeof result.error === "string") message = result.error;
+  } catch (_) {
+    message = "";
+  }
+  return friendlyBarcodeError(message, response.status);
+}
+
+async function mapBarcodeItems(items, mapper) {
+  const results = new Array(items.length);
+  let nextIndex = 0;
+  const worker = async () => {
+    while (nextIndex < items.length) {
+      const index = nextIndex++;
+      results[index] = await mapper(items[index], index);
+    }
+  };
+  await Promise.all(
+    Array.from(
+      { length: Math.min(BARCODE_REQUEST_CONCURRENCY, items.length) },
+      () => worker(),
+    ),
+  );
+  return results;
+}
+
+function createBarcodePreviewItem(item, index) {
+  const card = document.createElement("article");
+  card.className = "barcode-preview-item";
+
+  const label = document.createElement("span");
+  label.className = "barcode-preview-item-label";
+  label.textContent = `Barcode ${index + 1}`;
+  card.appendChild(label);
+
+  if (item.error) {
+    const error = document.createElement("p");
+    error.className = "barcode-preview-item-error";
+    error.textContent = item.error;
+    card.appendChild(error);
+    return card;
+  }
+
+  const image = document.createElement("img");
+  image.alt = `Generated barcode preview ${index + 1}`;
+  const url = URL.createObjectURL(item.blob);
+  barcodePreviewUrls.push(url);
+  image.src = url;
+  card.appendChild(image);
+
+  const formattedData = document.createElement("p");
+  formattedData.className = "barcode-formatted-data";
+  formattedData.textContent = formatBarcodeDisplayData(
+    $("barcodeFormat").value,
+    item.text,
+  );
+  card.appendChild(formattedData);
+  return card;
+}
+
+async function renderBarcodePreview(requestId) {
+  if (requestId !== barcodeRequestId) return;
+  const controller = new AbortController();
+  barcodeRequestController = controller;
+  $("barcodePreviewStage").setAttribute("aria-busy", "true");
+  const lines = getBarcodeDataLines();
+  const baseRequest = barcodeRequestBody("svg", "");
+  let completed = 0;
+  try {
+    const results = await mapBarcodeItems(lines, async (text) => {
+      let result;
+      try {
+        const response = await fetch("/api/barcodes", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...baseRequest, text }),
+          signal: controller.signal,
+        });
+        if (!response.ok) {
+          throw new Error(await barcodeResponseError(response));
+        }
+        result = { text, blob: await response.blob() };
+      } catch (error) {
+        if (controller.signal.aborted) {
+          return { text, error: "" };
+        }
+        result = {
+          text,
+          error: friendlyBarcodeError(error instanceof Error ? error.message : ""),
+        };
+      }
+      completed += 1;
+      if (
+        requestId === barcodeRequestId &&
+        !controller.signal.aborted &&
+        (completed % 5 === 0 || completed === lines.length)
+      ) {
+        setBarcodePreviewStatus(
+          `Generating barcodes (${completed}/${lines.length})…`,
+        );
+      }
+      return result;
+    });
+    if (requestId !== barcodeRequestId || controller.signal.aborted) return;
+
+    barcodePreviewItems = results;
+    const grid = $("barcodePreviewGrid");
+    const fragment = document.createDocumentFragment();
+    results.forEach((item, index) => {
+      fragment.appendChild(createBarcodePreviewItem(item, index));
+    });
+    grid.replaceChildren(fragment);
+    grid.hidden = false;
+
+    const ready = results.filter((item) => item.blob).length;
+    setBarcodePreviewStatus(
+      ready === lines.length
+        ? ""
+        : `${ready} of ${lines.length} barcode${lines.length === 1 ? "" : "s"} ready`,
+    );
+    if (ready < lines.length) {
+      const failed = lines.length - ready;
+      setBarcodeError(
+        `${failed} barcode${failed === 1 ? "" : "s"} could not be generated. See the preview cards for details.`,
+      );
+    } else {
+      setBarcodeError("");
+    }
+    setBarcodeDownloadsEnabled(ready > 0);
+  } catch (error) {
+    if (requestId !== barcodeRequestId || controller.signal.aborted) return;
+    clearBarcodePreview();
+    setBarcodeError(
+      friendlyBarcodeError(error instanceof Error ? error.message : ""),
+    );
+    setBarcodePreviewStatus("Barcode could not be generated.");
+  } finally {
+    if (requestId === barcodeRequestId) {
+      $("barcodePreviewStage").removeAttribute("aria-busy");
+      barcodeRequestController = null;
+    }
+  }
+}
+
+function barcodeDownloadFilename(text, extension, usedNames) {
+  let base = text
+    .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, "-")
+    .trim()
+    .replace(/[. ]+$/g, "");
+  base = Array.from(base).slice(0, 120).join("").replace(/[. ]+$/g, "");
+  if (!base) base = "barcode";
+  if (/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(base)) {
+    base = `_${base}`;
+  }
+
+  let filename = `${base}.${extension}`;
+  let duplicate = 2;
+  while (usedNames.has(filename.toLowerCase())) {
+    filename = `${base}-${duplicate}.${extension}`;
+    duplicate += 1;
+  }
+  usedNames.add(filename.toLowerCase());
+  return filename;
+}
+
+async function downloadBarcode(extension) {
+  const items = barcodePreviewItems.filter((item) => item.blob);
+  if (!items.length) return;
+
+  const requestId = barcodeRequestId;
+  setBarcodeDownloadsEnabled(false);
+  try {
+    const format = $("barcodeFormat").value;
+    const baseRequest = barcodeRequestBody("png", "");
+    const usedNames = new Set();
+    const files = await mapBarcodeItems(items, async (item) => {
+      const name = barcodeDownloadFilename(item.text, extension, usedNames);
+      if (extension === "svg") {
+        return { name, content: await item.blob.text() };
+      }
+
+      const response = await fetch("/api/barcodes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...baseRequest, text: item.text }),
+      });
+      if (!response.ok) throw new Error(await barcodeResponseError(response));
+      return { name, content: new Uint8Array(await response.arrayBuffer()) };
+    });
+    if (requestId !== barcodeRequestId) return;
+
+    if (files.length === 1) {
+      download(
+        files[0].name,
+        files[0].content,
+        extension === "svg" ? "image/svg+xml" : "image/png",
+      );
+    } else {
+      download(
+        `packstudio-${format}-${extension}-batch.zip`,
+        createZip(files),
+        "application/zip",
+      );
+    }
+  } catch (error) {
+    if (requestId === barcodeRequestId) {
+      setBarcodeError(
+        friendlyBarcodeError(error instanceof Error ? error.message : ""),
+      );
+    }
+  } finally {
+    if (requestId === barcodeRequestId) {
+      setBarcodeDownloadsEnabled(
+        barcodePreviewItems.some((item) => item.blob),
+      );
+    }
+  }
+}
+
+function initializeBarcodeGenerator() {
+  $("barcodeFormat").addEventListener("change", () => {
+    updateBarcodeFormatDefaults();
+    queueBarcodePreview();
+  });
+  $("barcodeData").addEventListener("input", () => {
+    updateBarcodeInputGuidance();
+    queueBarcodePreview();
+  });
+  ["barcodeBarColor", "barcodeBackgroundColor"].forEach(
+    (id) => $(id).addEventListener("change", () => queueBarcodePreview()),
+  );
+  $("barcodeTextFont").addEventListener("change", () => queueBarcodePreview());
+  $("barcodeGenerate").addEventListener("click", () => queueBarcodePreview(0));
+  $("barcodeDownloadSvg").addEventListener("click", () => {
+    void downloadBarcode("svg");
+  });
+  $("barcodeDownloadPng").addEventListener("click", () => {
+    void downloadBarcode("png");
+  });
+}
+
 function selectWorkspaceTab(workspace, moveFocus = false) {
   const isDesigner = workspace === "designer";
   const isBulk = workspace === "bulk";
+  const isBarcode = workspace === "barcode";
   const isJobSheet = workspace === "job-sheet";
+  document.body.classList.toggle("barcode-workspace-active", isBarcode);
   const designerTab = $("designerTab");
   const bulkTab = $("bulkTab");
+  const barcodeTab = $("barcodeTab");
   designerTab.setAttribute("aria-selected", String(isDesigner));
   bulkTab.setAttribute("aria-selected", String(isBulk));
+  barcodeTab.setAttribute("aria-selected", String(isBarcode));
   designerTab.tabIndex = isDesigner ? 0 : -1;
   bulkTab.tabIndex = isBulk ? 0 : -1;
-  $("workspaceLayout").hidden = isJobSheet;
-  $("workspaceLayout").style.display = isJobSheet ? "none" : "";
+  barcodeTab.tabIndex = isBarcode ? 0 : -1;
+  $("workspaceLayout").hidden = isJobSheet || isBarcode;
+  $("workspaceLayout").style.display = isJobSheet || isBarcode ? "none" : "";
   $("jobSheetWorkspace").hidden = !isJobSheet;
   $("jobSheetWorkspace").style.display = isJobSheet ? "flex" : "none";
   $("studioSidebar").hidden = !isDesigner;
   $("studioSidebar").style.display = isDesigner ? "" : "none";
-  $("bulkWorkspace").hidden = isDesigner || isJobSheet;
-  $("bulkWorkspace").style.display = isDesigner || isJobSheet ? "none" : "";
-  if (moveFocus) (isBulk ? bulkTab : designerTab).focus();
+  $("bulkWorkspace").hidden = isDesigner || isJobSheet || isBarcode;
+  $("bulkWorkspace").style.display =
+    isDesigner || isJobSheet || isBarcode ? "none" : "";
+  $("barcodeWorkspace").hidden = !isBarcode;
+  $("barcodeWorkspace").style.display = isBarcode ? "" : "none";
+  if (moveFocus) (isBulk ? bulkTab : isBarcode ? barcodeTab : designerTab).focus();
+  if (isBarcode) void loadBarcodeCatalog();
 }
 
 function initializeWorkspaceTabs() {
@@ -2275,10 +2948,16 @@ function initializeWorkspaceTabs() {
   $("designerHelp").hidden = isProductionDashboard;
   if (isProductionDashboard) document.title = "Production dashboard | PackStudio";
 
-  const tabs = [$("designerTab"), $("bulkTab")];
+  initializeBarcodeGenerator();
+  const tabWorkspaces = new Map([
+    [$("designerTab"), "designer"],
+    [$("bulkTab"), "bulk"],
+    [$("barcodeTab"), "barcode"],
+  ]);
+  const tabs = Array.from(tabWorkspaces.keys());
   tabs.forEach((tab) => {
     tab.addEventListener("click", () => {
-      selectWorkspaceTab(tab === $("designerTab") ? "designer" : "bulk");
+      selectWorkspaceTab(tabWorkspaces.get(tab));
     });
   });
   $("workspaceTabs").addEventListener("keydown", (event) => {
@@ -2291,7 +2970,7 @@ function initializeWorkspaceTabs() {
         : event.key === "End"
           ? tabs.length - 1
           : (activeIndex + (event.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length;
-      selectWorkspaceTab(tabs[nextIndex] === $("designerTab") ? "designer" : "bulk", true);
+      selectWorkspaceTab(tabWorkspaces.get(tabs[nextIndex]), true);
     }
   });
   selectWorkspaceTab(isProductionDashboard ? "job-sheet" : "designer");
@@ -2363,7 +3042,7 @@ async function generateBulkKeylines() {
           await new Promise((resolve) => window.setTimeout(resolve, 0));
         }
       }
-      download(`${typeName.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, "-").trim() || "keylines"} - bulk.zip`, createPdfZip(files), "application/zip");
+      download(`${typeName.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, "-").trim() || "keylines"} - bulk.zip`, createZip(files), "application/zip");
     }
     setBulkStatus(`Generated ${generated.length} keyline PDFs.`);
   } catch (error) {

@@ -903,3 +903,274 @@ body aside .batch-action-row {
     width: 100%;
   }
 }
+
+body #barcodeWorkspace[hidden] {
+  display: none;
+}
+
+body.barcode-workspace-active .workspace-tabs {
+  margin: 0 0 0.25rem;
+  padding: 0.5rem 0;
+}
+
+body .barcode-workspace {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+
+body .barcode-heading,
+body .barcode-preview-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+body .barcode-heading {
+  margin-bottom: 0.5rem;
+}
+
+body .barcode-heading h2 {
+  margin: 0;
+  color: #e8f0f8;
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+body .barcode-heading > div > p:last-child,
+body .barcode-preview-heading > div > p {
+  margin: 0.45rem 0 0;
+  color: #9aacc0;
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
+body .barcode-status {
+  min-height: 1.25rem;
+  margin: 0;
+  color: #9aacc0;
+  font-size: 0.78rem;
+}
+
+body .barcode-status[hidden] {
+  display: none;
+}
+
+body .barcode-grid {
+  display: grid;
+  grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
+  align-items: start;
+  gap: 1rem;
+}
+
+body .barcode-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1rem;
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  border: 1px solid rgba(165, 190, 214, 0.16);
+  border-radius: 14px;
+  background: #102238;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+}
+
+body .barcode-settings-sidebar {
+  position: sticky;
+  top: 1rem;
+}
+
+body .barcode-card h3 {
+  margin: 0;
+  color: #e8f0f8;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+body .barcode-card .field {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.45rem;
+  color: #c4d2df;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+body .barcode-card .input {
+  min-height: 42px;
+  border: 1px solid rgba(165, 190, 214, 0.2);
+  border-radius: 8px;
+  background: #0c1b2c;
+  color: #e8f0f8;
+  font: inherit;
+}
+
+body .barcode-data {
+  min-height: 110px;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+body .barcode-hint {
+  margin: -0.55rem 0 0;
+  color: #8299ae;
+  font-size: 0.73rem;
+  line-height: 1.5;
+}
+
+body .barcode-hint[data-state="invalid"] {
+  color: #fca5a5;
+}
+
+body .barcode-hint[data-state="valid"] {
+  color: #86efac;
+}
+
+body .barcode-color-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 0.8rem;
+}
+
+body .barcode-color-row input[type="color"] {
+  width: 100%;
+  height: 42px;
+  padding: 4px;
+  border: 1px solid rgba(165, 190, 214, 0.2);
+  border-radius: 8px;
+  background: #0c1b2c;
+}
+
+body .barcode-generate-button {
+  min-height: 46px;
+  font-weight: 700;
+}
+
+body .barcode-generate-button:disabled,
+body .barcode-downloads .btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+body .barcode-preview-card {
+  position: static;
+  gap: 0.75rem;
+  padding: 1rem;
+}
+
+body .barcode-preview-stage {
+  display: block;
+  min-height: 150px;
+  overflow: visible;
+  padding: 0.75rem;
+  border: 1px dashed rgba(165, 190, 214, 0.28);
+  border-radius: 12px;
+  background: #f8fafc;
+}
+
+body .barcode-preview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  align-items: start;
+  gap: 0.65rem;
+}
+
+body .barcode-preview-grid[hidden] {
+  display: none;
+}
+
+body .barcode-preview-item {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.65rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #fff;
+}
+
+body .barcode-preview-item img {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  max-height: 120px;
+  object-fit: contain;
+}
+
+body .barcode-preview-item-label {
+  color: #64748b;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+body .barcode-preview-stage p {
+  margin: 0;
+  color: #64748b;
+  font-size: 0.82rem;
+  text-align: center;
+}
+
+body .barcode-preview-stage .barcode-formatted-data {
+  color: #0f172a;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.75rem;
+  letter-spacing: 0.02em;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+body .barcode-preview-stage .barcode-preview-item-error {
+  margin: 0;
+  color: #b91c1c;
+  font-size: 0.78rem;
+  text-align: center;
+}
+
+body .barcode-error {
+  margin: 0;
+  color: #fca5a5;
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+body .barcode-downloads {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+
+@media (max-width: 760px) {
+  body .barcode-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  body .barcode-preview-card {
+    position: static;
+  }
+
+  body .barcode-heading,
+  body .barcode-preview-heading {
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 480px) {
+  body .barcode-color-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  body .barcode-downloads {
+    flex-direction: column;
+  }
+
+  body .barcode-downloads .btn {
+    width: 100%;
+  }
+}
