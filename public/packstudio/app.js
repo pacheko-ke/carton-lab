@@ -320,14 +320,17 @@ function saveInputs() {
 function loadInputs() {
   try {
     const o = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
-    if (!o) return;
+    if (!o) return false;
     if (o.kin && typeof o.kin === "object") kvals = o.kin;
     FIELDS.forEach((f) => {
       if (o[f] === undefined) return;
       if ($(f).type === "checkbox") $(f).checked = !!o[f];
       else $(f).value = o[f];
     });
-  } catch (_) { /* ignore */ }
+    return Object.prototype.hasOwnProperty.call(o, "dims");
+  } catch (_) {
+    return false;
+  }
 }
 
 function readParams() {
@@ -2684,7 +2687,10 @@ async function init() {
   const trialActive = window.PACKSTUDIO_TRIAL_ACTIVE === true;
   premiumFeaturesEnabled = plan === "premium";
 
-  loadInputs();
+  const hasSavedDimensionPreference = loadInputs();
+  if (premiumFeaturesEnabled && !hasSavedDimensionPreference) {
+    $("dims").checked = true;
+  }
   fillBulkKeylineOptions();
   $("bulkGenerate").addEventListener("click", generateBulkKeylines);
   $("bulkSample").addEventListener("click", (event) => {
