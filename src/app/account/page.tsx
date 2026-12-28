@@ -104,7 +104,7 @@ async function AccountContent({ searchParams }: AccountPageProps) {
               Dashboard
             </Link>
           )}
-          <Link href="/app" className="account-back-link">
+          <Link href="/studio" className="account-back-link">
             Back to Studio
           </Link>
         </nav>

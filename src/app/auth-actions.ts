@@ -27,7 +27,7 @@ export async function signInWithGoogle() {
   if (!isGoogleAuthConfigured()) {
     throw new Error("Google authentication has not been configured.");
   }
-  await signIn("google", { redirectTo: "/app" });
+  await signIn("google", { redirectTo: "/studio" });
 }
 
 export async function requestEmailOtp(
@@ -134,7 +134,7 @@ export async function verifyEmailOtp(
     await signIn("email-otp", {
       email,
       code,
-      redirectTo: "/app",
+      redirectTo: "/studio",
     });
   } catch (error) {
     if (error instanceof AuthError && error.type === "CredentialsSignin") {

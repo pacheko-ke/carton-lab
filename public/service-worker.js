@@ -1,6 +1,6 @@
 "use strict";
 
-const CACHE_NAME = "packstudio-studio-v27";
+const CACHE_NAME = "packstudio-studio-v28";
 const APP_ASSETS = [
   "/offline.html",
   "/packstudio-icon.png",
@@ -45,7 +45,10 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (request.method !== "GET" || url.origin !== self.location.origin) return;
 
-  if (request.mode === "navigate" && url.pathname === "/app") {
+  if (
+    request.mode === "navigate" &&
+    (url.pathname === "/studio" || url.pathname === "/app")
+  ) {
     event.respondWith(
       fetch(request).catch(async () =>
         (await caches.match("/offline.html")) ||

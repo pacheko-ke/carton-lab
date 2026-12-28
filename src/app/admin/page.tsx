@@ -226,7 +226,7 @@ async function AdminDashboard({ searchParams }: AdminPageProps) {
           <Link href="/admin/production" className="account-back-link">
             Production access
           </Link>
-          <Link href="/app" className="account-back-link">
+          <Link href="/studio" className="account-back-link">
             Studio
           </Link>
         </nav>

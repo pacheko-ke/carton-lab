@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { NO_INDEX_ROBOTS } from "@/lib/site";
 import AuthForm, { AuthLoading } from "../auth-form";
 
 export const metadata: Metadata = {
-  title: "Log in | PackStudio",
+  title: "Log in",
+  robots: NO_INDEX_ROBOTS,
 };
 
 type LoginPageProps = {

@@ -1,12 +1,17 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { Metadata } from "next";
+import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 import BrandLogo from "./brand-logo";
 
 export const metadata: Metadata = {
-  title: "PackStudio | Carton Keyline & Box Dieline Generator",
-  description:
-    "Create carton keylines and box dielines online. Customize dimensions, explore FEFCO-style packaging, and export production-ready PDF, SVG, or DXF with PackStudio.",
+  title: {
+    absolute: "Carton Keyline & Box Dieline Generator | PackStudio",
+  },
+  description: SITE_DESCRIPTION,
+  alternates: {
+    canonical: "/",
+  },
   keywords: [
     "carton keyline generator",
     "box dieline generator",
@@ -19,9 +24,25 @@ export const metadata: Metadata = {
   ],
   openGraph: {
     title: "PackStudio | Carton Keyline & Box Dieline Generator",
-    description:
-      "Turn box dimensions into production-ready carton keylines. Design, customize, and export with PackStudio.",
+    description: SITE_DESCRIPTION,
     type: "website",
+    url: SITE_URL,
+    siteName: SITE_NAME,
+    locale: "en_US",
+    images: [
+      {
+        url: "/opengraph-image",
+        width: 1200,
+        height: 630,
+        alt: "PackStudio carton keyline and box dieline design studio",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "PackStudio | Carton Keyline & Box Dieline Generator",
+    description: SITE_DESCRIPTION,
+    images: ["/opengraph-image"],
   },
 };
 
@@ -107,8 +128,71 @@ function KeylineArtwork() {
 }
 
 export default function Home() {
+  const structuredData = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "@id": `${SITE_URL}/#organization`,
+        name: SITE_NAME,
+        url: SITE_URL,
+        logo: `${SITE_URL}/packstudio-wordmark.png`,
+      },
+      {
+        "@type": "WebSite",
+        "@id": `${SITE_URL}/#website`,
+        name: SITE_NAME,
+        url: SITE_URL,
+        inLanguage: "en",
+        publisher: { "@id": `${SITE_URL}/#organization` },
+      },
+      {
+        "@type": "SoftwareApplication",
+        "@id": `${SITE_URL}/#application`,
+        name: SITE_NAME,
+        url: SITE_URL,
+        description: SITE_DESCRIPTION,
+        applicationCategory: "BusinessApplication",
+        operatingSystem: "Any",
+        isAccessibleForFree: true,
+        image: `${SITE_URL}/opengraph-image`,
+        publisher: { "@id": `${SITE_URL}/#organization` },
+        featureList: [
+          "Carton, tray, pizza-box, and flower-box keylines",
+          "Customizable package dimensions and board settings",
+          "PDF, SVG, and DXF exports",
+          "Batch generation from Excel, CSV, or TXT files",
+        ],
+        offers: [
+          {
+            "@type": "Offer",
+            name: "PackStudio Free",
+            price: "0",
+            priceCurrency: "USD",
+            url: `${SITE_URL}/#pricing`,
+          },
+          {
+            "@type": "Offer",
+            name: "PackStudio Premium monthly",
+            description: "USD 5 per month",
+            price: "5",
+            priceCurrency: "USD",
+            category: "Subscription",
+            url: `${SITE_URL}/#pricing`,
+          },
+        ],
+      },
+    ],
+  };
+
   return (
     <main className="site-shell">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(structuredData).replace(/</g, "\\u003c"),
+        }}
+      />
       <header className="site-header">
         <Link href="/" className="brand-lockup" aria-label="PackStudio home">
           <BrandLogo className="brand-wordmark" />
@@ -150,7 +234,7 @@ export default function Home() {
             <Link href="/signup" className="button button-large">
               Create your first keyline <span>→</span>
             </Link>
-            <Link href="/app" className="text-link">Visit Studio <span>↗</span></Link>
+            <Link href="/studio" className="text-link">Visit Studio <span>↗</span></Link>
           </div>
           <div className="hero-note">
             <span className="note-icon">✳</span>

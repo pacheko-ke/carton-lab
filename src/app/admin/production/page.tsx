@@ -70,7 +70,7 @@ async function ProductionAdminDashboard({
         </Link>
         <nav className="account-header-links" aria-label="Admin navigation">
           <Link href="/admin" className="account-back-link">Dashboard</Link>
-          <Link href="/app" className="account-back-link">Studio</Link>
+          <Link href="/studio" className="account-back-link">Studio</Link>
         </nav>
       </header>
 

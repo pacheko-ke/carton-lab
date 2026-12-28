@@ -90,7 +90,7 @@ export default async function AuthForm({
     (Array.isArray(error) && error.includes("UnverifiedEmail"));
 
   if (session?.user.isEmailVerified) {
-    redirect("/app");
+    redirect("/studio");
   }
 
   return (
@@ -132,7 +132,7 @@ export default async function AuthForm({
               <p>
                 Signed in as <b>{session.user.name || session.user.email}</b>
               </p>
-              <Link href="/app" className="button auth-submit">
+              <Link href="/studio" className="button auth-submit">
                 Open the Studio <span>→</span>
               </Link>
               <form action={signOutOfPackStudio}>

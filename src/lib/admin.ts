@@ -20,7 +20,7 @@ export async function requireAdminUser() {
     select: { id: true, email: true, emailVerified: true },
   });
   if (!user?.emailVerified) redirect("/login?error=UnverifiedEmail");
-  if (!isAdminEmail(user.email)) redirect("/app");
+  if (!isAdminEmail(user.email)) redirect("/studio");
 
   return user;
 }

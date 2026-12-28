@@ -1,5 +1,16 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import { SITE_URL } from "@/lib/site";
 import BrandLogo from "../brand-logo";
+
+export const metadata: Metadata = {
+  title: "Terms of Use",
+  description:
+    "Read the PackStudio Terms of Use for accounts, free and Premium access, subscriptions, generated files, and acceptable use of the carton keyline design service.",
+  alternates: {
+    canonical: `${SITE_URL}/terms`,
+  },
+};
 
 export default function TermsPage() {
   return (

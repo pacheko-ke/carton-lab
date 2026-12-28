@@ -1,9 +1,16 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
+import { NO_INDEX_ROBOTS } from "@/lib/site";
 import { unsubscribeFromMarketingEmails } from "@/app/email-actions";
 import { verifyEmailPreferenceToken } from "@/lib/email-preferences";
 import { prisma } from "@/lib/prisma";
 import BrandLogo from "../brand-logo";
+
+export const metadata: Metadata = {
+  title: "Email Preferences",
+  robots: NO_INDEX_ROBOTS,
+};
 
 type EmailPreferencesPageProps = {
   searchParams: Promise<{

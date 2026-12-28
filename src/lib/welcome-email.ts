@@ -6,7 +6,10 @@ type WelcomeEmailInput = {
 };
 
 export async function sendWelcomeEmail({ email, name }: WelcomeEmailInput) {
-  const appUrl = new URL("/app", process.env.APP_URL ?? "http://localhost:3000").toString();
+  const appUrl = new URL(
+    "/studio",
+    process.env.APP_URL ?? "http://localhost:3000",
+  ).toString();
   const greeting = name?.trim() ? `Hi ${name.trim()},` : "Welcome to PackStudio!";
   await sendResendEmail({
     to: email,

@@ -2897,7 +2897,7 @@ export default function ProductionDashboard({
               Organization access
             </Link>
           )}
-          <Link className="production-footer-link" href="/app">
+          <Link className="production-footer-link" href="/studio">
             <span className="production-nav-icon" aria-hidden="true"><FiArrowLeft /></span>
             Back to Studio
           </Link>

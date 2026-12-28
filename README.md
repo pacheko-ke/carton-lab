@@ -2,14 +2,14 @@
 
 Next.js and Tailwind CSS. The Next.js
 home page is a product landing page. The carton keyline application is available
-at `/app`; its original UI and browser-based features are served from
-`public/packstudio`.
+at `/studio` (`/app` remains available for backward compatibility); its
+original UI and browser-based features are served from `public/packstudio`.
 Verified users can bookmark the current keyline and its settings in the Studio;
 bookmarks are saved to their account and can be reopened or removed later.
 After a verified user has opened the Studio online, its editor shell, permitted
 keyline catalog, and bookmarks are cached on that device. The Studio can then
-reopen at `/app` offline; offline bookmark additions and removals are queued and
-synced to that account when the Studio is online again. Bulk spreadsheet
+reopen at `/studio` or `/app` offline; offline bookmark additions and removals
+are queued and synced to that account when the Studio is online again. Bulk spreadsheet
 processing, account changes, and other server-backed actions still require a
 connection.
 
@@ -19,7 +19,7 @@ sign-in with a one-time verification code is disabled by default; set
 Resend, expire after 10 minutes, and are limited to five verification attempts
 and three requests per email per 15 minutes, with a 10-request per network
 limit over the same period. Accounts are saved in PostgreSQL through Prisma,
-and access to `/app` and its assets is checked against the verified user
+and access to `/studio`, `/app`, and its assets is checked against the verified user
 record. New accounts receive a colorful welcome email through Resend. Verified
 admin addresses in `ADMIN_EMAILS` receive alerts for
 new accounts, successful or failed payments, and subscription starts, renewals,
