@@ -2616,7 +2616,7 @@ async function loadBarcodeCatalog() {
       barcodeFormats = result.formats;
       renderBarcodeFormatOptions();
       const initialFormat =
-        barcodeFormats.find((format) => format.bcid === "code128") ||
+        barcodeFormats.find((format) => format.bcid === "ean13") ||
         barcodeFormats[0];
       $("barcodeFormat").value = initialFormat.bcid;
       $("barcodeData").value = initialFormat.example;
