@@ -1229,3 +1229,25 @@ body .barcode-downloads {
     width: 100%;
   }
 }
+
+@media (max-width: 640px) {
+  body .btn {
+    min-height: 38px;
+  }
+
+  body .workspace-tab {
+    min-height: 38px;
+    padding-bottom: 7px;
+  }
+
+  body .batch-generate-button,
+  body .job-sheet-actions .btn {
+    min-height: 38px;
+  }
+
+  body .barcode-downloads .barcode-download-button {
+    min-height: 38px;
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+  }
+}
