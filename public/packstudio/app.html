@@ -27,9 +27,10 @@
 
   <main id="studioWorkspaceMain" class="px-3 py-5 md:px-6">
     <nav id="workspaceTabs" class="workspace-tabs" role="tablist" aria-label="Studio workspace">
-      <button id="designerTab" class="workspace-tab" type="button" role="tab" aria-selected="true" aria-controls="studioSidebar" tabindex="0">Studio</button>
+      <button id="designerTab" class="workspace-tab" type="button" role="tab" aria-selected="true" aria-controls="studioSidebar" tabindex="0">Design Studio</button>
       <button id="bulkTab" class="workspace-tab" type="button" role="tab" aria-selected="false" aria-controls="bulkWorkspace" tabindex="-1" data-tour="bulk-workspace-tab">Bulk generate keylines</button>
       <button id="barcodeTab" class="workspace-tab" type="button" role="tab" aria-selected="false" aria-controls="barcodeWorkspace" tabindex="-1">Barcode generator</button>
+      <button id="qrTab" class="workspace-tab" type="button" role="tab" aria-selected="false" aria-controls="qrWorkspace" tabindex="-1">QR code generator</button>
     </nav>
 
     <div id="workspaceLayout" class="grid items-start gap-5 lg:grid-cols-[340px_minmax(0,1fr)]">
@@ -352,6 +353,57 @@
           <div class="barcode-downloads">
             <button id="barcodeDownloadSvg" type="button" class="btn btn-secondary barcode-download-button" disabled>Download SVG</button>
             <button id="barcodeDownloadPng" type="button" class="btn btn-secondary barcode-download-button" disabled>Download PNG</button>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <section id="qrWorkspace" class="barcode-workspace" role="tabpanel" aria-labelledby="qrTab" hidden style="display:none">
+      <header class="barcode-heading">
+        <div>
+          <h2>Generate QR Codes</h2>
+        </div>
+      </header>
+
+      <div class="barcode-grid">
+        <section class="barcode-card barcode-settings-sidebar" aria-label="QR code settings">
+          <label class="field" for="qrType">QR code type
+            <select id="qrType" class="input">
+              <option value="general">Website or text</option>
+              <option value="x">X profile</option>
+              <option value="whatsapp">WhatsApp</option>
+              <option value="instagram">Instagram profile</option>
+              <option value="facebook">Facebook profile or page</option>
+            </select>
+          </label>
+          <label id="qrDataLabel" class="field" for="qrData">Data to encode</label>
+          <textarea id="qrData" class="input barcode-data" rows="4" maxlength="2048">https://example.com</textarea>
+          <p id="qrInputHint" class="barcode-hint">Enter text or a URL. The preview updates automatically.</p>
+
+          <div class="barcode-color-row">
+            <label class="field" for="qrCodeColor">QR code color
+              <input id="qrCodeColor" type="color" value="#000000" />
+            </label>
+            <label class="field" for="qrBackgroundColor">Background color
+              <input id="qrBackgroundColor" type="color" value="#ffffff" />
+            </label>
+          </div>
+        </section>
+
+        <section class="barcode-card barcode-preview-card" aria-labelledby="qrPreviewTitle">
+          <div class="barcode-preview-heading">
+            <div>
+              <h3 id="qrPreviewTitle">Preview</h3>
+            </div>
+            <p id="qrPreviewStatus" class="barcode-status" role="status" aria-live="polite" hidden></p>
+          </div>
+          <div class="barcode-preview-stage">
+            <img id="qrPreviewImage" class="qr-preview-image" alt="Generated QR code preview" hidden />
+          </div>
+          <p id="qrError" class="barcode-error" role="alert" hidden></p>
+          <div class="barcode-downloads">
+            <button id="qrDownloadSvg" type="button" class="btn btn-secondary barcode-download-button" disabled>Download SVG</button>
+            <button id="qrDownloadPng" type="button" class="btn btn-secondary barcode-download-button" disabled>Download PNG</button>
           </div>
         </section>
       </div>

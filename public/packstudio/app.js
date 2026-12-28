@@ -89,6 +89,11 @@ let barcodeRequestId = 0;
 let barcodeRequestController = null;
 let barcodePreviewUrls = [];
 let barcodePreviewItems = [];
+let qrRenderTimer = null;
+let qrRequestId = 0;
+let qrRequestController = null;
+let qrPreviewUrl = null;
+let qrPreviewData = "";
 let lastUnit = "mm";
 let current = null; // { model }
 let creatorProfile = {
@@ -2904,34 +2909,430 @@ function initializeBarcodeGenerator() {
   });
 }
 
+function setQrError(message) {
+  const error = $("qrError");
+  error.textContent = message;
+  error.hidden = !message;
+}
+
+function setQrPreviewStatus(message) {
+  const status = $("qrPreviewStatus");
+  status.textContent = message;
+  status.hidden = !message;
+}
+
+function setQrDownloadsEnabled(enabled) {
+  $("qrDownloadSvg").disabled = !enabled;
+  $("qrDownloadPng").disabled = !enabled;
+}
+
+function clearQrPreview() {
+  if (qrPreviewUrl) URL.revokeObjectURL(qrPreviewUrl);
+  qrPreviewUrl = null;
+  qrPreviewData = "";
+  const image = $("qrPreviewImage");
+  image.hidden = true;
+  image.removeAttribute("src");
+  setQrDownloadsEnabled(false);
+}
+
+function getQrPayload() {
+  const value = $("qrData").value;
+  const trimmed = value.trim();
+  const social = $("qrType").value;
+  if (!trimmed) {
+    return { text: "", social: social === "general" ? "" : social, error: "" };
+  }
+  if (social === "general") return { text: value, social: "", error: "" };
+  if (/^https?:\/\//i.test(trimmed)) {
+    return { text: trimmed, social, error: "" };
+  }
+  if (social === "whatsapp") {
+    if (/^(?:www\.)?(?:wa\.me|whatsapp\.com)\//i.test(trimmed)) {
+      return {
+        text: `https://${trimmed.replace(/^www\./i, "")}`,
+        social,
+        error: "",
+      };
+    }
+    const phone = trimmed.replace(/\D/g, "");
+    if (!/^\d{8,15}$/.test(phone)) {
+      return {
+        text: "",
+        social,
+        error: "Enter an international phone number or a WhatsApp chat link.",
+      };
+    }
+    return { text: `https://wa.me/${phone}`, social, error: "" };
+  }
+
+  const profiles = {
+    x: {
+      domain: "x.com",
+      hosts: /^(?:www\.)?(?:x\.com|twitter\.com)(?:\/|$)/i,
+      label: "X username or profile URL",
+      hint: "Enter an X username or profile URL. The X mark is added to the center.",
+    },
+    instagram: {
+      domain: "www.instagram.com",
+      hosts: /^(?:www\.)?instagram\.com(?:\/|$)/i,
+      label: "Instagram username or profile URL",
+      hint: "Enter an Instagram username or profile URL. The Instagram mark is added to the center.",
+    },
+    facebook: {
+      domain: "www.facebook.com",
+      hosts: /^(?:www\.)?(?:facebook\.com|fb\.com)(?:\/|$)/i,
+      label: "Facebook profile or page URL",
+      hint: "Enter a Facebook name or profile/page URL. The Facebook mark is added to the center.",
+    },
+  };
+  const profile = profiles[social];
+  if (!profile) return { text: value, social: "", error: "" };
+  if (profile.hosts.test(trimmed)) {
+    return {
+      text: `https://${trimmed.replace(/^www\./i, "")}`,
+      social,
+      error: "",
+    };
+  }
+  const handle = trimmed.replace(/^@/, "").replace(/^\/+|\/+$/g, "");
+  if (!handle || /[\s?#]/.test(handle)) {
+    return {
+      text: "",
+      social,
+      error: `Enter a valid ${profile.label.toLowerCase()}.`,
+    };
+  }
+  const path = handle.split("/").map(encodeURIComponent).join("/");
+  return { text: `https://${profile.domain}/${path}`, social, error: "" };
+}
+
+function qrPreviewKey(payload) {
+  return JSON.stringify([
+    payload.text,
+    payload.social,
+    $("qrCodeColor").value,
+    $("qrBackgroundColor").value,
+  ]);
+}
+
+function qrRequestBody(output, payload) {
+  return {
+    bcid: "qrcode",
+    text: payload.text,
+    scale: 4,
+    barColor: $("qrCodeColor").value,
+    backgroundColor: $("qrBackgroundColor").value,
+    advancedOptions: payload.social ? "eclevel=H" : "",
+    output,
+  };
+}
+
+function friendlyQrError(message, status = 0) {
+  const value = typeof message === "string" ? message.trim() : "";
+  if (/failed to fetch|networkerror|load failed/i.test(value)) {
+    return "Couldn't connect to the QR code service. Check your connection and try again.";
+  }
+  if (status === 401) return "Please sign in to generate QR codes.";
+  if (status === 403) return "Verify your email to generate QR codes.";
+  if (status === 413) return "This QR code is too large. Shorten the data and try again.";
+  if (status >= 500) {
+    return "The QR code service is temporarily unavailable. Please try again shortly.";
+  }
+  return value || "The QR code couldn't be generated. Check the data and try again.";
+}
+
+async function requestQrCode(output, payload, signal) {
+  const response = await fetch("/api/barcodes", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(qrRequestBody(output, payload)),
+    signal,
+  });
+  if (!response.ok) {
+    const result = await response.json();
+    throw new Error(friendlyQrError(result.error, response.status));
+  }
+  return response.blob();
+}
+
+function updateQrInputDescription() {
+  const type = $("qrType").value;
+  const descriptions = {
+    general: {
+      label: "Data to encode",
+      hint: "Enter text or a URL. The preview updates automatically.",
+      placeholder: "Enter text or a URL",
+    },
+    x: {
+      label: "X username or profile URL",
+      hint: "Enter an X username or profile URL. The X mark is added to the center.",
+      placeholder: "@username or https://x.com/username",
+    },
+    whatsapp: {
+      label: "WhatsApp phone number or chat URL",
+      hint: "Enter a phone number with country code or a WhatsApp chat link. The WhatsApp mark is added to the center.",
+      placeholder: "+15551234567 or https://wa.me/15551234567",
+    },
+    instagram: {
+      label: "Instagram username or profile URL",
+      hint: "Enter an Instagram username or profile URL. The Instagram mark is added to the center.",
+      placeholder: "@username or https://instagram.com/username",
+    },
+    facebook: {
+      label: "Facebook profile or page name / URL",
+      hint: "Enter a Facebook name or profile/page URL. The Facebook mark is added to the center.",
+      placeholder: "Page name or https://facebook.com/page",
+    },
+  };
+  const description = descriptions[type] || descriptions.general;
+  $("qrDataLabel").textContent = description.label;
+  $("qrInputHint").textContent = description.hint;
+  $("qrData").placeholder = description.placeholder;
+}
+
+function qrSocialLogoMarkup(social, foreground) {
+  const marks = {
+    x: `<svg width="64" height="64" viewBox="0 0 512 512" aria-hidden="true"><path d="M389.2 48h70.6L305.6 224.2 487 464H345L233.7 318.6 106.5 464H35.8L200.7 275.5 26.8 48H172.4L272.9 180.9 389.2 48zM364.4 421.8h39.1L151.1 88h-42z" fill="${foreground}"/></svg>`,
+    whatsapp: `<svg x="4" width="56" height="64" viewBox="0 0 448 512" aria-hidden="true"><path d="M380.9 97.1C339 55.1 283.2 32 223.9 32c-122.4 0-222 99.6-222 222 0 39.1 10.2 77.3 29.6 111L0 480l117.7-30.9c32.4 17.7 68.9 27 106.1 27h.1c122.3 0 224.1-99.6 224.1-222 0-59.3-25.2-115-67.1-157zm-157 341.6c-33.2 0-65.7-8.9-94-25.7l-6.7-4-69.8 18.3L72 359.2l-4.4-7c-18.5-29.4-28.2-63.3-28.2-98.2 0-101.7 82.8-184.5 184.6-184.5 49.3 0 95.6 19.2 130.4 54.1 34.8 34.9 56.2 81.2 56.1 130.5 0 101.8-84.9 184.6-186.6 184.6zm101.2-138.2c-5.5-2.8-32.8-16.2-37.9-18-5.1-1.9-8.8-2.8-12.5 2.8-3.7 5.6-14.3 18-17.6 21.8-3.2 3.7-6.5 4.2-12 1.4-32.6-16.3-54-29.1-75.5-66-5.7-9.8 5.7-9.1 16.3-30.3 1.8-3.7.9-6.9-.5-9.7-1.4-2.8-12.5-30.1-17.1-41.2-4.5-10.8-9.1-9.3-12.5-9.5-3.2-.2-6.9-.2-10.6-.2-3.7 0-9.7 1.4-14.8 6.9-5.1 5.6-19.4 19-19.4 46.3 0 27.3 19.9 53.7 22.6 57.4 2.8 3.7 39.1 59.7 94.8 83.8 35.2 15.2 49 16.5 66.6 13.9 10.7-1.6 32.8-13.4 37.4-26.4 4.6-13 4.6-24.1 3.2-26.4-1.3-2.5-5-3.9-10.5-6.6z" fill="${foreground}"/></svg>`,
+    instagram: `<rect x="15" y="15" width="34" height="34" rx="10" fill="none" stroke="${foreground}" stroke-width="5"/><circle cx="32" cy="32" r="8" fill="none" stroke="${foreground}" stroke-width="5"/><circle cx="43" cy="21" r="2.8" fill="${foreground}"/>`,
+    facebook: `<path d="M36 52V35h6l1-7h-7v-4c0-2 1-3 3-3h4v-7h-6c-7 0-11 4-11 11v3h-6v7h6v17z" fill="${foreground}"/>`,
+  };
+  return marks[social];
+}
+
+async function addQrSocialLogo(blob, payload) {
+  if (!payload.social) return blob;
+  const source = await blob.text();
+  const viewBoxMatch = source.match(/viewBox=["']([^"']+)["']/i);
+  const coordinates = viewBoxMatch
+    ? viewBoxMatch[1].trim().split(/[,\s]+/).map(Number)
+    : [];
+  if (
+    coordinates.length !== 4 ||
+    coordinates.some((coordinate) => !Number.isFinite(coordinate)) ||
+    coordinates[2] <= 0 ||
+    coordinates[3] <= 0
+  ) {
+    throw new Error("The social logo could not be placed in this QR code.");
+  }
+  const [left, top, width, height] = coordinates;
+  const size = Math.min(width, height) * 0.22;
+  const x = left + (width - size) / 2;
+  const y = top + (height - size) / 2;
+  const foreground = $("qrCodeColor").value;
+  const background = $("qrBackgroundColor").value;
+  const mark = qrSocialLogoMarkup(payload.social, foreground);
+  if (!mark) return blob;
+  const logo = `<svg x="${x}" y="${y}" width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="13" fill="${background}"/>${mark}</svg>`;
+  const svg = source.replace(/<\/svg>\s*$/i, `${logo}</svg>`);
+  if (svg === source) {
+    throw new Error("The social logo could not be placed in this QR code.");
+  }
+  return new Blob([svg], { type: "image/svg+xml" });
+}
+
+async function qrSvgToPng(blob) {
+  const source = await blob.text();
+  const viewBoxMatch = source.match(/viewBox=["']([^"']+)["']/i);
+  const coordinates = viewBoxMatch
+    ? viewBoxMatch[1].trim().split(/[,\s]+/).map(Number)
+    : [];
+  if (
+    coordinates.length !== 4 ||
+    coordinates.some((coordinate) => !Number.isFinite(coordinate)) ||
+    coordinates[2] <= 0 ||
+    coordinates[3] <= 0
+  ) {
+    throw new Error("The QR code image could not be prepared as a PNG.");
+  }
+  const [, , width, height] = coordinates;
+  const sizedSvg = source.replace(/<svg\b([^>]*)>/i, (_tag, attributes) => {
+    const dimensionsRemoved = attributes.replace(
+      /\s(?:width|height)=["'][^"']*["']/gi,
+      "",
+    );
+    return `<svg${dimensionsRemoved} width="${width}" height="${height}">`;
+  });
+  const svgUrl = URL.createObjectURL(
+    new Blob([sizedSvg], { type: "image/svg+xml" }),
+  );
+  try {
+    const image = new Image();
+    image.src = svgUrl;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.ceil(width);
+    canvas.height = Math.ceil(height);
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("PNG export is unavailable in this browser.");
+    context.fillStyle = $("qrBackgroundColor").value;
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    return await new Promise((resolve, reject) => {
+      canvas.toBlob((png) => {
+        if (png) resolve(png);
+        else reject(new Error("The QR code PNG could not be created."));
+      }, "image/png");
+    });
+  } finally {
+    URL.revokeObjectURL(svgUrl);
+  }
+}
+
+async function renderQrCode(output, payload, signal) {
+  if (!payload.social) return requestQrCode(output, payload, signal);
+  const svg = await requestQrCode("svg", payload, signal);
+  const brandedSvg = await addQrSocialLogo(svg, payload);
+  return output === "svg" ? brandedSvg : qrSvgToPng(brandedSvg);
+}
+
+function queueQrPreview(delay = 300) {
+  clearTimeout(qrRenderTimer);
+  if (qrRequestController) qrRequestController.abort();
+  const requestId = ++qrRequestId;
+  clearQrPreview();
+  setQrError("");
+  const payload = getQrPayload();
+  if (!payload.text.trim() && !payload.error) {
+    setQrPreviewStatus("");
+    return;
+  }
+  if (payload.error) {
+    setQrPreviewStatus("");
+    setQrError(payload.error);
+    return;
+  }
+  const previewKey = qrPreviewKey(payload);
+
+  setQrPreviewStatus("Generating QR code…");
+  qrRenderTimer = window.setTimeout(async () => {
+    const controller = new AbortController();
+    qrRequestController = controller;
+    try {
+      const blob = await renderQrCode("svg", payload, controller.signal);
+      if (requestId !== qrRequestId) return;
+      qrPreviewUrl = URL.createObjectURL(blob);
+      const image = $("qrPreviewImage");
+      image.src = qrPreviewUrl;
+      image.hidden = false;
+      const socialNames = {
+        x: "X",
+        whatsapp: "WhatsApp",
+        instagram: "Instagram",
+        facebook: "Facebook",
+      };
+      const socialName = socialNames[payload.social] || "";
+      image.alt = socialName
+        ? `Generated ${socialName} QR code preview`
+        : "Generated QR code preview";
+      qrPreviewData = previewKey;
+      setQrPreviewStatus("QR code ready");
+      setQrDownloadsEnabled(true);
+    } catch (error) {
+      if (requestId !== qrRequestId || controller.signal.aborted) return;
+      setQrPreviewStatus("");
+      setQrError(friendlyQrError(error instanceof Error ? error.message : ""));
+    } finally {
+      if (requestId === qrRequestId) qrRequestController = null;
+    }
+  }, delay);
+}
+
+function qrDownloadFilename(text, extension) {
+  const base = text
+    .trim()
+    .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, "-")
+    .replace(/\s+/g, "-")
+    .slice(0, 80)
+    .replace(/^-+|-+$/g, "");
+  return `${base || "qr-code"}.${extension}`;
+}
+
+async function downloadQrCode(output) {
+  const payload = getQrPayload();
+  if (payload.error) {
+    setQrError(payload.error);
+    return;
+  }
+  if (!payload.text.trim()) return;
+  const previewKey = qrPreviewKey(payload);
+  setQrDownloadsEnabled(false);
+  setQrError("");
+  setQrPreviewStatus("Preparing download…");
+  try {
+    const blob = await renderQrCode(output, payload);
+    download(
+      qrDownloadFilename(payload.text, output),
+      blob,
+      output === "svg" ? "image/svg+xml" : "image/png",
+    );
+    setQrPreviewStatus("QR code ready");
+  } catch (error) {
+    setQrError(friendlyQrError(error instanceof Error ? error.message : ""));
+    setQrPreviewStatus("");
+  } finally {
+    setQrDownloadsEnabled(qrPreviewData === previewKey);
+  }
+}
+
+function initializeQrGenerator() {
+  updateQrInputDescription();
+  $("qrType").addEventListener("change", () => {
+    $("qrData").value = "";
+    updateQrInputDescription();
+    queueQrPreview();
+  });
+  $("qrData").addEventListener("input", () => queueQrPreview());
+  ["qrCodeColor", "qrBackgroundColor"].forEach((id) =>
+    $(id).addEventListener("input", () => queueQrPreview()),
+  );
+  $("qrDownloadSvg").addEventListener("click", () => {
+    void downloadQrCode("svg");
+  });
+  $("qrDownloadPng").addEventListener("click", () => {
+    void downloadQrCode("png");
+  });
+}
+
 function selectWorkspaceTab(workspace, moveFocus = false) {
   const isDesigner = workspace === "designer";
   const isBulk = workspace === "bulk";
   const isBarcode = workspace === "barcode";
+  const isQr = workspace === "qr";
   const isJobSheet = workspace === "job-sheet";
-  document.body.classList.toggle("barcode-workspace-active", isBarcode);
+  const isGenerator = isBarcode || isQr;
+  document.body.classList.toggle("generator-workspace-active", isGenerator);
   const designerTab = $("designerTab");
   const bulkTab = $("bulkTab");
   const barcodeTab = $("barcodeTab");
+  const qrTab = $("qrTab");
   designerTab.setAttribute("aria-selected", String(isDesigner));
   bulkTab.setAttribute("aria-selected", String(isBulk));
   barcodeTab.setAttribute("aria-selected", String(isBarcode));
+  qrTab.setAttribute("aria-selected", String(isQr));
   designerTab.tabIndex = isDesigner ? 0 : -1;
   bulkTab.tabIndex = isBulk ? 0 : -1;
   barcodeTab.tabIndex = isBarcode ? 0 : -1;
-  $("workspaceLayout").hidden = isJobSheet || isBarcode;
-  $("workspaceLayout").style.display = isJobSheet || isBarcode ? "none" : "";
+  qrTab.tabIndex = isQr ? 0 : -1;
+  $("workspaceLayout").hidden = isJobSheet || isGenerator;
+  $("workspaceLayout").style.display = isJobSheet || isGenerator ? "none" : "";
   $("jobSheetWorkspace").hidden = !isJobSheet;
   $("jobSheetWorkspace").style.display = isJobSheet ? "flex" : "none";
   $("studioSidebar").hidden = !isDesigner;
   $("studioSidebar").style.display = isDesigner ? "" : "none";
-  $("bulkWorkspace").hidden = isDesigner || isJobSheet || isBarcode;
+  $("bulkWorkspace").hidden = isDesigner || isJobSheet || isGenerator;
   $("bulkWorkspace").style.display =
-    isDesigner || isJobSheet || isBarcode ? "none" : "";
+    isDesigner || isJobSheet || isGenerator ? "none" : "";
   $("barcodeWorkspace").hidden = !isBarcode;
   $("barcodeWorkspace").style.display = isBarcode ? "" : "none";
-  if (moveFocus) (isBulk ? bulkTab : isBarcode ? barcodeTab : designerTab).focus();
+  $("qrWorkspace").hidden = !isQr;
+  $("qrWorkspace").style.display = isQr ? "" : "none";
+  if (moveFocus) {
+    (isBulk ? bulkTab : isBarcode ? barcodeTab : isQr ? qrTab : designerTab).focus();
+  }
   if (isBarcode) void loadBarcodeCatalog();
+  if (isQr) queueQrPreview(0);
 }
 
 function initializeWorkspaceTabs() {
@@ -2946,10 +3347,12 @@ function initializeWorkspaceTabs() {
   if (isProductionDashboard) document.title = "Production dashboard | PackStudio";
 
   initializeBarcodeGenerator();
+  initializeQrGenerator();
   const tabWorkspaces = new Map([
     [$("designerTab"), "designer"],
     [$("bulkTab"), "bulk"],
     [$("barcodeTab"), "barcode"],
+    [$("qrTab"), "qr"],
   ]);
   const tabs = Array.from(tabWorkspaces.keys());
   tabs.forEach((tab) => {

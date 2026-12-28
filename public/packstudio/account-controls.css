@@ -555,6 +555,7 @@ body #bulkControls[hidden] {
 body .workspace-tabs {
   display: flex;
   width: 100%;
+  overflow-x: auto;
   gap: 1.5rem;
   margin-bottom: 1.25rem;
   border-bottom: 1px solid rgba(165, 190, 214, 0.16);
@@ -562,6 +563,7 @@ body .workspace-tabs {
 
 body .workspace-tab {
   position: relative;
+  flex: 0 0 auto;
   min-height: 44px;
   padding: 0 2px 10px;
   border: 0;
@@ -571,6 +573,7 @@ body .workspace-tab {
   font: inherit;
   font-size: 0.9rem;
   font-weight: 600;
+  white-space: nowrap;
   transition: color 160ms ease;
 }
 
@@ -908,7 +911,7 @@ body #barcodeWorkspace[hidden] {
   display: none;
 }
 
-body.barcode-workspace-active .workspace-tabs {
+body.generator-workspace-active .workspace-tabs {
   margin: 0 0 0.25rem;
   padding: 0.5rem 0;
 }
@@ -981,6 +984,10 @@ body .barcode-card {
 body .barcode-settings-sidebar {
   position: sticky;
   top: 1rem;
+}
+
+body #qrWorkspace .barcode-settings-sidebar {
+  position: static;
 }
 
 body .barcode-card h3 {
@@ -1171,6 +1178,19 @@ body .barcode-preview-stage .barcode-preview-item-error {
   text-align: center;
 }
 
+body .qr-preview-image {
+  display: block;
+  width: min(100%, 320px);
+  max-height: min(60vh, 420px);
+  margin: 0 auto;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+body .qr-preview-image[hidden] {
+  display: none;
+}
+
 body .barcode-error {
   margin: 0;
   color: #fca5a5;
@@ -1187,6 +1207,10 @@ body .barcode-downloads {
 @media (max-width: 760px) {
   body .barcode-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  body .barcode-settings-sidebar {
+    position: static;
   }
 
   body .barcode-preview-card {

@@ -25,6 +25,14 @@ digits are included in the human-readable barcode text whenever the format
 supports them. Downloaded barcode files use the encoded data as their
 filename.
 
+The QR code generator is available in its own Studio tab, supports live
+previews, custom foreground/background colors, and SVG or PNG downloads. Social
+presets create links for X, WhatsApp, Instagram, and Facebook with the platform
+mark centered in the QR code using high error correction. QR code generation
+uses the server renderer and requires a connection.
+The WhatsApp and X marks are adapted from Font Awesome Free (Fonticons, Inc.),
+licensed under CC BY 4.0: https://fontawesome.com/license/free.
+
 The `/login` and `/signup` pages support Google OAuth. Passwordless email
 sign-in with a one-time verification code is disabled by default; set
 `EMAIL_OTP_ENABLED=true` to enable it. When enabled, codes are sent through
