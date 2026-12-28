@@ -54,6 +54,7 @@ const reservedOptions = new Set([
   "scale",
   "text",
   "textfont",
+  "textyoffset",
 ]);
 const supportedTextFonts = new Set([
   "Arimo",
@@ -306,6 +307,7 @@ export async function POST(request: Request) {
     includetext: includeText,
     includecheckintext: true,
     textfont: textFont,
+    textyoffset: -12,
     barcolor: barColor,
     backgroundcolor: backgroundColor,
   };
