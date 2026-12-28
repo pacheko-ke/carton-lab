@@ -9,8 +9,8 @@
 </head>
 <body class="min-h-screen font-sans antialiased">
   <header class="flex items-center gap-3 px-3 pt-5 md:px-6">
-    <img src="/packstudio-icon.png" alt="" class="h-9 w-9" />
-    <h1 id="appTitle" class="text-xl font-semibold tracking-tight">PackStudio</h1>
+    <img src="/packstudio-symbol.png" alt="PackStudio" class="h-9 w-9" />
+    <h1 id="appTitle" class="text-xl font-semibold tracking-tight"></h1>
     <button id="designerHelp" type="button" class="designer-help-button" aria-label="Open the Studio quick tour" aria-controls="designerTour" aria-expanded="false" title="Take a quick Studio tour">
       <span aria-hidden="true">?</span> Help
     </button>
@@ -48,7 +48,7 @@
         <div id="bookmarkList" class="mt-2 flex flex-col gap-2"></div>
       </details>
 
-      <details class="card" open>
+      <details class="card" data-tour="job" open>
         <summary class="card-title"><span role="heading" aria-level="2">Job</span></summary>
         <label class="field">Job name
           <input id="job" type="text" maxlength="80" placeholder="Optional, blank uses default title" autocomplete="off" class="input" />

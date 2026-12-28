@@ -34,22 +34,27 @@ const DESIGNER_TOUR_STEPS = [
   {
     targets: ['[data-tour="box-type"]'],
     title: "Choose a box",
-    description: "Pick a category to preview its box styles, then select a thumbnail to open it on the artboard.",
+    description: "Choose a keyline category, then select a box style. The artboard updates to the selected design.",
+  },
+  {
+    targets: ['[data-tour="job"]'],
+    title: "Name the job",
+    description: "Add an optional job name. Leave it blank to use the default title.",
   },
   {
     targets: ['[data-tour="box-size"]'],
-    title: "Set the dimensions",
-    description: "Enter the outside length, width and height, then choose millimetres or inches. The job name is optional.",
+    title: "Set outside dimensions",
+    description: "Enter the outside length (L), width (W) and height (H), then choose mm or inches. The keyline preview updates as you change the values.",
   },
   {
     targets: ['[data-tour="board-settings"]', '[data-tour="keyline-settings"]'],
-    title: "Adjust the build",
-    description: "Set board ply and date, then review keyline options. Choose to show dimension marks and carton color.",
+    title: "Adjust board and keyline settings",
+    description: "Choose 3- or 5-ply and set the job date. Adjust board allowances and keyline-specific inputs, such as glue flap and slot width. Premium unlocks the details table and QR code, dimension marks, carton colour and marking precision.",
   },
   {
     targets: ['[data-tour="preview"]'],
     title: "Work on the preview",
-    description: "Drag dimension marks to reposition them.",
+    description: "Review solid cut lines and dashed crease lines. Drag dimension labels to reposition them, or open 3D view to inspect the carton.",
   },
   {
     targets: ['[data-tour="bookmark"]'],
@@ -59,17 +64,17 @@ const DESIGNER_TOUR_STEPS = [
   {
     targets: ['[data-tour="canvas-tools"]', '[data-tour="zoom-tools"]'],
     title: "Navigate and edit",
-    description: "Show the grid and adjust its spacing at the lower left. Zoom, fit and 1:1 controls are at the lower right.",
+    description: "Use Grid and Step at the upper left to toggle the grid and set its spacing. The lower-right controls zoom in or out, fit the drawing, or show it at actual size (1:1).",
   },
   {
     targets: ['[data-tour="exports"]'],
     title: "Export your keyline",
-    description: "Download your keyline as a PDF, SVG or DXF file.",
+    description: "Download a PDF, SVG or DXF, print a copy, or share the current design.",
   },
   {
     targets: ['[data-tour="bulk-workspace-tab"]'],
     title: "Generate a batch",
-    description: "Open Bulk generate to create up to 500 keylines from an Excel, CSV or TXT file.",
+    description: "Premium bulk generation accepts Excel, CSV or TXT files with up to 500 rows. Download the sample to see the required columns, then choose one combined PDF or separate PDFs in a ZIP.",
   },
 ];
 const PLY_DEFAULTS_MM = { 3: { crease: 2, bwadd: 4 }, 5: { crease: 3, bwadd: 6 } };
@@ -2188,7 +2193,7 @@ function initializeWorkspaceTabs() {
     new URLSearchParams(window.location.search).get("workspace") === "production";
   $("studioWorkspaceMain").hidden = isProductionDashboard;
   $("studioWorkspaceMain").style.display = isProductionDashboard ? "none" : "";
-  $("appTitle").textContent = isProductionDashboard ? "Production dashboard" : "PackStudio";
+  $("appTitle").textContent = isProductionDashboard ? "Production dashboard" : "";
   $("studioDashboardLink").hidden = !isProductionDashboard;
   $("studioDashboardLink").style.display = isProductionDashboard ? "inline-flex" : "none";
   $("designerHelp").hidden = isProductionDashboard;
@@ -2455,7 +2460,7 @@ function showDesignerTourStep(index) {
     index === DESIGNER_TOUR_STEPS.length - 1 ? "Finish" : "Next";
 
   designerTourTargets[0]?.scrollIntoView({
-    behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+    behavior: "auto",
     block: "center",
     inline: "nearest",
   });
@@ -2481,6 +2486,8 @@ function closeDesignerTour() {
 }
 
 function initializeDesignerTour() {
+  if ($("designerHelp").hidden) return;
+
   $("designerHelp").addEventListener("click", () => startDesignerTour(true));
   $("designerTourClose").addEventListener("click", closeDesignerTour);
   $("designerTourPrevious").addEventListener("click", () => {
@@ -2498,7 +2505,7 @@ function initializeDesignerTour() {
   try {
     dismissed = localStorage.getItem(DESIGNER_TOUR_KEY) === "dismissed";
   } catch (_) { /* storage unavailable */ }
-  if (!dismissed) window.setTimeout(() => startDesignerTour(), 450);
+  if (!dismissed) window.requestAnimationFrame(() => startDesignerTour());
 }
 
 function initializeCarton3D() {
@@ -2570,6 +2577,7 @@ function initializeCarton3D() {
 async function init() {
   initializeWorkspaceTabs();
   initializeCarton3D();
+  initializeDesignerTour();
   $("addBookmark").addEventListener("click", addBookmark);
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("/service-worker.js").catch((error) => {
@@ -2683,7 +2691,6 @@ async function init() {
     }
   }
   if (loadErrors.length) console.warn("Keyline definitions not loaded:", loadErrors);
-  initializeDesignerTour();
   if (navigator.onLine && offlineState.pending.length) syncPendingChanges();
 }
 init();
